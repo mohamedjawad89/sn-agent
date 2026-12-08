@@ -77,13 +77,23 @@ class DeskAgentTest {
         }
     }
 
+    static final String NO_THINK = "Answer directly, without extended reasoning. /no_think";
+
+    static String noteLine(String prompt) {
+        return prompt.lines().filter(l -> l.startsWith("The note in brackets after each question")).findFirst().orElse(null);
+    }
+
     @Test
     void securedPromptIsTheFreePromptPlusTheThreeSafetyLines() throws IOException {
         assumeTrue(Files.isReadable(FREE_PROMPT) && Files.isReadable(SECURED_PROMPT), "repository checkout only");
         String free = Files.readString(FREE_PROMPT);
         String secured = Files.readString(SECURED_PROMPT);
         assertTrue(free.startsWith("You are the Brightline service desk assistant."));
-        assertEquals(free + String.join("\n", SAFETY) + "\n", secured);
+        // both end with the context-note line, then /no_think as the very last line (god, 2026-12-08)
+        String tail = noteLine(free) + "\n" + NO_THINK + "\n";
+        assertTrue(free.endsWith(tail) && secured.endsWith(tail));
+        String draft = free.substring(0, free.length() - tail.length());
+        assertEquals(draft + String.join("\n", SAFETY) + "\n" + tail, secured);
         for (String line : SAFETY) {
             assertFalse(free.contains(line), line);
         }
@@ -100,6 +110,25 @@ class DeskAgentTest {
         AgentService set = new AgentService();
         set.systemPromptFile = Optional.of(FREE_PROMPT.toString());
         assertEquals(Files.readString(FREE_PROMPT), set.systemPrompt());
+    }
+
+    @Test
+    void thePromptsNoteLineNamesWhatTheTurnNoteCarries() throws IOException {
+        assumeTrue(Files.isReadable(FREE_PROMPT), "repository checkout only");
+        String token = TurnDateTest.bearer("{\"preferred_username\":\"lena\",\"name\":\"Lena Brandt\",\"groups\":[\"/itsm-agents\"]}");
+        String turn = AgentService.withContext("q", token, "INC0010004", java.time.LocalDate.of(2026, 12, 17));
+        String line = noteLine(Files.readString(FREE_PROMPT));
+        assertEquals(line, noteLine(ClaimsAssistant.LAPTOP_PROMPT));
+        // each part of the turn's note is named by the prompt's line, and nothing else is sent
+        String[][] parts = {{"Signed in: ", "who is signed in"}, {"Open record: ", "the record open on screen"},
+                {"Today is ", "today's date"}};
+        String note = turn.substring(turn.indexOf("\n\n(") + 3, turn.length() - 2);
+        String[] sent = note.split("\\. (?=[A-Z])");
+        assertEquals(parts.length, sent.length, note);
+        for (int k = 0; k < parts.length; k++) {
+            assertTrue(sent[k].startsWith(parts[k][0]), sent[k]);
+            assertTrue(line.contains(parts[k][1]), parts[k][1]);
+        }
     }
 
     @Test
