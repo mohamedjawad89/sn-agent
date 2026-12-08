@@ -1,9 +1,8 @@
-import imgAvatar from '@app/assets/bgimages/avatar-user.svg';
 import wordmark from '@app/assets/brightline-wordmark.svg';
+import { Initials } from '@app/components/Initials/Initials';
 import { itsmApi } from '@app/config';
 import { IAppRoute, routes } from '@app/routes';
 import {
-  Avatar,
   Brand,
   Button,
   ButtonVariant,
@@ -69,7 +68,7 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
           </TextContent>
         </ToolbarItem>
         <ToolbarItem>
-          <Avatar src={imgAvatar} alt="" border='light' className='avatar'/>
+          <Initials name={me.name} username={me.username} />
         </ToolbarItem>
         <ToolbarItem>
           <Button variant={ButtonVariant.link} component="a" href="/logout" className='masthead-logout'>Log out</Button>

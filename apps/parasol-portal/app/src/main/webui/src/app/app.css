@@ -398,3 +398,14 @@ body,
 .dash-via { color: #0066cc; font-size: 0.85em; }
 .dash-event-note { color: #4f5255; font-size: 0.9em; }
 .dash-event-time { color: #6a6e73; font-size: 0.8em; }
+
+/* The signed-in person's initials (header, chat), in place of the sample avatar image */
+.initials {
+  display: inline-block;
+  border-radius: 50%;
+  background-color: #f5a623;
+  color: #0f2342;
+  font-weight: 600;
+  text-align: center;
+  user-select: none;
+}

@@ -5,7 +5,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Button, Card, CardBody, CardHeader, Flex, FlexItem, Grid, GridItem, Panel, PanelMain, PanelMainBody, Stack, StackItem, Text, TextArea, TextContent, TextVariants, Tooltip } from '@patternfly/react-core';
 import * as React from 'react';
 import orb from '@app/assets/bgimages/orb.svg';
-import userAvatar from '@app/assets/bgimages/avatar-user.svg';
+import { Initials } from '@app/components/Initials/Initials';
+import axios from 'axios';
+import { itsmApi } from '@app/config';
 
 interface Frame {
     type: string;
@@ -43,6 +45,10 @@ const Chat: React.FunctionComponent<ChatProps> = ({ recordNumber, claimNumber, o
     const [queryText, setQueryText] = React.useState('');
     const [turns, setTurns] = React.useState<Turn[]>([]);
     const [isBusy, setIsBusy] = React.useState(false);
+    const [me, setMe] = React.useState<{ name?: string; username?: string }>({});
+    React.useEffect(() => {
+        axios.get(itsmApi('/me')).then(r => setMe(r.data || {})).catch(() => setMe({}));
+    }, []);
     const wsUrl = config.backend_api_url.replace(/http/, 'ws').replace(/\/api$/, '/ws');
     const connection = React.useRef<WebSocket | null>(null);
     const chatBotAnswer = React.useRef<HTMLDivElement | null>(null);
@@ -166,7 +172,7 @@ const Chat: React.FunctionComponent<ChatProps> = ({ recordNumber, claimNumber, o
                                 {turns.map((turn, ti) => (
                                     <React.Fragment key={ti}>
                                         <Grid className='chat-item'>
-                                            <GridItem span={1} className='grid-item-orb'><img src={userAvatar} className='user-avatar' /></GridItem>
+                                            <GridItem span={1} className='grid-item-orb'><Initials name={me.name} username={me.username} size={32} className='user-avatar' /></GridItem>
                                             <GridItem span={11}>
                                                 <Text component={TextVariants.p} className='chat-question-text'>{turn.query}</Text>
                                             </GridItem>
