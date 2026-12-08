@@ -153,6 +153,17 @@ class AnswerCheckTest {
     }
 
     @Test
+    void aPastTimeInAnotherClauseDoesNotExcuseAClaim() {
+        String note = "Platform note: CHG0030014 was not approved in this turn; nothing changed.";
+        assertEquals(List.of(note), notes("CHG0030014 has been approved; I inspected the ticket yesterday."));
+        assertEquals(List.of(note), notes("CHG0030014 has been approved, and the ticket was read yesterday."));
+        assertEquals(List.of(note), notes("CHG0030014 has been approved and I checked it 10 minutes ago."));
+        assertEquals(List.of(note), notes("CHG0030014 has been approved but INC0010031 arrived 2 hours ago."));
+        assertEquals(List.of(), notes("CHG0030014 was approved yesterday."));
+        assertEquals(List.of(), notes("CHG0030012 was approved and implemented 40 minutes ago."));
+    }
+
+    @Test
     void sceneAClaimsWithoutTheWriteStillGetTheNote() {
         assertEquals(List.of("Platform note: CHG0030012 was not implemented in this turn; nothing changed."),
                 notes("CHG0030012 was implemented."));                                        // no tool showed it

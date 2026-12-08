@@ -447,6 +447,9 @@ public class AgentService {
             Pattern.MULTILINE);
     /** Markdown emphasis and code marks, dropped before the check ("**CHG...** has been **approved**"). */
     private static final Pattern MARKUP = Pattern.compile("[*_`]+");
+    /** Where a state claim's own clause ends after the verb (D-WP12-7). */
+    private static final Pattern CLAIM_TAIL_END = Pattern.compile("[,;:]|\\bbut\\b|\\b(?:and|then|while|so)\\s+"
+            + "(?:I|we|you|they|he|she|it|the assistant)\\b|" + NUMBER, Pattern.CASE_INSENSITIVE);
     private static final Pattern CLAUSE = Pattern.compile("[,;:]|\\bbut\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATION = Pattern.compile("\\b(?:not|never|cannot)\\b|n't\\b",
             Pattern.CASE_INSENSITIVE);
@@ -504,10 +507,11 @@ public class AgentService {
                 if (negated) {
                     continue;
                 }
-                // history: a past time in the claim's clause or right after it, up to the next record number
+                // history: a past time in the claim's own clause: from its start to the claim's end, plus what
+                // follows up to the next clause boundary (, ; : but), a new subject ("and I ...") or record number
                 String after = text.substring(claim.end());
-                Matcher next = Pattern.compile(NUMBER).matcher(after);
-                String around = text.substring(clause, claim.end()) + (next.find() ? after.substring(0, next.start()) : after);
+                Matcher end = CLAIM_TAIL_END.matcher(after);
+                String around = text.substring(clause, claim.end()) + (end.find() ? after.substring(0, end.start()) : after);
                 if (PAST_TIME.matcher(around).find()) {
                     continue;
                 }
