@@ -234,12 +234,13 @@ public class ItsmResource {
             toolCall(tool, "200");
             return Response.ok(shape.apply(JSON.readTree(text))).build();
         } catch (Exception e) {
+            // The MCP client throws on an isError result with the tool's text ({"code","message"}) as the message.
             toolCall(tool, "502");
-            return failed(String.valueOf(e.getMessage()));
+            return failed(errorMessage(e.getMessage()));
         }
     }
 
-    /** A tool error result is {@code {"code","message"}}; its message, else the text as it came. */
+    /** A tool error is {@code {"code","message"}} (as a result or a thrown message); its message, else the text as it came. */
     static String errorMessage(String text) {
         try {
             JsonNode n = JSON.readTree(text);

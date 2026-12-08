@@ -205,6 +205,16 @@ class ItsmResourceTest {
     }
 
     @Test
+    void aToolErrorThrownByTheClientIs502WithItsMessageNotTheJson() {
+        // what the real MCP client does on an isError result: it throws with the tool's JSON text
+        when(changes.executeTool(any(ToolExecutionRequest.class))).thenThrow(new RuntimeException(
+                "{\"code\":\"ALREADY_APPROVED\",\"message\":\"Change CHG0030014 is already approved\"}"));
+        Response r = api.approve("CHG0030014", Map.of());
+        assertEquals(502, r.getStatus());
+        assertEquals("Change CHG0030014 is already approved", body(r).get("error").asText());
+    }
+
+    @Test
     void anUnreachableServerIs502() {
         when(incidents.executeTool(any(ToolExecutionRequest.class))).thenThrow(new RuntimeException("Connection refused"));
         Response r = api.incidents("open", 1, "parcel-tracking");
