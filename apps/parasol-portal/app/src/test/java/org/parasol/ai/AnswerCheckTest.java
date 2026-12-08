@@ -135,7 +135,7 @@ class AnswerCheckTest {
         assertEquals(List.of(), notes("CHG0030101 (release 4.18) was not approved."));
     }
 
-    // ---- D-WP12-6: history from a read tool is not a claim; this turn's claims still are ----
+    // ---- history from a read tool is not a claim; this turn's claims still are ----
 
     /** Scene A: list_recent_changes as the data set returns CHG0030012 (release 4.18, approved, in review). */
     static final ToolCall RECENT_CHANGES = call("list_recent_changes", "{\"service\":\"parcel-tracking\",\"hours\":24}",

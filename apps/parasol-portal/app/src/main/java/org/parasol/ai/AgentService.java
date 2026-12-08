@@ -447,7 +447,7 @@ public class AgentService {
             Pattern.MULTILINE);
     /** Markdown emphasis and code marks, dropped before the check ("**CHG...** has been **approved**"). */
     private static final Pattern MARKUP = Pattern.compile("[*_`]+");
-    /** Where a state claim's own clause ends after the verb (D-WP12-7); a colon inside a clock time (13:25) is not one. */
+    /** Where a state claim's own clause ends after the verb; a colon inside a clock time (13:25) is not one. */
     private static final Pattern CLAIM_TAIL_END = Pattern.compile("[,;]|(?<!\\d):(?!\\d)|\\bbut\\b|\\b(?:and|then|while|so)\\s+"
             + "(?:I|we|you|they|he|she|it|the assistant)\\b|" + NUMBER, Pattern.CASE_INSENSITIVE);
     private static final Pattern CLAUSE = Pattern.compile("[,;]|(?<!\\d):(?!\\d)|\\bbut\\b", Pattern.CASE_INSENSITIVE);
@@ -468,7 +468,7 @@ public class AgentService {
 
     /**
      * One note per action the answer claims for this turn that no tool call of the turn backs: "Platform note: <number>
-     * was not <action> in this turn; nothing changed." (D-WP12-6)
+     * was not <action> in this turn; nothing changed."
      * <ul>
      * <li>"I (have) approved / resolved / closed / implemented / created <number>" claims the assistant's own action:
      * backed only by a {@code success} call of the matching write tool on that number.</li>
