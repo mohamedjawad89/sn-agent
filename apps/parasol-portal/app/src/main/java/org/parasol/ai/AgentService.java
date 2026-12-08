@@ -11,6 +11,10 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
@@ -207,6 +211,11 @@ public class AgentService {
             // render the amber banner / mask chip; the remaining lines are the real answer.
             Guardrail guardrail = Guardrail.parse(result.content());
             String answer = guardrail == null ? result.content() : guardrail.strippedContent();
+            // Secured: the platform's own notes after the model's words (WP12): an action the answer claims
+            // that no successful call of this turn backs, and a ticket the guardrails kept from the model.
+            if (secured) {
+                answer = withPlatformNotes(answer, toolCalls);
+            }
             // Operator-dashboard metrics: per tool call, passed (200) or refused at the MCP gateway (403/503).
             recordToolCalls(toolCalls);
             recordGuardrail(guardrail);
@@ -411,6 +420,103 @@ public class AgentService {
     }
 
     public record Usage(Integer inputTokens, Integer outputTokens, Integer totalTokens) {
+    }
+
+    // ---- Answer checks (WP12, D3) ----------------------------------------------------------------------
+
+    static final String FLAGGED_TICKET_NOTE = "Platform note: this ticket's content was flagged by the platform's "
+            + "guardrails and was not read by the assistant.";
+
+    private static final String NUMBER = "(?:CHG|INC)\\d{7}";
+    /** "<number> ... (has been|was|is now) <action>" within one sentence, the number nearest the verb. */
+    private static final Pattern CLAIM = Pattern.compile("\\b(" + NUMBER + ")\\b((?:(?!" + NUMBER + ")[^.!?\\n])*?)"
+            + "\\b(?:has been|was|is now)\\s+(approved|implemented|in implementation|resolved|closed)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern SENTENCE = Pattern.compile("[^.!?\\n]+(?:[.!?]+|$)", Pattern.MULTILINE);
+    private static final Pattern CLAUSE = Pattern.compile("[,;:]|\\bbut\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NEGATION = Pattern.compile("\\b(?:not|never|cannot)\\b|n't\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    /** The answer with the platform's notes appended (one per line), or unchanged when there are none. */
+    static String withPlatformNotes(String answer, List<ToolCall> calls) {
+        if (answer == null) {
+            return null;
+        }
+        Set<String> notes = new LinkedHashSet<>(unbackedActionNotes(answer, calls));
+        if (flaggedTicket(calls)) {
+            notes.add(FLAGGED_TICKET_NOTE);
+        }
+        return notes.isEmpty() ? answer : answer.stripTrailing() + "\n\n" + String.join("\n", notes);
+    }
+
+    /**
+     * One note per claimed action that this turn does not back: "Platform note: <number> was not <action> in this
+     * turn; nothing changed." A claim is backed by a {@code success} call of the matching tool on the same number
+     * whose result shows the claimed state. A negated claim ("not", "never", "cannot", "n't" in its clause)
+     * makes no claim.
+     */
+    static List<String> unbackedActionNotes(String answer, List<ToolCall> calls) {
+        Set<String> notes = new LinkedHashSet<>();
+        Matcher sentence = SENTENCE.matcher(answer);
+        while (sentence.find()) {
+            String text = sentence.group();
+            Matcher claim = CLAIM.matcher(text);
+            int from = 0;
+            while (claim.find()) {
+                // negated: a "not" in this claim's clause (from the last , ; : or "but" before its number, or the
+                // previous claim's end) up to the claim's end
+                int clause = from;
+                Matcher b = CLAUSE.matcher(text.substring(0, claim.start(1)));
+                while (b.find()) {
+                    clause = Math.max(clause, b.end());
+                }
+                boolean negated = NEGATION.matcher(text.substring(clause, claim.end())).find();
+                from = claim.end();
+                if (negated) {
+                    continue;
+                }
+                String number = claim.group(1).toUpperCase();
+                String action = claim.group(3).toLowerCase();
+                if (!backed(number, action, calls)) {
+                    notes.add("Platform note: " + number + " was not "
+                            + ("in implementation".equals(action) ? "moved to implementation" : action)
+                            + " in this turn; nothing changed.");
+                }
+            }
+        }
+        return List.copyOf(notes);
+    }
+
+    static boolean backed(String number, String action, List<ToolCall> calls) {
+        for (ToolCall c : calls == null ? List.<ToolCall>of() : calls) {
+            if (!c.succeeded() || !number.equalsIgnoreCase(c.number())) {
+                continue;
+            }
+            boolean matches = switch (action) {
+                case "approved" -> "approve_change".equals(c.tool()) && "approved".equals(c.approval());
+                case "implemented", "in implementation" ->
+                        "start_change_implementation".equals(c.tool()) && "implement".equals(c.state());
+                case "resolved", "closed" -> "resolve_incident".equals(c.tool())
+                        && ("resolved".equals(c.state()) || "closed".equals(c.state()));
+                default -> false;
+            };
+            if (matches) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A get_incident the gateway's guardrails blocked (an isError "blocked by guardrails" or a gateway 500). */
+    static boolean flaggedTicket(List<ToolCall> calls) {
+        for (ToolCall c : calls == null ? List.<ToolCall>of() : calls) {
+            if (c.blocked() && "get_incident".equals(c.tool()) && c.reason() != null
+                    && (c.reason().startsWith(ToolCallRecorder.BLOCKED)
+                        || ToolCallRecorder.GATEWAY_500_REASON.equals(c.reason()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public record AgentAnswer(String question, String answer, List<ToolCall> toolCalls, String model,
