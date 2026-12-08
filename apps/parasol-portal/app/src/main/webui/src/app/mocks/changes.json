@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "number": "CHG0030014",
+      "short_description": "billing: move the nightly invoice batch to 02:00",
+      "type": "normal",
+      "state": "authorize",
+      "approval": "requested",
+      "cmdb_ci": "billing",
+      "start_date": "2026-12-19T14:00:00Z",
+      "requested_at": "2026-12-17T09:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "lena": {"username": "lena", "name": "Lena Brandt", "groups": ["itsm-readers", "itsm-agents"],
+           "role": "Service-desk agent", "isChangeManager": false},
+  "omar": {"username": "omar", "name": "Omar Haddad", "groups": ["itsm-readers", "itsm-agents", "itsm-change-managers"],
+           "role": "Change manager", "isChangeManager": true}
+}

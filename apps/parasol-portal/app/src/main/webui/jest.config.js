@@ -19,8 +19,8 @@ module.exports = {
 
   // A map from regular expressions to module names that allow to stub out resources with a single module
   moduleNameMapper: {
-    '\\.(css|less)$': '<rootDir>/__mocks__/styleMock.js',
-    "\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$": "<rootDir>/__mocks__/fileMock.js",
+    '\\.(css|less)$': '<rootDir>/src/app/mocks/styleMock.js',
+    "\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$": "<rootDir>/src/app/mocks/fileMock.js",
     "@app/(.*)": '<rootDir>/src/app/$1'
   },
 
@@ -29,4 +29,7 @@ module.exports = {
 
   // The test environment that will be used for testing.
   testEnvironment: "jsdom",
+
+  // The UI mock backend (axios and the chat WebSocket), shared with npm run start:mock (WP4).
+  setupFilesAfterEnv: ['<rootDir>/src/app/mocks/jestSetup.ts'],
 };

@@ -1,0 +1,46 @@
+{
+  "services": [
+    {
+      "name": "parcel-tracking",
+      "status": "degraded",
+      "since": "2026-12-17T13:25:00Z",
+      "error_rate": 0.18,
+      "cause_change": "CHG0030012"
+    },
+    {
+      "name": "driver-app",
+      "status": "up",
+      "since": "2026-12-11T14:00:00Z",
+      "error_rate": 0.002,
+      "cause_change": null
+    },
+    {
+      "name": "scanner-gateway",
+      "status": "up",
+      "since": "2026-12-16T18:00:00Z",
+      "error_rate": 0.001,
+      "cause_change": null
+    },
+    {
+      "name": "billing",
+      "status": "up",
+      "since": "2026-12-05T14:00:00Z",
+      "error_rate": 0.0,
+      "cause_change": null
+    },
+    {
+      "name": "tracking-db",
+      "status": "up",
+      "since": "2026-12-03T14:00:00Z",
+      "error_rate": 0.0,
+      "cause_change": null
+    },
+    {
+      "name": "edge-api",
+      "status": "up",
+      "since": "2026-12-13T14:00:00Z",
+      "error_rate": 0.004,
+      "cause_change": null
+    }
+  ]
+}

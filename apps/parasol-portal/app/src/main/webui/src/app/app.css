@@ -1,3 +1,70 @@
+/* Brightline Service Desk look (WP4): PatternFly 5 variable overrides. Chip and banner classes below keep
+   their colours. Navy #0B2545 masthead and navigation; amber #F2A900 primary with navy text; teal #13807A
+   links; background #F4F6F8; status down/degraded/up #C9190B/#F0AB00/#3E8635. */
+:root {
+  --brightline-navy: #0B2545;
+  --brightline-amber: #F2A900;
+  --brightline-teal: #13807A;
+  --brightline-background: #F4F6F8;
+  --brightline-down: #C9190B;
+  --brightline-degraded: #F0AB00;
+  --brightline-up: #3E8635;
+
+  --pf-v5-global--primary-color--100: var(--brightline-amber);
+  --pf-v5-global--primary-color--200: #D69500;
+  --pf-v5-global--link--Color: var(--brightline-teal);
+  --pf-v5-global--link--Color--hover: #0E5F5A;
+  --pf-v5-global--BackgroundColor--dark-100: var(--brightline-navy);
+  --pf-v5-global--BackgroundColor--dark-300: var(--brightline-navy);
+  --pf-v5-global--danger-color--100: var(--brightline-down);
+  --pf-v5-global--warning-color--100: var(--brightline-degraded);
+  --pf-v5-global--success-color--100: var(--brightline-up);
+}
+
+.pf-v5-c-page {
+  --pf-v5-c-page--BackgroundColor: var(--brightline-background);
+  --pf-v5-c-page__main-section--BackgroundColor: var(--brightline-background);
+}
+
+.pf-v5-c-masthead.brightline-masthead {
+  --pf-v5-c-masthead--BackgroundColor: var(--brightline-navy);
+}
+
+.pf-v5-c-page__sidebar {
+  --pf-v5-c-page__sidebar--BackgroundColor: var(--brightline-navy);
+}
+
+.pf-v5-c-nav {
+  --pf-v5-c-nav--m-dark--BackgroundColor: var(--brightline-navy);
+  --pf-v5-c-nav__link--m-current--after--BorderColor: var(--brightline-amber);
+  --pf-v5-c-nav__link--hover--after--BorderColor: var(--brightline-amber);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--brightline-amber);
+  --pf-v5-c-button--m-primary--Color: var(--brightline-navy);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: #D69500;
+  --pf-v5-c-button--m-primary--hover--Color: var(--brightline-navy);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: #D69500;
+  --pf-v5-c-button--m-primary--focus--Color: var(--brightline-navy);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: #D69500;
+  --pf-v5-c-button--m-primary--active--Color: var(--brightline-navy);
+}
+
+.masthead-identity {
+  color: #FFFFFF;
+  margin-right: var(--pf-v5-global--spacer--sm);
+}
+
+.pf-v5-c-button.pf-m-link.masthead-logout {
+  --pf-v5-c-button--m-link--Color: var(--brightline-amber);
+  --pf-v5-c-button--m-link--hover--Color: #FFD36B;
+}
+
+.status-down { color: var(--brightline-down); }
+.status-degraded { color: var(--brightline-degraded); }
+.status-up { color: var(--brightline-up); }
+
 html,
 body,
 #root {

@@ -1,6 +1,7 @@
 import imgAvatar from '@app/assets/bgimages/avatar-user.svg';
-import logo from '@app/assets/bgimages/parasol-logo.svg';
-import { IAppRoute, IAppRouteGroup, routes } from '@app/routes';
+import wordmark from '@app/assets/brightline-wordmark.svg';
+import { itsmApi } from '@app/config';
+import { IAppRoute, routes } from '@app/routes';
 import {
   Avatar,
   Brand,
@@ -12,7 +13,6 @@ import {
   MastheadMain,
   MastheadToggle,
   Nav,
-  NavExpandable,
   NavItem,
   NavList,
   Page,
@@ -24,17 +24,25 @@ import {
   TextVariants,
   Toolbar,
   ToolbarContent,
-  ToolbarGroup,
   ToolbarItem
 } from '@patternfly/react-core';
-import { BarsIcon, BellIcon, CogIcon, QuestionCircleIcon } from '@patternfly/react-icons';
+import { BarsIcon } from '@patternfly/react-icons';
 import axios from 'axios';
-import config from '@app/config';
 import * as React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 
+// SVGs outside assets/bgimages load as raw text (webpack.common.js); show the wordmark as a data URL.
+const wordmarkSrc = 'data:image/svg+xml;utf8,' + encodeURIComponent(wordmark);
+
 interface IAppLayout {
   children: React.ReactNode;
+}
+
+/** The signed-in person, from GET /api/itsm/me. */
+export interface Me {
+  username?: string;
+  name?: string;
+  role?: string;
 }
 
 const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
@@ -42,9 +50,9 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
   // and hides content, so start closed there; the masthead button still opens it.
   const [sidebarOpen, setSidebarOpen] = React.useState(window.innerWidth >= 1200);
 
-  const [me, setMe] = React.useState<{ username?: string, name?: string, role?: string }>({});
+  const [me, setMe] = React.useState<Me>({});
   React.useEffect(() => {
-    axios.get(config.backend_api_url + '/me')
+    axios.get(itsmApi('/me'))
       .then(response => setMe(response.data))
       .catch(error => console.error(error));
   }, []);
@@ -53,24 +61,9 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
   const headerToolbar = (
     <Toolbar id="toolbar" isFullHeight isStatic>
       <ToolbarContent>
-        <ToolbarGroup
-          variant="icon-button-group"
-          align={{ default: 'alignRight' }}
-          spacer={{ default: 'spacerNone', md: 'spacerMd' }}
-        >
-          <ToolbarItem>
-            <Button aria-label="Notifications" variant={ButtonVariant.plain} icon={<BellIcon />} />
-          </ToolbarItem>
-          <ToolbarItem>
-            <Button aria-label="Settings" variant={ButtonVariant.plain} icon={<CogIcon />} />
-          </ToolbarItem>
-          <ToolbarItem>
-            <Button aria-label="Help" variant={ButtonVariant.plain} icon={<QuestionCircleIcon />} />
-          </ToolbarItem>
-        </ToolbarGroup>
-        <ToolbarItem>
+        <ToolbarItem align={{ default: 'alignRight' }}>
           <TextContent>
-            <Text component={TextVariants.p} className='pf-v5-global--spacer--md'>
+            <Text component={TextVariants.p} className='masthead-identity' data-testid='masthead-identity'>
               {identity}
             </Text>
           </TextContent>
@@ -79,22 +72,22 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
           <Avatar src={imgAvatar} alt="" border='light' className='avatar'/>
         </ToolbarItem>
         <ToolbarItem>
-          <Button variant={ButtonVariant.link} component="a" href="/logout">Log out</Button>
+          <Button variant={ButtonVariant.link} component="a" href="/logout" className='masthead-logout'>Log out</Button>
         </ToolbarItem>
       </ToolbarContent>
     </Toolbar>
   );
 
   const Header = (
-    <Masthead>
+    <Masthead className='brightline-masthead'>
       <MastheadToggle>
         <Button variant="plain" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Global navigation">
           <BarsIcon />
         </Button>
       </MastheadToggle>
       <MastheadMain>
-        <MastheadBrand>
-          <Brand src={logo} alt="Patternfly Logo" heights={{ default: '36px' }} />
+        <MastheadBrand component="a" href="/">
+          <Brand src={wordmarkSrc} alt="Brightline Service Desk" heights={{ default: '36px' }} />
         </MastheadBrand>
       </MastheadMain>
       <MastheadContent>
@@ -105,53 +98,22 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
 
   const location = useLocation();
 
-
   const renderNavItem = (route: IAppRoute, index: number) => (
-    <NavItem key={`${route.label}-${index}`} id={`${route.label}-${index}`} isActive={route.path === location.pathname} className='navitem-flex'>
-      <NavLink exact={route.exact} to={route.path} className={route.path !== '#' ? '' : 'disabled-link'}>
+    <NavItem key={`${route.label}-${index}`} id={`nav-${index}`} isActive={route.path === location.pathname}>
+      <NavLink exact={route.exact} to={route.path}>
         {route.label}
       </NavLink>
     </NavItem>
   );
 
-  const renderNavGroup = (group: IAppRouteGroup, groupIndex: number) => (
-    <NavExpandable
-      key={`${group.label}-${groupIndex}`}
-      id={`${group.label}-${groupIndex}`}
-      title={group.label}
-      isActive={group.routes.some((route) => route.path === location.pathname)}
-    >
-      {group.routes.map((route, idx) => route.label && renderNavItem(route, idx))}
-    </NavExpandable>
-  );
-
-  const FirstNavigation = (
-    <Nav id="nav-first-simple" theme="dark">
-      <NavList id="nav-list-first-simple">
-        {routes.slice(0, 9).map(
-          (route, idx) => route.label && (!route.routes ? renderNavItem(route, idx) : renderNavGroup(route, idx))
-        )}
-      </NavList>
-    </Nav>
-  );
-
-  const SecondNavigation = (
-    <Nav id="nav-second-simple" theme="dark">
-      <NavList id="nav-second-list-simple">
-        {routes.slice(9, 12).map(
-          (route, idx) => route.label && (!route.routes ? renderNavItem(route, idx) : renderNavGroup(route, idx))
-        )}
-      </NavList>
-    </Nav>
-  );
-
   const Sidebar = (
-    <PageSidebar theme="dark" >
+    <PageSidebar theme="dark">
       <PageSidebarBody isFilled>
-        {FirstNavigation}
-      </PageSidebarBody>
-      <PageSidebarBody isFilled={false}>
-        {SecondNavigation}
+        <Nav id="nav-desk" theme="dark" aria-label="Desk navigation">
+          <NavList>
+            {routes.map((route, idx) => !route.routes && route.label && renderNavItem(route, idx))}
+          </NavList>
+        </Nav>
       </PageSidebarBody>
     </PageSidebar>
   );

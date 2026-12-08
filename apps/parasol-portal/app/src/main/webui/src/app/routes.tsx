@@ -1,19 +1,11 @@
 import { NotFound } from '@app/components/NotFound/NotFound';
-import { OriginalApp } from '@app/components/OriginalApp/OriginalApp';
+import { placeholder } from '@app/components/Placeholder/Placeholder';
 import { useDocumentTitle } from '@app/utils/useDocumentTitle';
 import * as React from 'react';
-import { Redirect, Route, RouteComponentProps, Switch, useLocation } from 'react-router-dom';
-import { Admin } from './components/Admin/Admin';
-import { Annuities } from './components/Annuities/Annuities';
-import { ClaimDetail } from './components/ClaimDetail/ClaimDetail';
-import { ClaimsList } from './components/ClaimsList/ClaimsList';
-import { Coverages } from './components/Coverages/Coverages';
-import { Dashboard } from './components/Dashboard/Dashboard';
-import { Policies } from './components/Policies/Policies';
-import { Reports } from './components/Reports/Reports';
-import { Settings } from './components/Settings/Settings';
-import { Subscriptions } from './components/Subscriptions/Subscriptions';
+import { Route, RouteComponentProps, Switch, useLocation } from 'react-router-dom';
 
+/** Every page title starts with this. */
+export const TITLE_PREFIX = 'Brightline Service Desk';
 
 let routeFocusTimer: number;
 export interface IAppRoute {
@@ -36,88 +28,35 @@ export interface IAppRouteGroup {
 
 export type AppRouteConfig = IAppRoute | IAppRouteGroup;
 
+// The desk screens. Old claims screens stay in the tree (they still type-check) but are not routed.
+// Until WP6 and WP7 land, the screens are placeholders.
 const routes: AppRouteConfig[] = [
   {
-    component: () => <Redirect to="/Dashboard" />,
+    component: placeholder('Service desk'),
     exact: true,
+    label: 'Service desk',
     path: '/',
-    title: 'Redirect',
+    title: 'Service desk',
   },
   {
-    component: Dashboard,
+    component: placeholder('Change approvals'),
     exact: true,
-    label: 'Dashboard',
-    path: '/Dashboard',
-    title: 'Dashboard'
+    label: 'Change approvals',
+    path: '/changes',
+    title: 'Change approvals',
   },
   {
-    component: Policies,
+    component: placeholder('Incident'),
     exact: true,
-    label: 'Policies',
-    path: '/Policies',
-    title: 'Policies'
+    path: '/incidents/:number',
+    title: 'Incident',
   },
   {
-    component: ClaimsList,
+    component: placeholder('Profile'),
     exact: true,
-    label: 'Claims',
-    path: '/ClaimsList',
-    title: 'Claims List',
-  },
-  {
-    component: ClaimDetail,
-    exact: true,
-    path: '/ClaimDetail/:claimNumber',
-    title: 'Claim Detail',
-  },
-  {
-    component: Coverages,
-    exact: true,
-    label: 'Coverages',
-    path: '/Coverages',
-    title: 'Coverages'
-  },
-  {
-    component: Annuities,
-    exact: true,
-    label: 'Annuities',
-    path: '/Annuities',
-    title: 'Annuities'
-  },
-  {
-    component: Subscriptions,
-    exact: true,
-    label: 'Subscriptions',
-    path: '/Subscriptions',
-    title: 'Subscriptions'
-  },
-  {
-    component: Reports,
-    exact: true,
-    label: 'Reports',
-    path: '/Reports',
-    title: 'Reports'
-  },
-  {
-    component: Admin,
-    exact: true,
-    label: 'Admin',
-    path: '/Admin',
-    title: 'Admin'
-  },
-  {
-    component: Settings,
-    exact: true,
-    label: 'Settings',
-    path: '/Settings',
-    title: 'Settings'
-  },
-  {
-    component: OriginalApp,
-    exact: true,
-    label: 'Original App',
-    path: '/OriginalApp',
-    title: 'Original App',
+    label: 'Profile',
+    path: '/profile',
+    title: 'Profile',
   },
 ];
 
@@ -143,7 +82,7 @@ const useA11yRouteChange = () => {
 
 const RouteWithTitleUpdates = ({ component: Component, title, ...rest }: IAppRoute) => {
   useA11yRouteChange();
-  useDocumentTitle(title);
+  useDocumentTitle(`${TITLE_PREFIX}: ${title}`);
 
   function routeWithTitle(routeProps: RouteComponentProps) {
     return <Component {...rest} {...routeProps} />;
@@ -167,7 +106,7 @@ const AppRoutes = (): React.ReactElement => (
     {flattenedRoutes.map(({ path, exact, component, title }, idx) => (
       <RouteWithTitleUpdates path={path} exact={exact} component={component} key={idx} title={title} />
     ))}
-    <PageNotFound title="404 Page Not Found" />
+    <PageNotFound title={`${TITLE_PREFIX}: page not found`} />
   </Switch>
 );
 
