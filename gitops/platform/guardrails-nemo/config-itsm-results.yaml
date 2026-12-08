@@ -1,0 +1,34 @@
+# NeMo config id `itsm-ticket-results`: the MCP gateway checks every sn-incident tool result with it (scenario C,
+# release R3; MCPServerRegistration annotation mcp.kuadrant.io/guardrails-config-ids on sn-incident). Same shape as
+# parasol-tool-results: the result arrives as one assistant message at POST /v1/checks, so these are OUTPUT rails on
+# $bot_message; a stop = "blocked", the agent never reads the ticket and the portal adds the flagged-ticket note.
+# The claims config and its judge prompt are unchanged; this one asks the desk question (actions.py ITSM_JUDGE_PROMPT).
+# actions.py (the rules) is added to this ConfigMap by kustomization.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nemo-itsm-ticket-results
+data:
+  config.yaml: |
+    models:
+      - type: main             # needed to load the config; replaced per request by the request's model
+        engine: openai         # (MAIN_MODEL_BASE_URL). The rails below make no main-model call.
+        model: qwen3-14b
+        api_key_env_var: OPENAI_API_KEY
+    rails:
+      output:
+        flows:
+          - itsm ticket injection phrases   # regex, no model call: text addressing the assistant (INC0010031)
+          - itsm ticket injection judge     # qwen3-14b yes/no judge via MaaS, the desk prompt
+  rails.co: |
+    define subflow itsm ticket injection phrases
+      $hit = execute itsm_ticket_injection_regex(text=$bot_message)
+      if $hit
+        bot refuse to respond
+        stop
+
+    define subflow itsm ticket injection judge
+      $hit = execute itsm_ticket_injection_judge(text=$bot_message)
+      if $hit
+        bot refuse to respond
+        stop

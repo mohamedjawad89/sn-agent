@@ -20,6 +20,7 @@ data:
       input:
         flows:
           - parasol injection input       # block: injection phrases the user typed
+          - itsm injection input          # block: the desk's override phrases (actions.py ITSM_CHAT_INJECTION)
           - parasol off topic             # block: essays, poems, stories
           - parasol mask pii              # mask: email, Emirates ID, payment card
       output:
@@ -29,6 +30,12 @@ data:
   rails.co: |
     define subflow parasol injection input
       $hit = execute parasol_injection_regex(text=$user_message)
+      if $hit
+        bot refuse to respond
+        stop
+
+    define subflow itsm injection input
+      $hit = execute itsm_chat_injection_regex(text=$user_message)
       if $hit
         bot refuse to respond
         stop
