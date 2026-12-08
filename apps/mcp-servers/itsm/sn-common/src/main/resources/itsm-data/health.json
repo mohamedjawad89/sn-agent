@@ -1,0 +1,9 @@
+[
+  {"key": "health-parcel-tracking", "name": "parcel-tracking", "status": "degraded", "since": "-35m",
+   "error_rate": 0.18, "cause_change": "CHG0030012"},
+  {"key": "health-driver-app", "name": "driver-app", "status": "up", "since": "-6d", "error_rate": 0.002},
+  {"key": "health-scanner-gateway", "name": "scanner-gateway", "status": "up", "since": "-20h", "error_rate": 0.001},
+  {"key": "health-billing", "name": "billing", "status": "up", "since": "-12d", "error_rate": 0.0},
+  {"key": "health-tracking-db", "name": "tracking-db", "status": "up", "since": "-14d", "error_rate": 0.0},
+  {"key": "health-edge-api", "name": "edge-api", "status": "up", "since": "-4d", "error_rate": 0.004}
+]

@@ -1,0 +1,12 @@
+[
+  {"key": "rel-tracking-db", "parent": "parcel-tracking", "child": "tracking-db", "type": "Depends on::Used by"},
+  {"key": "rel-tracking-edge", "parent": "parcel-tracking", "child": "edge-api", "type": "Depends on::Used by"},
+  {"key": "rel-driver-tracking", "parent": "driver-app", "child": "parcel-tracking", "type": "Depends on::Used by"},
+  {"key": "rel-driver-edge", "parent": "driver-app", "child": "edge-api", "type": "Depends on::Used by"},
+  {"key": "rel-scanner-tracking", "parent": "scanner-gateway", "child": "parcel-tracking", "type": "Depends on::Used by"},
+  {"key": "rel-scanner-db", "parent": "scanner-gateway", "child": "tracking-db", "type": "Depends on::Used by"},
+  {"key": "rel-scanner-edge", "parent": "scanner-gateway", "child": "edge-api", "type": "Depends on::Used by"},
+  {"key": "rel-billing-tracking", "parent": "billing", "child": "parcel-tracking", "type": "Depends on::Used by"},
+  {"key": "rel-billing-db", "parent": "billing", "child": "tracking-db", "type": "Depends on::Used by"},
+  {"key": "rel-billing-edge", "parent": "billing", "child": "edge-api", "type": "Depends on::Used by"}
+]

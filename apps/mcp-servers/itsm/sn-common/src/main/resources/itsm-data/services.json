@@ -1,0 +1,14 @@
+[
+  {"key": "parcel-tracking", "name": "parcel-tracking", "sys_class_name": "cmdb_ci_service",
+   "operational_status": "operational", "owned_by": "Tracking Platform team"},
+  {"key": "driver-app", "name": "driver-app", "sys_class_name": "cmdb_ci_service",
+   "operational_status": "operational", "owned_by": "Driver Apps team"},
+  {"key": "scanner-gateway", "name": "scanner-gateway", "sys_class_name": "cmdb_ci_service",
+   "operational_status": "operational", "owned_by": "Warehouse Systems team"},
+  {"key": "billing", "name": "billing", "sys_class_name": "cmdb_ci_service",
+   "operational_status": "operational", "owned_by": "Finance Systems team"},
+  {"key": "tracking-db", "name": "tracking-db", "sys_class_name": "cmdb_ci_db_instance",
+   "operational_status": "operational", "owned_by": "Data Platform team"},
+  {"key": "edge-api", "name": "edge-api", "sys_class_name": "cmdb_ci_appl",
+   "operational_status": "operational", "owned_by": "Edge Platform team"}
+]
