@@ -15,6 +15,11 @@
 
   <modules>
     <module>sn-common</module>
+    <module>sn-incident</module>
+    <module>sn-change</module>
+    <module>sn-knowledge</module>
+    <module>sn-cmdb</module>
+    <module>service-health</module>
   </modules>
 
   <properties>
