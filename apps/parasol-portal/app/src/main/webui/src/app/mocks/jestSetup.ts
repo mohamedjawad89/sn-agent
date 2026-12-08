@@ -1,7 +1,7 @@
 // Jest setup (WP4): every test sees the mock backend. axios answers /api/itsm/* from mockBackend.js as the
 // current persona (setPersona, default lena); window.WebSocket replays the mock chat sequence.
 import '@testing-library/jest-dom';
-import { FakeWebSocket, setPersona } from './testing';
+import { FakeWebSocket, setMode, setPersona } from './testing';
 
 jest.mock('axios', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -13,7 +13,8 @@ jest.mock('axios', () => {
         const p = u.pathname.startsWith('/api/itsm') ? u.pathname.slice('/api/itsm'.length) : null;
         const out = p === null ? { status: 404, body: { error: `no mock for ${url}` } }
             : backend.handle(method, p, Object.fromEntries(u.searchParams), data || {},
-                (globalThis as unknown as { __mockPersona?: string }).__mockPersona || 'lena', holder.state);
+                (globalThis as unknown as { __mockPersona?: string }).__mockPersona || 'lena', holder.state,
+                (globalThis as unknown as { __mockMode?: string }).__mockMode || 'free');
         if (out.status < 400) return Promise.resolve({ status: out.status, data: out.body });
         return Promise.reject(Object.assign(new Error(`Request failed with status code ${out.status}`),
             { isAxiosError: true, response: { status: out.status, data: out.body } }));
@@ -29,11 +30,16 @@ jest.mock('axios', () => {
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const backend = require('./mockBackend.js');
-FakeWebSocket.frames = backend.chatFrames;
+FakeWebSocket.frames = (message: string) => {
+    let question = '';
+    try { question = JSON.parse(message).query; } catch { /* not JSON: no question */ }
+    return backend.chatFrames(question, (globalThis as unknown as { __mockMode?: string }).__mockMode || 'free');
+};
 (window as unknown as { WebSocket: unknown }).WebSocket = FakeWebSocket;
 
 beforeEach(() => {
     setPersona('lena');
+    setMode('free');
     FakeWebSocket.instances = [];
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     require('axios').default.resetMock();

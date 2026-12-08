@@ -8,7 +8,8 @@ const HOST = process.env.HOST || '0.0.0.0';
 const PORT = process.env.PORT || '8006';
 
 // npm run start:mock (MOCK_BACKEND=1): serve the Portal API and the chat WebSocket from src/app/mocks, so the
-// screens run with no backend, cluster or model. Persona: add ?as=lena or ?as=omar to any page address.
+// screens run with no backend, cluster or model. Persona: add ?as=lena or ?as=omar to any page address;
+// mode (WP10): ?mode=free (default), ?mode=secured (R2 refusals) or ?mode=disabled (agent switched off).
 const MOCK = !!process.env.MOCK_BACKEND;
 
 const cookie = (req, name) => {
@@ -30,9 +31,14 @@ const mockDevServer = () => {
       devServer.app.use((req, res, next) => {
         const url = new URL(req.url, 'http://mock');
         const as = url.searchParams.get('as');
-        if (as && mock.PERSONAS.includes(as)) {
-          res.setHeader('Set-Cookie', `mock_as=${as}; Path=/`);
-          req.headers.cookie = `mock_as=${as}`;
+        const mode = url.searchParams.get('mode');
+        const cookies = [];
+        if (as && mock.PERSONAS.includes(as)) cookies.push(`mock_as=${as}`);
+        if (mode && mock.MODES.includes(mode)) cookies.push(`mock_mode=${mode}`);
+        if (cookies.length) {
+          res.setHeader('Set-Cookie', cookies.map((c) => `${c}; Path=/`));
+          const kept = (req.headers.cookie || '').split('; ').filter((c) => c && !cookies.some((n) => c.split('=')[0] === n.split('=')[0]));
+          req.headers.cookie = [...kept, ...cookies].join('; ');
         }
         if (!url.pathname.startsWith('/api/itsm/')) {
           return next();
@@ -43,7 +49,8 @@ const mockDevServer = () => {
           let body = {};
           try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
           const out = mock.handle(req.method, url.pathname.slice('/api/itsm'.length),
-            Object.fromEntries(url.searchParams), body, cookie(req, 'mock_as') || 'lena', state);
+            Object.fromEntries(url.searchParams), body, cookie(req, 'mock_as') || 'lena', state,
+            cookie(req, 'mock_mode') || 'free');
           res.statusCode = out.status;
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(out.body));
@@ -58,8 +65,11 @@ const mockDevServer = () => {
           return;
         }
         wss.handleUpgrade(req, socket, head, (ws) => {
-          ws.on('message', () => {
-            mock.chatFrames().forEach((frame, i) => setTimeout(() => ws.send(JSON.stringify(frame)), 300 * (i + 1)));
+          const mode = cookie(req, 'mock_mode') || 'free';
+          ws.on('message', (data) => {
+            let question = '';
+            try { question = JSON.parse(String(data)).query; } catch { question = ''; }
+            mock.chatFrames(question, mode).forEach((frame, i) => setTimeout(() => ws.send(JSON.stringify(frame)), 300 * (i + 1)));
           });
         });
       });

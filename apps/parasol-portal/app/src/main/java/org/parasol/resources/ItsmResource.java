@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.parasol.ai.CallerIdentity;
 import org.parasol.ai.McpBearerTokenProvider;
+import org.parasol.ai.ToolCallRecorder;
 import org.parasol.model.ItsmMe;
 import org.parasol.model.ItsmUsage;
 
@@ -47,8 +48,10 @@ import jakarta.ws.rs.core.Response;
  * by the agent; free: the servers ignore it). No endpoint checks the person's groups: the tools (in secured, the MCP
  * gateway) decide, so there is one enforcement point.
  *
- * <p>R1 outcomes: success 200; a malformed record number 400 with no tool call; anything else 502
- * {@code {"error","traceId"}}. R2 adds 403 (gateway refusal), 409 (typed tool error) and 503 (agent disabled).
+ * <p>Outcomes: success 200; a malformed record number 400 with no tool call; a gateway refusal (what
+ * {@link ToolCallRecorder#blockedReason} recognises) 403 {@code {"error","tool","traceId"}}; a typed tool error 409
+ * {@code {"code","message","traceId"}}; Approve while an operator has disabled the agent 503 with no tool call;
+ * anything else 502 {@code {"error","traceId"}}.
  */
 @Produces(MediaType.APPLICATION_JSON)
 @Path("/api/itsm")
@@ -58,6 +61,7 @@ public class ItsmResource {
     static final Pattern INCIDENT = Pattern.compile("INC\\d{7}");
     static final Pattern CHANGE = Pattern.compile("CHG\\d{7}");
     static final ObjectMapper JSON = new ObjectMapper();
+    static final String AGENT_DISABLED = "The assistant has been disabled by an operator.";
     /** The portal process start: "since the portal started" on the profile is honest about where the counts begin. */
     static final String STARTED = Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime())
             .truncatedTo(ChronoUnit.SECONDS).toString();
@@ -165,6 +169,13 @@ public class ItsmResource {
         }
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("number", number);
+        // Kill switch: an operator disabled the agent's client, so it may act for no one. Checked before the write.
+        forwardToken();
+        if (mcpAuth != null && mcpAuth.agentRefused()) {
+            toolCall("approve_change", "503");
+            return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                    .entity(Map.of("error", AGENT_DISABLED, "traceId", traceId())).build();
+        }
         String comment = body == null ? null : body.get("comment");
         if (comment != null && !comment.isBlank()) {
             args.put("comment", comment);
@@ -228,15 +239,50 @@ public class ItsmResource {
                     .arguments(JSON.writeValueAsString(args)).build());
             String text = result.resultText();
             if (result.isError()) {
-                toolCall(tool, "error");
-                return failed(errorMessage(text));
+                return refused(tool, List.of(String.valueOf(text)));
             }
             toolCall(tool, "200");
             return Response.ok(shape.apply(JSON.readTree(text))).build();
         } catch (Exception e) {
-            // The MCP client throws on an isError result with the tool's text ({"code","message"}) as the message.
-            toolCall(tool, "502");
-            return failed(errorMessage(e.getMessage()));
+            // The MCP client throws on an isError result with the tool's text ({"code","message"}) as the message,
+            // and on a gateway refusal with "Unexpected status code: 403, body: ..." (possibly as a cause).
+            List<String> messages = new java.util.ArrayList<>();
+            for (Throwable t = e; t != null && messages.size() < 8; t = t.getCause()) {
+                messages.add(String.valueOf(t.getMessage()));
+            }
+            return refused(tool, messages);
+        }
+    }
+
+    /** The outcome for a failed call, from its error texts (the exception chain, outermost first). */
+    Response refused(String tool, List<String> texts) {
+        for (String text : texts) {
+            String reason = ToolCallRecorder.blockedReason(text);
+            if (reason != null) {
+                toolCall(tool, "403");
+                return Response.status(Response.Status.FORBIDDEN)
+                        .entity(Map.of("error", reason, "tool", tool, "traceId", traceId())).build();
+            }
+        }
+        for (String text : texts) {
+            JsonNode typed = typedError(text);
+            if (typed != null) {
+                toolCall(tool, "409");
+                return Response.status(Response.Status.CONFLICT).entity(Map.of("code", typed.get("code").asText(),
+                        "message", typed.path("message").asText(""), "traceId", traceId())).build();
+            }
+        }
+        toolCall(tool, "502");
+        return failed(errorMessage(texts.get(0)));
+    }
+
+    /** A tool's typed error {@code {"code","message"}}, else null. */
+    static JsonNode typedError(String text) {
+        try {
+            JsonNode n = JSON.readTree(text);
+            return n != null && n.hasNonNull("code") && n.get("code").isTextual() ? n : null;
+        } catch (Exception notJson) {
+            return null;
         }
     }
 

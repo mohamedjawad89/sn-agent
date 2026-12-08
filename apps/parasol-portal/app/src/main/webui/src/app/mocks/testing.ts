@@ -3,7 +3,7 @@
 
 type Frame = { type: string; text: string; data: string };
 
-const g = globalThis as unknown as { __mockPersona?: string };
+const g = globalThis as unknown as { __mockPersona?: string; __mockMode?: string };
 
 export const setPersona = (persona: 'lena' | 'omar'): void => {
     g.__mockPersona = persona;
@@ -11,13 +11,20 @@ export const setPersona = (persona: 'lena' | 'omar'): void => {
 
 export const persona = (): string => g.__mockPersona || 'lena';
 
+/** The mock backend's mode (WP10): free (default), secured (R2 refusals) or disabled (agent switched off). */
+export const setMode = (mode: 'free' | 'secured' | 'disabled'): void => {
+    g.__mockMode = mode;
+};
+
+export const mode = (): string => g.__mockMode || 'free';
+
 export class FakeWebSocket {
     static readonly CONNECTING = 0;
     static readonly OPEN = 1;
     static readonly CLOSING = 2;
     static readonly CLOSED = 3;
     static instances: FakeWebSocket[] = [];
-    static frames: () => Frame[] = () => [];
+    static frames: (message: string) => Frame[] = () => [];
 
     readonly url: string;
     readyState = FakeWebSocket.CONNECTING;
@@ -38,7 +45,7 @@ export class FakeWebSocket {
 
     send(message: string): void {
         this.sent.push(message);
-        FakeWebSocket.frames().forEach((frame, i) => setTimeout(() => {
+        FakeWebSocket.frames(message).forEach((frame, i) => setTimeout(() => {
             if (this.readyState === FakeWebSocket.OPEN && this.onmessage) this.onmessage({ data: JSON.stringify(frame) });
         }, i + 1));
     }

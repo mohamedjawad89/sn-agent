@@ -1,6 +1,7 @@
 import { itsmApi, mlflowTraceUrl } from '@app/config';
 import { Chat } from '@app/components/Chat/Chat';
-import { errorText, when } from '@app/components/ServiceDesk/ServiceDesk';
+import { when } from '@app/components/ServiceDesk/ServiceDesk';
+import { Refusal, refusalOf } from './refusal';
 import {
   Alert, AlertActionCloseButton, Button, Card, CardBody, CardTitle, DescriptionList, DescriptionListDescription,
   DescriptionListGroup, DescriptionListTerm, Form, FormGroup, Grid, GridItem, Modal, ModalVariant, PageSection,
@@ -24,14 +25,17 @@ const useOpen = (): [string | null, (n: string) => void] => {
   return [open, (n: string) => history.replace({ pathname: location.pathname, search: `?open=${n}` })];
 };
 
-const ChangeDetail: React.FunctionComponent<{ number: string; version: number; onApprove: (c: Change) => void; busy: boolean }> =
-  ({ number, version, onApprove, busy }) => {
+const ChangeDetail: React.FunctionComponent<{
+  number: string; version: number; onApprove: (c: Change) => void; busy: boolean;
+  isChangeManager: boolean | null; refused: Refusal | null;
+}> =
+  ({ number, version, onApprove, busy, isChangeManager, refused }) => {
     const [change, setChange] = React.useState<Change | null>(null);
     const [error, setError] = React.useState<string | null>(null);
     React.useEffect(() => {
       setChange(null);
       setError(null);
-      axios.get(itsmApi(`/changes/${encodeURIComponent(number)}`)).then(r => setChange(r.data)).catch(e => setError(errorText(e)));
+      axios.get(itsmApi(`/changes/${encodeURIComponent(number)}`)).then(r => setChange(r.data)).catch(e => setError(refusalOf(e).text));
     }, [number, version]);
     if (error) return <Alert variant="danger" isInline title={`${number} could not be read`}>{error}</Alert>;
     if (!change) return <Spinner size="lg" aria-label="Loading change" />;
@@ -65,6 +69,16 @@ const ChangeDetail: React.FunctionComponent<{ number: string; version: number; o
             {change.approval === 'requested' && (
               <StackItem>
                 <Button variant="primary" onClick={() => onApprove(change)} isDisabled={busy} isLoading={busy}>Approve</Button>
+                {isChangeManager !== null && (
+                  <Text component={TextVariants.small} className="approve-hint" data-testid="approve-hint" style={{ display: "inline", marginLeft: "var(--pf-v5-global--spacer--md)" }}>
+                    {isChangeManager ? 'You can approve this change.' : 'The platform checks your role when you press Approve.'}
+                  </Text>
+                )}
+                {refused && refused.status === 403 && (
+                  <div><span className="error-chip" data-testid="refusal-chip">
+                    {refused.tool || 'approve_change'}: {refused.text}
+                  </span></div>
+                )}
               </StackItem>
             )}
           </Stack>
@@ -83,7 +97,8 @@ const ChangeApprovals: React.FunctionComponent = () => {
   const [pending, setPending] = React.useState(false);
   const inFlight = React.useRef(false);
   const [approved, setApproved] = React.useState<Approved | null>(null);
-  const [failure, setFailure] = React.useState<string | null>(null);
+  const [failure, setFailure] = React.useState<Refusal | null>(null);
+  const [isChangeManager, setIsChangeManager] = React.useState<boolean | null>(null);
   const [version, setVersion] = React.useState(0);
 
   React.useEffect(() => {
@@ -92,7 +107,8 @@ const ChangeApprovals: React.FunctionComponent = () => {
         setRows(r.data.changes);
         if (!open && r.data.changes.length) setOpen(r.data.changes[0].number);
       })
-      .catch(e => setListError(errorText(e)));
+      .catch(e => setListError(refusalOf(e).text));
+    axios.get(itsmApi('/me')).then(r => setIsChangeManager(!!r.data.isChangeManager)).catch(() => setIsChangeManager(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -108,7 +124,7 @@ const ChangeApprovals: React.FunctionComponent = () => {
         setRows(rs => (rs || []).filter(c => c.number !== number));
         setVersion(v => v + 1);
       })
-      .catch(e => setFailure(errorText(e)))
+      .catch(e => setFailure(refusalOf(e)))
       .finally(() => {
         inFlight.current = false;
         setPending(false);
@@ -133,10 +149,22 @@ const ChangeApprovals: React.FunctionComponent = () => {
             </Alert>
           </StackItem>
         )}
-        {failure && (
+        {failure && failure.status !== 403 && (
           <StackItem>
-            <Alert variant="danger" isInline title="The change was not approved"
-              actionClose={<AlertActionCloseButton onClose={() => setFailure(null)} />}>{failure}</Alert>
+            {failure.status === 409 ? (
+              <Alert variant="warning" isInline title={failure.text}
+                actionClose={<AlertActionCloseButton onClose={() => setFailure(null)} />}>
+                The change was not approved{failure.code ? ` (${failure.code})` : ''}.
+              </Alert>
+            ) : failure.status === 503 ? (
+              <Alert variant="danger" isInline title="The assistant has been disabled by an operator."
+                actionClose={<AlertActionCloseButton onClose={() => setFailure(null)} />}>
+                Nothing was approved.
+              </Alert>
+            ) : (
+              <Alert variant="danger" isInline title="The change was not approved"
+                actionClose={<AlertActionCloseButton onClose={() => setFailure(null)} />}>{failure.text}</Alert>
+            )}
           </StackItem>
         )}
         <StackItem>
@@ -171,7 +199,8 @@ const ChangeApprovals: React.FunctionComponent = () => {
                 </StackItem>
                 {open && (
                   <StackItem>
-                    <ChangeDetail number={open} version={version} busy={pending} onApprove={c => setConfirming(c)} />
+                    <ChangeDetail number={open} version={version} busy={pending} onApprove={c => { setFailure(null); setConfirming(c); }}
+                      isChangeManager={isChangeManager} refused={failure && failure.status === 403 ? failure : null} />
                   </StackItem>
                 )}
               </Stack>

@@ -1,6 +1,7 @@
 import { itsmApi } from '@app/config';
 import { Chat } from '@app/components/Chat/Chat';
-import { errorText, when } from '@app/components/ServiceDesk/ServiceDesk';
+import { when } from '@app/components/ServiceDesk/ServiceDesk';
+import { Refusal, refusalOf } from '@app/components/ChangeApprovals/refusal';
 import {
   Alert,
   Breadcrumb,
@@ -46,7 +47,7 @@ interface Incident {
 const IncidentDetail: React.FunctionComponent = () => {
   const { number } = useParams<{ number: string }>();
   const [incident, setIncident] = React.useState<Incident | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<Refusal | null>(null);
 
   React.useEffect(() => {
     setIncident(null);
@@ -54,7 +55,7 @@ const IncidentDetail: React.FunctionComponent = () => {
     axios
       .get(itsmApi(`/incidents/${encodeURIComponent(number)}`))
       .then((r) => setIncident(r.data))
-      .catch((e) => setError(errorText(e)));
+      .catch((e) => setError(refusalOf(e)));
   }, [number]);
 
   const field = (term: string, value: React.ReactNode) => (
@@ -75,9 +76,23 @@ const IncidentDetail: React.FunctionComponent = () => {
           {incident ? `${incident.number}: ${incident.short_description}` : number}
         </Text>
       </TextContent>
-      {error && (
+      {error && error.status === 403 && (
+        /* A gateway refusal (R2/R3: e.g. the guardrails blocked this ticket's content): the red chip, and the
+           assistant stays available with the number. */
+        <Grid hasGutter className="simple-padding">
+          <GridItem lg={7} md={12}>
+            <span className="error-chip" data-testid="refusal-chip">
+              {error.tool || 'get_incident'}: {error.text} (MCP gateway)
+            </span>
+          </GridItem>
+          <GridItem lg={5} md={12}>
+            <Chat recordNumber={number} />
+          </GridItem>
+        </Grid>
+      )}
+      {error && error.status !== 403 && (
         <Alert variant="danger" isInline title={`${number} could not be read`}>
-          {error}
+          {error.text}
         </Alert>
       )}
       {!error && !incident && <Spinner size="lg" aria-label="Loading incident" />}

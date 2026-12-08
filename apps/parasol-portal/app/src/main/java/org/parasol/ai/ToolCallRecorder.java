@@ -90,7 +90,7 @@ public class ToolCallRecorder implements ChatModelListener {
      * an MCP error result {@code blocked by guardrails} (or {@code guardrails check unavailable}), or a
      * 403/503 whose JSON-RPC error message (else the body, else the status) is the reason, or any 500.
      */
-    static String blockedReason(String text) {
+    public static String blockedReason(String text) {
         if (text == null) {
             return null;
         }

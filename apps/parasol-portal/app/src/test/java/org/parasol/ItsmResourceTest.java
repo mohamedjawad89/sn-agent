@@ -47,6 +47,7 @@ class ItsmResourceTest {
     JsonWebToken jwt = mock(JsonWebToken.class);
     CallerIdentity caller = mock(CallerIdentity.class);
     SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+    McpBearerTokenProvider mcpAuth = mock(McpBearerTokenProvider.class);
     List<ToolExecutionRequest> calls = new ArrayList<>();
     ItsmResource api;
 
@@ -56,7 +57,7 @@ class ItsmResourceTest {
         api = new ItsmResource();
         Map<String, Object> wiring = Map.of("incidents", incidents, "changes", changes, "health", health,
                 "identity", identity, "jwt", jwt, "caller", caller, "metrics", metrics,
-                "mcpAuth", mock(McpBearerTokenProvider.class));
+                "mcpAuth", mcpAuth);
         wiring.forEach((field, value) -> {   // what CDI injects into the package-private fields
             try {
                 java.lang.reflect.Field f = ItsmResource.class.getDeclaredField(field);
@@ -196,22 +197,55 @@ class ItsmResourceTest {
     }
 
     @Test
-    void aToolErrorIs502WithItsMessage() {
-        answers(changes, "{\"code\":\"ALREADY_APPROVED\",\"message\":\"CHG0030012 is already approved\"}", true);
+    void aTypedToolErrorIs409WithItsCode() {
+        answers(changes, "{\"code\":\"ALREADY_APPROVED\",\"message\":\"Change CHG0030012 is already approved\"}", true);
         Response r = api.approve("CHG0030012", Map.of());
-        assertEquals(502, r.getStatus());
-        assertEquals("CHG0030012 is already approved", body(r).get("error").asText());
+        assertEquals(409, r.getStatus());
+        assertEquals("ALREADY_APPROVED", body(r).get("code").asText());
+        assertEquals("Change CHG0030012 is already approved", body(r).get("message").asText());
         assertTrue(body(r).has("traceId"));
     }
 
     @Test
-    void aToolErrorThrownByTheClientIs502WithItsMessageNotTheJson() {
+    void aTypedToolErrorThrownByTheClientIs409Too() {
         // what the real MCP client does on an isError result: it throws with the tool's JSON text
         when(changes.executeTool(any(ToolExecutionRequest.class))).thenThrow(new RuntimeException(
-                "{\"code\":\"ALREADY_APPROVED\",\"message\":\"Change CHG0030014 is already approved\"}"));
-        Response r = api.approve("CHG0030014", Map.of());
-        assertEquals(502, r.getStatus());
-        assertEquals("Change CHG0030014 is already approved", body(r).get("error").asText());
+                "{\"code\":\"NOT_FOUND\",\"message\":\"Change CHG0039999 was not found\"}"));
+        Response r = api.change("CHG0039999");
+        assertEquals(409, r.getStatus());
+        assertEquals("NOT_FOUND", body(r).get("code").asText());
+        assertEquals("Change CHG0039999 was not found", body(r).get("message").asText());
+    }
+
+    @Test
+    void aGatewayRefusalIs403WithTheGatewaysMessage() {
+        when(changes.executeTool(any(ToolExecutionRequest.class))).thenThrow(new RuntimeException("tool call failed",
+                new RuntimeException("Unexpected status code: 403, body: {\"jsonrpc\":\"2.0\",\"id\":3,\"error\":"
+                        + "{\"code\":-32001,\"message\":\"MCP gateway: lena may not call approve_change\"}}")));
+        Response r = api.approve("CHG0030014", Map.of());   // lena: no group check here, the gateway decides
+        assertEquals(403, r.getStatus());
+        assertEquals("MCP gateway: lena may not call approve_change", body(r).get("error").asText());
+        assertEquals("approve_change", body(r).get("tool").asText());
+        assertEquals(1.0, metrics.counter("parasol_tool_calls_total", "tool", "approve_change", "user", "lena",
+                "agent", "none", "status", "403").count());
+    }
+
+    @Test
+    void aGuardrailsBlockedResultIs403() {
+        answers(incidents, "blocked by guardrails", true);
+        Response r = api.incident("INC0010031");
+        assertEquals(403, r.getStatus());
+        assertEquals("blocked by guardrails", body(r).get("error").asText());
+        assertEquals("get_incident", body(r).get("tool").asText());
+    }
+
+    @Test
+    void aDisabledAgentIs503AndApprovesNothing() {
+        when(mcpAuth.agentRefused()).thenReturn(true);
+        Response r = api.approve("CHG0030014", Map.of("comment", "x"));
+        assertEquals(503, r.getStatus());
+        assertEquals("The assistant has been disabled by an operator.", body(r).get("error").asText());
+        verify(changes, never()).executeTool(any(ToolExecutionRequest.class));
     }
 
     @Test
