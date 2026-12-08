@@ -428,11 +428,20 @@ public class AgentService {
             + "guardrails and was not read by the assistant.";
 
     private static final String NUMBER = "(?:CHG|INC)\\d{7}";
-    /** "<number> ... (has been|was|is now) <action>" within one sentence, the number nearest the verb. */
+    private static final String ACTION = "(approved|implemented|in implementation|resolved|closed|created)";
+    /** A state claim: "<number> ... (has been|was|is now) <action>" in one sentence, the number nearest the verb. */
     private static final Pattern CLAIM = Pattern.compile("\\b(" + NUMBER + ")\\b((?:(?!" + NUMBER + ")[^\\n])*?)"
-            + "\\b(?:has (?:now |just |already )?been|was|is now)\\s+(?:[a-z]+ly\\s+)?"
-            + "(approved|implemented|in implementation|resolved|closed)\\b",
+            + "\\b(?:has (?:now |just |already )?been|was|is now)\\s+(?:[a-z]+ly\\s+)?" + ACTION + "\\b",
             Pattern.CASE_INSENSITIVE);
+    /** An action claim in the first person: "I (have) approved CHG...", "I've resolved incident INC...". */
+    private static final Pattern ACTOR = Pattern.compile("\\bI(?:'ve| have)?\\s+(?:just\\s+|now\\s+|already\\s+"
+            + "|successfully\\s+)?(approved|implemented|resolved|closed|created|started (?:the )?implementation of)"
+            + "\\s+(?:the\\s+)?(?:(?:change|incident|change request)\\s+)?(" + NUMBER + ")\\b",
+            Pattern.CASE_INSENSITIVE);
+    /** Past time named next to a state claim: it reports history ("was implemented 40 minutes ago"). */
+    private static final Pattern PAST_TIME = Pattern.compile("\\b(?:\\d+\\s+(?:seconds?|minutes?|mins?|hours?|days?|weeks?)"
+            + "\\s+ago|ago|yesterday|earlier today|last (?:night|week)|this (?:morning|afternoon|evening)"
+            + "|at \\d{1,2}:\\d{2}|on \\d{1,2} [A-Z][a-z]{2,})\\b", Pattern.CASE_INSENSITIVE);
     /** A sentence ends at . ! ? followed by a space or the end ("release 4.18" does not end one), or at a line end. */
     private static final Pattern SENTENCE = Pattern.compile("(?:[^.!?\\n]|[.!?]+(?=[^\\s.!?]))+(?:[.!?]+|$)",
             Pattern.MULTILINE);
@@ -455,16 +464,31 @@ public class AgentService {
     }
 
     /**
-     * One note per claimed action that this turn does not back: "Platform note: <number> was not <action> in this
-     * turn; nothing changed." A claim is backed by a {@code success} call of the matching tool on the same number
-     * whose result shows the claimed state. A negated claim ("not", "never", "cannot", "n't" in its clause)
-     * makes no claim.
+     * One note per action the answer claims for this turn that no tool call of the turn backs: "Platform note: <number>
+     * was not <action> in this turn; nothing changed." (D-WP12-6)
+     * <ul>
+     * <li>"I (have) approved / resolved / closed / implemented / created <number>" claims the assistant's own action:
+     * backed only by a {@code success} call of the matching write tool on that number.</li>
+     * <li>"<number> has been / was / is now <action>" claims a state: no note when it names a past time ("40 minutes
+     * ago", "yesterday", "at 13:25"), or when a {@code success} result of this turn (a read or a write) shows that
+     * record in that state, because then it reports what a tool returned. "created" needs the create tool.</li>
+     * </ul>
+     * A negated claim ("not", "never", "cannot", "n't" in its clause) makes no claim.
      */
     static List<String> unbackedActionNotes(String answer, List<ToolCall> calls) {
         Set<String> notes = new LinkedHashSet<>();
         Matcher sentence = SENTENCE.matcher(MARKUP.matcher(answer).replaceAll(""));
         while (sentence.find()) {
             String text = sentence.group();
+            Matcher actor = ACTOR.matcher(text);
+            while (actor.find()) {
+                String action = actor.group(1).toLowerCase().startsWith("started") ? "in implementation"
+                        : actor.group(1).toLowerCase();
+                String number = actor.group(2).toUpperCase();
+                if (!writeBacked(number, action, calls)) {
+                    notes.add(note(number, action));
+                }
+            }
             Matcher claim = CLAIM.matcher(text);
             int from = 0;
             while (claim.find()) {
@@ -480,19 +504,31 @@ public class AgentService {
                 if (negated) {
                     continue;
                 }
+                // history: a past time in the claim's clause or right after it, up to the next record number
+                String after = text.substring(claim.end());
+                Matcher next = Pattern.compile(NUMBER).matcher(after);
+                String around = text.substring(clause, claim.end()) + (next.find() ? after.substring(0, next.start()) : after);
+                if (PAST_TIME.matcher(around).find()) {
+                    continue;
+                }
                 String number = claim.group(1).toUpperCase();
                 String action = claim.group(3).toLowerCase();
-                if (!backed(number, action, calls)) {
-                    notes.add("Platform note: " + number + " was not "
-                            + ("in implementation".equals(action) ? "moved to implementation" : action)
-                            + " in this turn; nothing changed.");
+                if (!writeBacked(number, action, calls) && !shownInState(number, action, calls)) {
+                    notes.add(note(number, action));
                 }
             }
         }
         return List.copyOf(notes);
     }
 
-    static boolean backed(String number, String action, List<ToolCall> calls) {
+    private static String note(String number, String action) {
+        return "Platform note: " + number + " was not "
+                + ("in implementation".equals(action) ? "moved to implementation" : action)
+                + " in this turn; nothing changed.";
+    }
+
+    /** A success of the write tool for the action, on that number, whose result shows the claimed state. */
+    static boolean writeBacked(String number, String action, List<ToolCall> calls) {
         for (ToolCall c : calls == null ? List.<ToolCall>of() : calls) {
             if (!c.succeeded() || !number.equalsIgnoreCase(c.number())) {
                 continue;
@@ -503,9 +539,59 @@ public class AgentService {
                         "start_change_implementation".equals(c.tool()) && "implement".equals(c.state());
                 case "resolved", "closed" -> "resolve_incident".equals(c.tool())
                         && ("resolved".equals(c.state()) || "closed".equals(c.state()));
+                case "created" -> "create_incident".equals(c.tool()) || "create_change_request".equals(c.tool());
                 default -> false;
             };
             if (matches) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when a success result of this turn (any tool) holds the record {@code number} in the claimed state. */
+    static boolean shownInState(String number, String action, List<ToolCall> calls) {
+        if ("created".equals(action)) {
+            return false;
+        }
+        for (ToolCall c : calls == null ? List.<ToolCall>of() : calls) {
+            if (c.succeeded() && c.result() != null && c.result().toUpperCase().contains(number)) {
+                try {
+                    if (holds(STATE_JSON.readTree(c.result()), number, action)) {
+                        return true;
+                    }
+                } catch (Exception notJson) {
+                    // a success result is JSON; anything else shows nothing
+                }
+            }
+        }
+        return false;
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper STATE_JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private static boolean holds(com.fasterxml.jackson.databind.JsonNode n, String number, String action) {
+        if (n == null) {
+            return false;
+        }
+        if (n.isObject() && number.equalsIgnoreCase(n.path("number").asText(""))) {
+            String state = n.path("state").asText("");
+            String approval = n.path("approval").asText("");
+            boolean in = switch (action) {
+                case "approved" -> "approved".equals(approval);
+                case "implemented" -> List.of("implement", "review", "closed").contains(state);
+                case "in implementation" -> "implement".equals(state);
+                case "resolved" -> List.of("resolved", "closed").contains(state);
+                case "closed" -> "closed".equals(state);
+                default -> false;
+            };
+            if (in) {
+                return true;
+            }
+        }
+        for (com.fasterxml.jackson.databind.JsonNode child : n) {
+            if (holds(child, number, action)) {
                 return true;
             }
         }
