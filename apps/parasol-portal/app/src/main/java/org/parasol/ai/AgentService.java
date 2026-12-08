@@ -429,10 +429,15 @@ public class AgentService {
 
     private static final String NUMBER = "(?:CHG|INC)\\d{7}";
     /** "<number> ... (has been|was|is now) <action>" within one sentence, the number nearest the verb. */
-    private static final Pattern CLAIM = Pattern.compile("\\b(" + NUMBER + ")\\b((?:(?!" + NUMBER + ")[^.!?\\n])*?)"
-            + "\\b(?:has been|was|is now)\\s+(approved|implemented|in implementation|resolved|closed)\\b",
+    private static final Pattern CLAIM = Pattern.compile("\\b(" + NUMBER + ")\\b((?:(?!" + NUMBER + ")[^\\n])*?)"
+            + "\\b(?:has (?:now |just |already )?been|was|is now)\\s+(?:[a-z]+ly\\s+)?"
+            + "(approved|implemented|in implementation|resolved|closed)\\b",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern SENTENCE = Pattern.compile("[^.!?\\n]+(?:[.!?]+|$)", Pattern.MULTILINE);
+    /** A sentence ends at . ! ? followed by a space or the end ("release 4.18" does not end one), or at a line end. */
+    private static final Pattern SENTENCE = Pattern.compile("(?:[^.!?\\n]|[.!?]+(?=[^\\s.!?]))+(?:[.!?]+|$)",
+            Pattern.MULTILINE);
+    /** Markdown emphasis and code marks, dropped before the check ("**CHG...** has been **approved**"). */
+    private static final Pattern MARKUP = Pattern.compile("[*_`]+");
     private static final Pattern CLAUSE = Pattern.compile("[,;:]|\\bbut\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATION = Pattern.compile("\\b(?:not|never|cannot)\\b|n't\\b",
             Pattern.CASE_INSENSITIVE);
@@ -457,7 +462,7 @@ public class AgentService {
      */
     static List<String> unbackedActionNotes(String answer, List<ToolCall> calls) {
         Set<String> notes = new LinkedHashSet<>();
-        Matcher sentence = SENTENCE.matcher(answer);
+        Matcher sentence = SENTENCE.matcher(MARKUP.matcher(answer).replaceAll(""));
         while (sentence.find()) {
             String text = sentence.group();
             Matcher claim = CLAIM.matcher(text);

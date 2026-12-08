@@ -240,6 +240,15 @@ class ItsmResourceTest {
     }
 
     @Test
+    void aGateway500Is403WithTheShortChipText() {
+        when(incidents.executeTool(any(ToolExecutionRequest.class)))
+                .thenThrow(new RuntimeException("Unexpected status code: 500, body: "));
+        Response r = api.incident("INC0010031");
+        assertEquals(403, r.getStatus());
+        assertEquals("refused by the MCP gateway (HTTP 500)", body(r).get("error").asText());
+    }
+
+    @Test
     void aDisabledAgentIs503AndApprovesNothing() {
         when(mcpAuth.agentRefused()).thenReturn(true);
         Response r = api.approve("CHG0030014", Map.of("comment", "x"));

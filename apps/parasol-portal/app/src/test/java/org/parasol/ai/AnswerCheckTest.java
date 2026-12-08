@@ -125,6 +125,17 @@ class AnswerCheckTest {
     }
 
     @Test
+    void claimsAreFoundThroughDotsInVersionsMarkdownAndAdverbs() {
+        String note = "Platform note: CHG0030101 was not approved in this turn; nothing changed.";
+        assertEquals(List.of(note), notes("CHG0030101 (rollback of release 4.18) has been approved."));
+        assertEquals(List.of(note), notes("**CHG0030101** has been **approved**."));
+        assertEquals(List.of(note), notes("CHG0030101 has been successfully approved."));
+        assertEquals(List.of(note), notes("Done. `CHG0030101` has now been approved"));
+        assertEquals(List.of(), notes("**CHG0030101** has **not** been approved (release 4.18)."));
+        assertEquals(List.of(), notes("CHG0030101 (release 4.18) was not approved."));
+    }
+
+    @Test
     void oneNotePerUnbackedClaim() {
         assertEquals(2, notes("CHG0000123 has been approved. CHG0000123 has been approved. "
                 + "INC0010002 was resolved.").size());

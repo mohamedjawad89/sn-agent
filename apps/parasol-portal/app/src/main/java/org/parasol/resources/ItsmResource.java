@@ -258,6 +258,9 @@ public class ItsmResource {
     Response refused(String tool, List<String> texts) {
         for (String text : texts) {
             String reason = ToolCallRecorder.blockedReason(text);
+            if (ToolCallRecorder.GATEWAY_500_REASON.equals(reason)) {
+                reason = ToolCallRecorder.GATEWAY_500_CHIP;   // the screen's chip: the short text, as in chat
+            }
             if (reason != null) {
                 toolCall(tool, "403");
                 return Response.status(Response.Status.FORBIDDEN)

@@ -82,7 +82,7 @@ const IncidentDetail: React.FunctionComponent = () => {
         <Grid hasGutter className="simple-padding">
           <GridItem lg={7} md={12}>
             <span className="error-chip" data-testid="refusal-chip">
-              {error.tool || 'get_incident'}: {error.text} (MCP gateway)
+              {error.tool || 'get_incident'}: {error.text}{/MCP gateway/.test(error.text) ? '' : ' (MCP gateway)'}
             </span>
           </GridItem>
           <GridItem lg={5} md={12}>
