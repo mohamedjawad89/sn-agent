@@ -17,6 +17,7 @@ resources:
   - platform-perses.yaml
   - platform-showroom.yaml
   - env-free.yaml
+  - env-itsm-free.yaml
   - env-secured.yaml
   - env-thirdparty.yaml
   - env-secured-tools.yaml

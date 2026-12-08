@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Build the Brightline ITSM tool servers in-cluster from the local source (binary builds, BuildConfigs in
+# gitops/platform/builds), two at a time, then restart them in itsm-free and, once it exists, itsm-secured.
+# Usage: scripts/itsm-build.sh [module ...|all]   modules: sn-incident sn-change sn-knowledge sn-cmdb service-health
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ALL="sn-incident sn-change sn-knowledge sn-cmdb service-health"
+want="${*:-all}"; [ "$want" = all ] && want="$ALL"
+for m in $want; do
+  case " $ALL " in *" $m "*) ;; *) echo "unknown module: $m (one of: $ALL)" >&2; exit 2;; esac
+done
+for i in $(seq 1 45); do oc get bc -n parasol-build sn-incident >/dev/null 2>&1 && break; echo "$(date +%T) waiting for BuildConfigs from Argo ($i/45)"; sleep 20; done
+
+# One source upload per build: the context is apps/mcp-servers/itsm (parent POM, sn-common, the five servers);
+# the BuildConfig's MODULE build argument picks the server. Two builds at a time keep the build nodes free.
+build() {  # build <module>: one binary build, log in $TMPDIR (or /tmp)
+  local log="${TMPDIR:-/tmp}/itsm-build-$1.log"
+  if timeout 1200 oc start-build "$1" -n parasol-build --from-dir=apps/mcp-servers/itsm --follow --wait >"$log" 2>&1; then
+    echo "built $1"
+  else
+    echo "build $1 FAILED (log: $log)"; return 1
+  fi
+}
+fail=0; set -- $want   # pairs: start two, wait for both (bash 3.2 on macOS has no wait -n)
+while [ $# -gt 0 ]; do
+  build "$1" & p1=$!; p2=
+  if [ $# -gt 1 ]; then build "$2" & p2=$!; fi
+  wait "$p1" || fail=1
+  [ -z "$p2" ] || wait "$p2" || fail=1
+  shift; [ $# -gt 0 ] && shift
+done
+[ $fail = 0 ] || { echo "a build failed: oc get builds -n parasol-build; re-run scripts/itsm-build.sh <module>"; exit 1; }
+
+for ns in itsm-free itsm-secured; do
+  oc get ns "$ns" >/dev/null 2>&1 || continue
+  for m in $want; do oc rollout restart "deploy/$m" -n "$ns" 2>/dev/null || true; done
+  for m in $want; do oc rollout status "deploy/$m" -n "$ns" --timeout=300s 2>/dev/null || true; done
+done

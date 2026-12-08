@@ -34,3 +34,24 @@ metadata: {name: parasol-mail}
 apiVersion: image.openshift.io/v1
 kind: ImageStream
 metadata: {name: keycloak-agent}
+---
+# Brightline ITSM tool servers
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: {name: sn-incident}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: {name: sn-change}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: {name: sn-knowledge}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: {name: sn-cmdb}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: {name: service-health}

@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Brightline R1, unsecured path: the five ITSM tool servers on their packaged mock data (ITSM_BACKEND=memory),
+# ITSM_MODE=free (the caller header is ignored). One replica each: the state lives in memory, so a rollout
+# restart (scripts/itsm-reset.sh free) puts the demo back to its start.
+namespace: itsm-free
+resources:
+  - namespace.yaml
+  - servers.yaml

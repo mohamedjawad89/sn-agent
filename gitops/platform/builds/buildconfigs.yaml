@@ -163,3 +163,90 @@ spec:
   resources:
     requests: {memory: 2Gi}
     limits: {cpu: "2", memory: 3Gi}
+---
+# Brightline service desk: the five ITSM tool servers, one Containerfile (apps/mcp-servers/itsm), MODULE picks the server.
+# scripts/itsm-build.sh streams apps/mcp-servers/itsm to each (oc start-build --from-dir).
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: sn-incident}
+spec:
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+  source: {type: Binary}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+      buildArgs: [{name: MODULE, value: sn-incident}]
+  output:
+    to: {kind: ImageStreamTag, name: "sn-incident:latest"}
+  resources:
+    limits: {cpu: "2", memory: 3Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: sn-change}
+spec:
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+  source: {type: Binary}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+      buildArgs: [{name: MODULE, value: sn-change}]
+  output:
+    to: {kind: ImageStreamTag, name: "sn-change:latest"}
+  resources:
+    limits: {cpu: "2", memory: 3Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: sn-knowledge}
+spec:
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+  source: {type: Binary}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+      buildArgs: [{name: MODULE, value: sn-knowledge}]
+  output:
+    to: {kind: ImageStreamTag, name: "sn-knowledge:latest"}
+  resources:
+    limits: {cpu: "2", memory: 3Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: sn-cmdb}
+spec:
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+  source: {type: Binary}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+      buildArgs: [{name: MODULE, value: sn-cmdb}]
+  output:
+    to: {kind: ImageStreamTag, name: "sn-cmdb:latest"}
+  resources:
+    limits: {cpu: "2", memory: 3Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: service-health}
+spec:
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+  source: {type: Binary}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+      buildArgs: [{name: MODULE, value: service-health}]
+  output:
+    to: {kind: ImageStreamTag, name: "service-health:latest"}
+  resources:
+    limits: {cpu: "2", memory: 3Gi}

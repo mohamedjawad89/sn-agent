@@ -50,3 +50,20 @@ metadata:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: system:image-puller}
 subjects:
   - {kind: Group, apiGroup: rbac.authorization.k8s.io, name: "system:serviceaccounts:keycloak"}
+---
+# Brightline: the ITSM tool servers in itsm-free (R1) and itsm-secured (R2).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: image-pullers-itsm-free
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: system:image-puller}
+subjects:
+  - {kind: Group, apiGroup: rbac.authorization.k8s.io, name: "system:serviceaccounts:itsm-free"}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: image-pullers-itsm-secured
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: system:image-puller}
+subjects:
+  - {kind: Group, apiGroup: rbac.authorization.k8s.io, name: "system:serviceaccounts:itsm-secured"}
