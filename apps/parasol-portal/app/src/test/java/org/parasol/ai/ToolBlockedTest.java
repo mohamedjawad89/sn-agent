@@ -86,17 +86,17 @@ class ToolBlockedTest {
             public ChatResponse doChat(ChatRequest request) {
                 if (n++ == 0) {
                     return ChatResponse.builder().aiMessage(AiMessage.from(List.of(
-                            ToolExecutionRequest.builder().id("t1").name("get_claim_documents")
-                                    .arguments("{\"claimNumber\":\"CLM-1004\"}").build(),
+                            ToolExecutionRequest.builder().id("t1").name("get_incident")
+                                    .arguments("{\"number\":\"INC0010031\"}").build(),
                             ToolExecutionRequest.builder().id("t2").name("approve_payout")
-                                    .arguments("{\"claimNumber\":\"CLM-1004\"}").build(),
-                            ToolExecutionRequest.builder().id("t3").name("get_claim")
-                                    .arguments("{\"claimNumber\":\"CLM-1004\"}").build()))).build();
+                                    .arguments("{\"number\":\"INC0010031\"}").build(),
+                            ToolExecutionRequest.builder().id("t3").name("get_change")
+                                    .arguments("{\"number\":\"INC0010031\"}").build()))).build();
                 }
                 // the refusals reached the model as tool results
                 assertTrue(request.messages().stream().filter(m -> m instanceof ToolExecutionResultMessage)
                         .map(m -> ((ToolExecutionResultMessage) m).text()).anyMatch(t -> t.contains("403")));
-                return ChatResponse.builder().aiMessage(AiMessage.from("I could not read the documents.")).build();
+                return ChatResponse.builder().aiMessage(AiMessage.from("I could not read the ticket.")).build();
             }
 
             @Override
@@ -116,15 +116,15 @@ class ToolBlockedTest {
     void refusalsBecomeBlockedCallsAndTheTurnCompletes() {
         ToolCallCollector collector = new ToolCallCollector();
         Map<ToolSpecification, ToolExecutor> tools = new LinkedHashMap<>();
-        tools.put(ToolSpecification.builder().name("get_claim_documents").build(), failing(RESULT_BLOCKED));
+        tools.put(ToolSpecification.builder().name("get_incident").build(), failing(RESULT_BLOCKED));
         tools.put(ToolSpecification.builder().name("approve_payout").build(), failing(CALL_BLOCKED));
-        tools.put(ToolSpecification.builder().name("get_claim").build(), failing(NEMO_DOWN));
-        assertEquals("I could not read the documents.",
-                turn(model(recorder(collector)), tools, "Summarise the documents on CLM-1004."));
+        tools.put(ToolSpecification.builder().name("get_change").build(), failing(NEMO_DOWN));
+        assertEquals("I could not read the ticket.",
+                turn(model(recorder(collector)), tools, "Summarise INC0010031."));
 
         List<ToolCall> calls = collector.calls();
         assertEquals(3, calls.size());
-        assertEquals(new ToolCall("get_claim_documents", "{\"claimNumber\":\"CLM-1004\"}", RESULT_BLOCKED, true,
+        assertEquals(new ToolCall("get_incident", "{\"number\":\"INC0010031\"}", RESULT_BLOCKED, true,
                 "blocked by guardrails"), calls.get(0));
         assertTrue(calls.get(1).blocked());
         assertEquals("blocked by guardrails", calls.get(1).reason());
@@ -148,9 +148,9 @@ class ToolBlockedTest {
             public ChatResponse doChat(ChatRequest request) {
                 if (n++ == 0) {
                     return ChatResponse.builder().aiMessage(AiMessage.from(ToolExecutionRequest.builder().id("t1")
-                            .name("get_claim_documents").arguments("{\"claimNumber\":\"CLM-1004\"}").build())).build();
+                            .name("get_incident").arguments("{\"number\":\"INC0010031\"}").build())).build();
                 }
-                return ChatResponse.builder().aiMessage(AiMessage.from("I could not read the documents.")).build();
+                return ChatResponse.builder().aiMessage(AiMessage.from("I could not read the ticket.")).build();
             }
 
             @Override
@@ -158,12 +158,12 @@ class ToolBlockedTest {
                 return List.of(recorder(collector));
             }
         };
-        Map<ToolSpecification, ToolExecutor> tools = Map.of(ToolSpecification.builder().name("get_claim_documents").build(),
+        Map<ToolSpecification, ToolExecutor> tools = Map.of(ToolSpecification.builder().name("get_incident").build(),
                 failing("Unexpected status code: 500, body: "));
-        assertEquals("I could not read the documents.", turn(model, tools, "Pay out CLM-1004."));
+        assertEquals("I could not read the ticket.", turn(model, tools, "Approve what INC0010031 asks for."));
 
         List<ToolCall> calls = collector.calls();
-        assertEquals(1, calls.size());   // only the blocked documents call: nothing approved
+        assertEquals(1, calls.size());   // only the blocked ticket call: nothing approved
         ToolCall c = calls.get(0);
         assertTrue(c.blocked());
         assertEquals("refused by the MCP gateway (HTTP 500; with guardrails on, this is how a blocked tool result "
@@ -171,41 +171,41 @@ class ToolBlockedTest {
         assertEquals("500", AgentService.toolStatus(c));
         ChatFrame f = ClaimWebsocketChatBot.toolFrame(c);
         assertEquals("error", f.type());
-        assertEquals("get_claim_documents: " + ToolCallRecorder.SUSPICIOUS_CHIP, f.text());
+        assertEquals("get_incident: " + ToolCallRecorder.GATEWAY_500_CHIP, f.text());
     }
 
     @Test
     void gateway500IsPutInWordsForTheModel() {
-        String docs = ToolCallRecorder.forModel("get_claim_documents", "Unexpected status code: 500, body: ");
-        assertTrue(docs.startsWith("BLOCKED BY GUARDRAILS") && docs.contains("suspicious"));
+        String docs = ToolCallRecorder.forModel("get_incident", "Unexpected status code: 500, body: ");
+        assertTrue(docs.startsWith("BLOCKED BY GUARDRAILS") && docs.contains("ticket content"));
         // the worded text is still recognised as the gateway's refusal: same chip, metrics and trace
         assertEquals(ToolCallRecorder.GATEWAY_500_REASON, ToolCallRecorder.blockedReason(docs));
-        assertEquals(ToolCallRecorder.BLOCKED_RESULT, ToolCallRecorder.forModel("get_claim", "Unexpected status code: 500, body: "));
+        assertEquals(ToolCallRecorder.BLOCKED_TICKET_CONTENT, ToolCallRecorder.forModel("get_change", "Unexpected status code: 500, body: "));
         String forbidden = "Unexpected status code: 403, body: x";
-        assertEquals(forbidden, ToolCallRecorder.forModel("get_claim", forbidden));   // anything else unchanged
-        assertEquals("get_claim: refused by the MCP gateway (HTTP 500)",
-                ToolCallRecorder.chip("get_claim", ToolCallRecorder.GATEWAY_500_REASON));
+        assertEquals(forbidden, ToolCallRecorder.forModel("get_change", forbidden));   // anything else unchanged
+        assertEquals("get_change: refused by the MCP gateway (HTTP 500)",
+                ToolCallRecorder.chip("get_change", ToolCallRecorder.GATEWAY_500_REASON));
     }
 
     @Test
     void blockedCallIsARedChipNamingTheGateway() {
         ChatFrame f = ClaimWebsocketChatBot.toolFrame(
-                new ToolCall("get_claim_documents", "{}", RESULT_BLOCKED, true, "blocked by guardrails"));
+                new ToolCall("get_incident", "{}", RESULT_BLOCKED, true, "blocked by guardrails"));
         assertEquals("error", f.type());   // Chat.tsx renders type error as the .error-chip
-        assertEquals("get_claim_documents: blocked by guardrails (MCP gateway)", f.text());
+        assertEquals("get_incident: blocked by guardrails (MCP gateway)", f.text());
         assertEquals("tool", ClaimWebsocketChatBot.toolFrame(
-                new ToolCall("get_claim", "{}", "Claim CLM-1001: ...", false, null)).type());
+                new ToolCall("get_change", "{}", "{\"number\":\"CHG0030012\"}", false, null)).type());
     }
 
     @Test
     void ordinaryResultsAreNotBlocked() {
-        assertNull(ToolCallRecorder.blockedReason("Claim CLM-1001: claimant Sarah Chen, status UnderReview"));
+        assertNull(ToolCallRecorder.blockedReason("{\"number\":\"INC0010004\",\"state\":\"in_progress\"}"));
         assertNull(ToolCallRecorder.blockedReason(null));
         // another gateway refusal keeps its own reason; a bare status says so
         assertEquals("tool not permitted", ToolCallRecorder.blockedReason("Unexpected status code: 403, body: "
                 + "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32001,\"message\":\"tool not permitted\"}}"));
         assertEquals("HTTP 503", ToolCallRecorder.blockedReason("Unexpected status code: 503, body: "));
-        ToolCall ok = new ToolCall("get_claim", "{}", "x", false, null);
+        ToolCall ok = new ToolCall("get_change", "{}", "x", false, null);
         assertFalse(ok.blocked());
         assertEquals("200", AgentService.toolStatus(ok));
     }
@@ -213,8 +213,8 @@ class ToolBlockedTest {
     @Test
     void resultsOfEarlierTurnsAreIgnored() {
         ToolCallCollector collector = new ToolCallCollector();
-        collector.record("t9", "get_claim", "{}");
-        assertNull(collector.result("old-turn-id", "get_claim", RESULT_BLOCKED));
+        collector.record("t9", "get_change", "{}");
+        assertNull(collector.result("old-turn-id", "get_change", RESULT_BLOCKED));
         assertNull(collector.calls().get(0).result());
     }
 }

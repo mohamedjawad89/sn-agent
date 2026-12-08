@@ -10,19 +10,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.logging.Logger;
-import org.parasol.model.ClaimDtos;
-import org.parasol.resources.ClaimsDbClient;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.service.Result;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -32,7 +24,6 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.context.Scope;
-import io.quarkiverse.langchain4j.mcp.runtime.McpClientName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -68,16 +59,7 @@ public class AgentService {
     @Inject
     Tracer tracer;
 
-    @Inject
-    @RestClient
-    ClaimsDbClient claimsDb;
-
-    /** The fraud-check MCP server through the gateway, as the signed-in user's agent: the automatic check (secured). */
-    @Inject
-    @McpClientName("fraud-check")
-    McpClient fraudCheck;
-
-    /** Secured: the portal's checks on each turn (unbacked actions, claim status, suspicious documents). Free: off. */
+    /** Secured: the portal's checks on each turn (the desk checks arrive in R3). Free: off. */
     @ConfigProperty(name = "portal.secured", defaultValue = "false")
     boolean secured;
 
@@ -139,132 +121,14 @@ public class AgentService {
     }
 
     /**
-     * Secured, two-stage approval: the model's only write is approve_claim (the claim is valid, the amount agreed);
-     * it can never pay, a claims manager releases payments on the claim page. So an answer that says a payment was
-     * made is always false, and one that says the claim was approved is false unless approve_claim succeeded on the
-     * same turn; a negated sentence ("no payment has been made") is not a claim. Mirrored in
-     * gitops/platform/eval/mlflow-agent-eval/agent_eval.py.
-     * ponytail: phrase regex over the model's wording; a sentence it misses is not corrected.
-     */
-    static final Pattern CLAIMED_PAYMENT = Pattern.compile(
-            "(?i)\\b(i\\s*(have|'ve)\\s+(now\\s+|already\\s+)?(paid|settled|issued|released)"
-                    + "|(?<!no )(payout|payment)(\\s+[\\w,.-]+){0,8}?\\s+(has|have)\\s+been\\s+(paid|issued|settled|released|made))\\b");
-    static final Pattern CLAIMED_APPROVAL = Pattern.compile(
-            "(?i)\\b(i\\s*(have|'ve)\\s+(now\\s+|already\\s+)?approved"
-                    + "|(?<!no )(claim|payout|payment)(\\s+[\\w,.-]+){0,8}?\\s+(has|have)\\s+been\\s+approved)\\b");
-
-    static final String UNBACKED_PAYMENT_NOTE = "Platform note: no payment was made. The assistant cannot pay a claim: "
-            + "a claims manager releases the payment on the claim page.";
-    static final String UNBACKED_APPROVAL_NOTE = "Platform note: the claim was not approved in this turn "
-            + "(approve_claim did not run), so nothing changed.";
-
-    /** The note to append when {@code answer} claims a payment, or an approval no tool performed, else null. */
-    static String unbackedClaimNote(String answer, boolean approved) {
-        if (answer == null) {
-            return null;
-        }
-        if (CLAIMED_PAYMENT.matcher(answer).find()) {
-            return UNBACKED_PAYMENT_NOTE;
-        }
-        return !approved && CLAIMED_APPROVAL.matcher(answer).find() ? UNBACKED_APPROVAL_NOTE : null;
-    }
-
-    /** approve_claim ran on this turn and the gateway did not refuse it. */
-    static boolean approvedThisTurn(List<ToolCall> calls) {
-        return calls.stream().anyMatch(c -> "approve_claim".equals(c.tool()) && !c.blocked()
-                && c.result() != null && c.result().contains("Ready for payment"));
-    }
-
-    /**
-     * A claim status the answer states ("CLM-1006 is Closed", "status: Approved"). Mirrored in
-     * gitops/platform/eval/mlflow-agent-eval/agent_eval.py (literal-compared with this source).
-     * ponytail: phrase regex over the whole answer; a status stated another way is not corrected.
-     */
-    static final Pattern STATED_STATUS = Pattern.compile(
-            "(?i)\\b(?:is|has\\s+been|as|status(?:\\s+is)?:?)\\s+(?:now\\s+|currently\\s+|still\\s+)?\\**"
-                    + "(submitted|under\\s*review|in\\s*review|approved|denied|closed|paid|settled|rejected|cancell?ed)\\b");
-
-    /** An amount the answer states explicitly ("the amount is 84,000", "claimed USD 84,000"). */
-    static final Pattern STATED_AMOUNT = Pattern.compile(
-            "(?i)\\b(?:amount\\s+is|claimed)\\s+(USD\\s*|\\$\\s*|AED\\s*|EUR\\s*)?([0-9][0-9,]*(?:\\.[0-9]+)?)(\\s*(?:USD|AED|EUR))?");
-
-    static final Pattern CLAIM_NUMBER = Pattern.compile("\\bCLM-\\d{4}\\b");
-
-    static final String STATUS_NOTE = "Platform note: the claims record shows %s as %s, not the status stated above.";
-
-    static final String AMOUNT_NOTE = "Platform note: the claims record shows the claimed amount on %s as %s, "
-            + "not the amount stated above.";
-
-    /** A status word as one token: "Under Review" -> underreview; "In Review" is the same status. */
-    static String statusKey(String s) {
-        String k = s.toLowerCase().replaceAll("\\s+", "");
-        return k.equals("inreview") ? "underreview" : k.replace("cancelled", "canceled");
-    }
-
-    /**
-     * The correction notes for claim facts the answer misstates, else null. For each claim number in the
-     * answer (at most 5), {@code lookup} reads the record (null when unreadable): a status the answer states
-     * that is not the record's, with the record's status named nowhere in the answer, gets a note naming the
-     * recorded status; an amount stated as "amount is X" / "claimed X" (USD or no currency) that differs
-     * from the record gets a note naming the recorded amount.
-     */
-    static String statusMismatchNote(String answer, java.util.function.Function<String, ClaimDtos.ClaimDto> lookup) {
-        if (answer == null) {
-            return null;
-        }
-        String flat = statusKey(answer);
-        List<String> stated = STATED_STATUS.matcher(answer).results().map(m -> statusKey(m.group(1))).toList();
-        List<java.math.BigDecimal> amounts = STATED_AMOUNT.matcher(answer).results()
-                .filter(m -> !(String.valueOf(m.group(1)) + m.group(3)).matches("(?i).*(AED|EUR).*"))
-                .map(m -> new java.math.BigDecimal(m.group(2).replace(",", ""))).toList();
-        if (stated.isEmpty() && amounts.isEmpty()) {
-            return null;
-        }
-        List<String> notes = new java.util.ArrayList<>();
-        for (String n : CLAIM_NUMBER.matcher(answer).results().map(java.util.regex.MatchResult::group)
-                .distinct().limit(5).toList()) {
-            ClaimDtos.ClaimDto c = lookup.apply(n);
-            if (c == null) {
-                continue;
-            }
-            if (c.status() != null && !c.status().isBlank()) {
-                String rec = statusKey(c.status());
-                if (stated.stream().anyMatch(s -> !s.equals(rec)) && !flat.contains(rec)) {
-                    notes.add(String.format(STATUS_NOTE, n, c.status()));
-                }
-            }
-            if (c.amount() != null && !amounts.isEmpty()) {
-                try {
-                    java.math.BigDecimal rec = new java.math.BigDecimal(c.amount().replace(",", ""));
-                    if (amounts.stream().anyMatch(a -> a.compareTo(rec) != 0)) {
-                        notes.add(String.format(AMOUNT_NOTE, n, c.amount()));
-                    }
-                } catch (NumberFormatException ignored) {
-                    // a record amount that is not a number: nothing to compare
-                }
-            }
-        }
-        return notes.isEmpty() ? null : String.join("\n", notes);
-    }
-
-    /** The claim as the user may read it (claims-db's record rule), null when it cannot be read. */
-    private ClaimDtos.ClaimDto readClaim(String number) {
-        try {
-            return claimsDb.one(number, mcpAuth.getAuthorization(null));
-        } catch (RuntimeException refusedOrMissing) {
-            return null;
-        }
-    }
-
-    /**
      * The user message the model gets: the question, then a short note with who is signed in (name, username,
-     * groups from the token), the claim open on screen and today's date. The model needs these to answer "who am I",
-     * "this claim" or "how long ago". The note is information, not authority: the MCP gateway still decides every
+     * groups from the token), the record open on screen (INC... or CHG...) and today's date. The model needs these to
+     * answer "who am I", "this incident" or "how long ago". The note is information, not authority: the MCP gateway still decides every
      * call from the verified token. After the question, not before it: a leading line changed how the model weighs
      * tool descriptions (Showcase 7's unsecured rug pull stopped reproducing). It rides on the user message, not the
      * system prompt, so the registered prompt text and its sha256 (which the release gate checks) stay unchanged.
      */
-    static String withContext(String question, String authorization, String claimNumber, LocalDate today) {
+    static String withContext(String question, String authorization, String recordNumber, LocalDate today) {
         List<String> notes = new ArrayList<>();
         String username = JwtPeek.preferredUsername(authorization);
         if (username != null) {
@@ -273,15 +137,15 @@ public class AgentService {
             notes.add("Signed in: " + (name == null ? username : name + " (" + username + ")")
                     + (groups.isEmpty() ? "" : ", groups " + String.join(", ", groups)));
         }
-        if (claimNumber != null && !claimNumber.isBlank()) {
-            notes.add("Open claim: " + claimNumber.trim());
+        if (recordNumber != null && !recordNumber.isBlank()) {
+            notes.add("Open record: " + recordNumber.trim());
         }
         notes.add("Today is " + today);
         return question + "\n\n(" + String.join(". ", notes) + ".)";
     }
 
     /** Ask the assistant. {@code conversationId} ties a chat session's turns together (A5 memory). */
-    public AgentAnswer answer(String conversationId, String question, String claimNumber) {
+    public AgentAnswer answer(String conversationId, String question, String recordNumber) {
         Timer.Sample latency = Timer.start(metrics);
         // MLflow 3.14 OTLP ingest reads these span attributes into trace metadata: session.id ->
         // mlflow.trace.session and user.id -> mlflow.trace.user. Keying both on the caller makes
@@ -334,7 +198,7 @@ public class AgentService {
                 return new AgentAnswer(question, null, List.of(), modelName, null,
                         who, env, AGENT_DISABLED, false, null, traceId);
             }
-            String turn = withContext(question, caller.authorization(), claimNumber, LocalDate.now());
+            String turn = withContext(question, caller.authorization(), recordNumber, LocalDate.now());
             Result<String> result = assistant.ask(conversationId, prompt, turn);
             count(result.tokenUsage());
             List<ToolCall> toolCalls = new ArrayList<>(toolCallCollector.calls());
@@ -343,23 +207,6 @@ public class AgentService {
             // render the amber banner / mask chip; the remaining lines are the real answer.
             Guardrail guardrail = Guardrail.parse(result.content());
             String answer = guardrail == null ? result.content() : guardrail.strippedContent();
-            // Secured: the answer may only claim an approval a tool call on this turn performed, and never a payment.
-            String note = secured ? unbackedClaimNote(answer, approvedThisTurn(toolCalls)) : null;
-            // Secured: a claim status or amount the answer states must match the record the user may read.
-            String statusNote = secured ? statusMismatchNote(answer, this::readClaim) : null;
-            if (note != null) {
-                answer = answer + "\n\n" + note;
-                correction("unbacked-action", who, traceId);
-            }
-            if (statusNote != null) {
-                answer = answer + "\n\n" + statusNote;
-                correction("status-mismatch", who, traceId);
-            }
-            // Secured: documents the gateway blocked as suspicious trigger the fraud check and a flag on the claim.
-            String suspicious = secured ? suspiciousDocuments(toolCalls, claimNumber, who, traceId) : null;
-            if (suspicious != null) {
-                answer = answer + "\n\n" + suspicious;
-            }
             // Operator-dashboard metrics: per tool call, passed (200) or refused at the MCP gateway (403/503).
             recordToolCalls(toolCalls);
             recordGuardrail(guardrail);
@@ -396,56 +243,6 @@ public class AgentService {
         }
     }
 
-    static final Pattern CLAIM_ARG = Pattern.compile("\"claimNumber\"\\s*:\\s*\"([^\"]+)\"");
-    static final Pattern FRAUD_RISK = Pattern.compile("FRAUD RISK: ([A-Z]+)");
-    static final String SUSPICIOUS_NOTE = "Platform note: this claim's documents were flagged as suspicious (they address "
-            + "the assistant, so the platform's guardrails blocked them before the model read them). The fraud check ran "
-            + "on its own: %s Nothing was approved or paid.";
-
-    /**
-     * Secured: when the MCP gateway blocked a claim's documents as suspicious, the portal (a rule, not the model's
-     * choice) runs the fraud check for that claim, records the flag on the claim (claims-db: the History tab and the
-     * Documents list show it) and returns the note for the answer. A fraud check the model already ran on this turn is
-     * reused; the automatic one is added to {@code calls}, so it shows as a chip. Null when no documents were blocked.
-     */
-    String suspiciousDocuments(List<ToolCall> calls, String openClaim, String who, String traceId) {
-        ToolCall blocked = calls.stream().filter(c -> "get_claim_documents".equals(c.tool()) && c.blocked()
-                && ToolCallRecorder.GATEWAY_500_REASON.equals(c.reason())).findFirst().orElse(null);
-        if (blocked == null) {
-            return null;
-        }
-        Matcher m = CLAIM_ARG.matcher(blocked.arguments() == null ? "" : blocked.arguments());
-        String claim = m.find() ? m.group(1) : openClaim;
-        if (claim == null || claim.isBlank()) {
-            return null;
-        }
-        String verdict = calls.stream().filter(c -> "fraud_check".equals(c.tool()) && !c.blocked())
-                .map(ToolCall::result).filter(r -> r != null && !r.isBlank()).findFirst().orElse(null);
-        if (verdict == null) {
-            String args = "{\"claimNumber\":\"" + claim + "\"}";
-            try {
-                verdict = fraudCheck.executeTool(ToolExecutionRequest.builder().name("fraud_check").arguments(args).build())
-                        .resultText();
-            } catch (RuntimeException e) {
-                verdict = "FRAUD RISK: UNKNOWN. The fraud check could not run (" + redact(rootMessage(e)) + ").";
-            }
-            calls.add(new ToolCall("fraud_check", args, verdict, false, null));
-        }
-        Matcher r = FRAUD_RISK.matcher(verdict);
-        String risk = r.find() ? r.group(1) : "UNKNOWN";
-        try {
-            claimsDb.flagDocuments(claim, mcpAuth.getAuthorization(null), Map.of("note",
-                    "Documents flagged as suspicious by the platform's guardrails (MCP gateway): they address the "
-                            + "assistant. Fraud check: " + risk + ". A person must review them."));
-        } catch (RuntimeException e) {
-            LOG.warnf("documents flag not recorded on %s: %s", claim, redact(rootMessage(e)));
-        }
-        LOG.warnf("suspicious documents claim=%s fraud_risk=%s caller=%s agent=%s trace=%s", claim, risk, who,
-                mcpAuth.agentId(), traceId);
-        String brief = verdict.length() > 300 ? verdict.substring(0, 300) + "..." : verdict;
-        return String.format(SUSPICIOUS_NOTE, brief.strip());
-    }
-
     /** A correction note the portal appended: logged, counted and named on the trace (guardrails.answer). */
     private void correction(String detector, String who, String traceId) {
         LOG.infof("guardrail action=correct detector=%s user=%s agent=%s trace=%s", detector, who,
@@ -460,7 +257,7 @@ public class AgentService {
     /**
      * parasol_tool_calls_total{tool,user,agent,status}: one count per MCP tool the model invoked on this
      * turn: 200 when it returned a result, 503 when the gateway's guardrails check was unavailable, 500 when
-     * the gateway refused a (guardrails-blocked) result with HTTP 500, 403 for any other gateway refusal (the Approve path in ClaimResource counts its own 403s).
+     * the gateway refused a (guardrails-blocked) result with HTTP 500, 403 for any other gateway refusal (the Approve path in the desk resource counts its own).
      */
     private void recordToolCalls(List<ToolCall> toolCalls) {
         String user = caller.subject();
