@@ -1,0 +1,8 @@
+/* WP6: desk screens */
+.health-card { min-width: 9rem; border-top: 3px solid var(--pf-v5-global--BorderColor--100); }
+.health-card.health-down { border-top-color: var(--brightline-down); }
+.health-card.health-degraded { border-top-color: var(--brightline-degraded); }
+.health-card.health-up { border-top-color: var(--brightline-up); }
+.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.work-notes { list-style: none; padding: 0; margin: 0; }
+.work-notes li + li { margin-top: var(--pf-v5-global--spacer--md); }

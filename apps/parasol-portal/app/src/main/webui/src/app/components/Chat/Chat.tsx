@@ -1,4 +1,4 @@
-import config from '@app/config';
+import config, { mlflowTraceUrl } from '@app/config';
 import { faCommentDots, faPaperPlane } from '@fortawesome/free-regular-svg-icons';
 import { faPlusCircle } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -18,14 +18,7 @@ interface Turn {
     frames: Frame[];
 }
 
-// Render a tool's JSON args string compactly, e.g. {"claimNumber":"CLM-1004"} -> claimNumber=CLM-1004
-// The turn's trace in MLflow: the secured portal (portal.apps.<domain>) and the OpenShift AI dashboard
-// (rh-ai.apps.<domain>, MLflow under /mlflow) share the cluster domain; chat traces land in workspace
-// parasol-secured, experiment 1 (parasol-portal-chat). MLflow trace ids are "tr-" + the OTel trace id.
-const mlflowTraceUrl = (traceId: string): string =>
-    `https://${window.location.host.replace(/^[^.]+\./, 'rh-ai.')}/mlflow/#/experiments/1/traces` +
-    `?selectedEvaluationId=tr-${traceId}&workspace=parasol-secured`;
-
+// Render a tool's JSON args string compactly, e.g. {"number":"INC0010004"} -> number=INC0010004
 const prettyArgs = (data: string): string => {
     if (!data) return '';
     try {
@@ -36,7 +29,16 @@ const prettyArgs = (data: string): string => {
     }
 };
 
-const Chat: React.FunctionComponent<{ claimNumber: string, onTurnComplete?: () => void }> = ({ claimNumber, onTurnComplete }) => {
+interface ChatProps {
+    /** The record open on screen (INC… or CHG…), sent with each question as the turn's context. */
+    recordNumber?: string;
+    /** @deprecated use recordNumber; kept so the old claims screens still compile. */
+    claimNumber?: string;
+    onTurnComplete?: () => void;
+}
+
+const Chat: React.FunctionComponent<ChatProps> = ({ recordNumber, claimNumber, onTurnComplete }) => {
+    const record = recordNumber ?? claimNumber ?? '';
 
     const [queryText, setQueryText] = React.useState('');
     const [turns, setTurns] = React.useState<Turn[]>([]);
@@ -85,7 +87,8 @@ const Chat: React.FunctionComponent<{ claimNumber: string, onTurnComplete?: () =
         if (connection.current?.readyState !== WebSocket.OPEN || !query) return;
         setTurns(prev => [...prev, { query, frames: [] }]);
         setIsBusy(true);
-        connection.current.send(JSON.stringify({ claimNumber, query }));
+        // The wire field stays claimNumber (ClaimWebsocketChatBot reads it); it carries the record number.
+        connection.current.send(JSON.stringify({ claimNumber: record, query }));
     };
 
     const sendQueryText = () => {
@@ -134,7 +137,7 @@ const Chat: React.FunctionComponent<{ claimNumber: string, onTurnComplete?: () =
                 return (
                     <div key={key} className='trace-footer'>
                         <a href={mlflowTraceUrl(frame.text)} target='_blank' rel='noreferrer'
-                            title='Open this turn in MLflow (workspace parasol-secured)'>trace {frame.text}</a>
+                            title='Open this turn in MLflow'>trace {frame.text}</a>
                     </div>
                 );
             default:
@@ -146,7 +149,7 @@ const Chat: React.FunctionComponent<{ claimNumber: string, onTurnComplete?: () =
         <Card isRounded className='chat-card'>
             <CardHeader className='chat-card-header'>
                 <TextContent>
-                    <Text component={TextVariants.h3} className='chat-card-header-title'><FontAwesomeIcon icon={faCommentDots} />&nbsp;Parasol Assistant</Text>
+                    <Text component={TextVariants.h3} className='chat-card-header-title'><FontAwesomeIcon icon={faCommentDots} />&nbsp;Brightline assistant</Text>
                 </TextContent>
             </CardHeader>
             <CardBody className='chat-card-body'>
@@ -157,7 +160,7 @@ const Chat: React.FunctionComponent<{ claimNumber: string, onTurnComplete?: () =
                                 <Grid className='chat-item'>
                                     <GridItem span={1} className='grid-item-orb'><img src={orb} className='orb' /></GridItem>
                                     <GridItem span={11}>
-                                        <Text component={TextVariants.p} className='chat-answer-text'>Hi! I am Parasol Assistant. How can I help you today?</Text>
+                                        <Text component={TextVariants.p} className='chat-answer-text'>Hi! I am the Brightline service desk assistant. How can I help?</Text>
                                     </GridItem>
                                 </Grid>
                                 {turns.map((turn, ti) => (

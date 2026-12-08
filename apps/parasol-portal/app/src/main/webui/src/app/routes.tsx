@@ -1,5 +1,8 @@
 import { NotFound } from '@app/components/NotFound/NotFound';
 import { placeholder } from '@app/components/Placeholder/Placeholder';
+import { IncidentDetail } from '@app/components/IncidentDetail/IncidentDetail';
+import { ServiceDesk } from '@app/components/ServiceDesk/ServiceDesk';
+import { Settings } from '@app/components/Settings/Settings';
 import { useDocumentTitle } from '@app/utils/useDocumentTitle';
 import * as React from 'react';
 import { Route, RouteComponentProps, Switch, useLocation } from 'react-router-dom';
@@ -29,10 +32,10 @@ export interface IAppRouteGroup {
 export type AppRouteConfig = IAppRoute | IAppRouteGroup;
 
 // The desk screens. Old claims screens stay in the tree (they still type-check) but are not routed.
-// Until WP6 and WP7 land, the screens are placeholders.
+// Change approvals is a placeholder until WP7.
 const routes: AppRouteConfig[] = [
   {
-    component: placeholder('Service desk'),
+    component: ServiceDesk,
     exact: true,
     label: 'Service desk',
     path: '/',
@@ -46,13 +49,13 @@ const routes: AppRouteConfig[] = [
     title: 'Change approvals',
   },
   {
-    component: placeholder('Incident'),
+    component: IncidentDetail,
     exact: true,
     path: '/incidents/:number',
     title: 'Incident',
   },
   {
-    component: placeholder('Profile'),
+    component: Settings,
     exact: true,
     label: 'Profile',
     path: '/profile',

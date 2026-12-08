@@ -27,12 +27,12 @@ describe('Brightline shell', () => {
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Service desk', 'Change approvals', 'Profile']);
   });
 
-  it('routes the desk screens, including incident detail', () => {
+  it('routes the desk screens, including incident detail', async () => {
     const paths = routes.map((r) => ('path' in r ? r.path : ''));
     expect(paths).toEqual(['/', '/changes', '/incidents/:number', '/profile']);
     goTo('/incidents/INC0010001');
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Incident' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^INC0010001: / })).toBeInTheDocument();
   });
 
   it.each(['/Dashboard', '/ClaimsList', '/ClaimDetail/CLM-1004', '/Policies', '/Settings', '/OriginalApp', '/Admin'])(

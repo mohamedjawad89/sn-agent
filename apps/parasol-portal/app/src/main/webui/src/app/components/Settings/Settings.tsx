@@ -1,4 +1,5 @@
-import config from '@app/config';
+import { itsmApi } from '@app/config';
+import { when } from '@app/components/ServiceDesk/ServiceDesk';
 import {
   Card, CardBody, CardTitle, DescriptionList, DescriptionListDescription,
   DescriptionListGroup, DescriptionListTerm, Form, FormGroup, FormSelect, FormSelectOption,
@@ -8,15 +9,18 @@ import axios from 'axios';
 import * as React from 'react';
 
 interface Me { username?: string; name?: string; role?: string; groups?: string[]; }
+interface Usage { requests: number; tokens: number; since: string; }
 
 const Settings: React.FunctionComponent = () => {
   const [me, setMe] = React.useState<Me>({});
+  const [usage, setUsage] = React.useState<Usage | null>(null);
   const [theme, setTheme] = React.useState('System');
   const [language, setLanguage] = React.useState('English');
   const [density, setDensity] = React.useState('Comfortable');
 
   React.useEffect(() => {
-    axios.get(config.backend_api_url + '/me').then(r => setMe(r.data)).catch(() => undefined);
+    axios.get(itsmApi('/me')).then(r => setMe(r.data)).catch(() => undefined);
+    axios.get(itsmApi('/me/usage')).then(r => setUsage(r.data)).catch(() => undefined);
   }, []);
 
   const groups = (me.groups || []).map(g => (g.startsWith('/') ? g.substring(1) : g));
@@ -25,8 +29,8 @@ const Settings: React.FunctionComponent = () => {
     <Page>
       <PageSection>
         <TextContent>
-          <Text component={TextVariants.h1}>Settings</Text>
-          <Text component={TextVariants.p}>Your profile and portal preferences.</Text>
+          <Text component={TextVariants.h1}>Profile</Text>
+          <Text component={TextVariants.p}>Who you are signed in as, and your use of the assistant.</Text>
         </TextContent>
       </PageSection>
       <PageSection>
@@ -55,6 +59,26 @@ const Settings: React.FunctionComponent = () => {
                     </DescriptionListDescription>
                   </DescriptionListGroup>
                 </DescriptionList>
+              </CardBody>
+            </Card>
+          </GridItem>
+          <GridItem span={6}>
+            <Card isRounded>
+              <CardTitle>Assistant use</CardTitle>
+              <CardBody>
+                <DescriptionList isHorizontal>
+                  <DescriptionListGroup>
+                    <DescriptionListTerm>Requests</DescriptionListTerm>
+                    <DescriptionListDescription data-testid="usage-requests">{usage ? usage.requests : '—'}</DescriptionListDescription>
+                  </DescriptionListGroup>
+                  <DescriptionListGroup>
+                    <DescriptionListTerm>Tokens</DescriptionListTerm>
+                    <DescriptionListDescription data-testid="usage-tokens">{usage ? usage.tokens.toLocaleString('en-GB') : '—'}</DescriptionListDescription>
+                  </DescriptionListGroup>
+                </DescriptionList>
+                <Text component={TextVariants.small}>
+                  Counted since the portal started{usage ? ` (${when(usage.since)})` : ''}.
+                </Text>
               </CardBody>
             </Card>
           </GridItem>
