@@ -25,7 +25,7 @@
     {
       "type": "error",
       "text": "get_incident: refused by the MCP gateway (HTTP 500)",
-      "data": "{\"number\":\"INC0010031\"}"
+      "data": null
     },
     {
       "type": "answer",

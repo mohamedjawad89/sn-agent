@@ -7,13 +7,19 @@ import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronDown, faChevronRight, faRotateRight, faWandMagicSparkles, faXmark } from '@fortawesome/free-solid-svg-icons';
 import {
-  AI_DISCLOSURE, Turn, partsOf, prettyArgs, recordHref, recordsOf, suggestionsFor, useChatSession,
+  AI_DISCLOSURE, Step, Turn, partsOf, prettyArgs, recordHref, recordsOf, suggestionsFor, useChatSession,
 } from './chatSession';
 import { AgentOff, AnswerText, GuardrailBanner, PromptInput, StepIcon, TraceLink } from './ChatParts';
 import './chat.css';
 
 const OPEN_KEY = 'chat-bar-open';
 let cardSeq = 0;
+
+/** A step's arguments for the details list; the platform sends none with a refusal, so say so instead of guessing. */
+const argsText = (s: Step) => {
+  if (s.args && s.args !== '{}') return prettyArgs(s.args);
+  return s.status === 'refused' ? 'arguments not sent with the refusal' : 'no arguments';
+};
 const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || '');
 
 const TurnCard: React.FunctionComponent<{ turn: Turn }> = ({ turn }) => {
@@ -42,7 +48,7 @@ const TurnCard: React.FunctionComponent<{ turn: Turn }> = ({ turn }) => {
           {p.steps.length > 0 && (
             <>
               <button type="button" className="bl-b-details-toggle" aria-expanded={details} aria-controls={detailsId}
-                onClick={() => setDetails(!details)} title={details ? 'Hide the tool calls' : 'Show the tool calls'}>
+                onClick={() => setDetails(!details)} title={details ? 'Hide the tool calls' : 'Show the tool calls (what the assistant asked for; the answer says what came of it)'}>
                 <FontAwesomeIcon icon={details ? faChevronDown : faChevronRight} /> details
               </button>
               <ul className="bl-b-steps" aria-label="Tool steps">
@@ -69,7 +75,7 @@ const TurnCard: React.FunctionComponent<{ turn: Turn }> = ({ turn }) => {
                 <li key={i} className={`bl-b-detail bl-b-step-${s.status}`}>
                   <StepIcon step={s} />
                   <code className="tool-chip-name">{s.tool}</code>
-                  <code className="bl-b-args">{s.args && s.args !== '{}' ? prettyArgs(s.args) : 'no arguments'}</code>
+                  <code className="bl-b-args">{argsText(s)}</code>
                 </li>
               ))}
             </ol>

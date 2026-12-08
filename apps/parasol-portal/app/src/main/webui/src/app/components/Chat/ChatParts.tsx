@@ -4,13 +4,14 @@ import * as React from 'react';
 import { mlflowTraceUrl } from '@app/config';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faArrowUp, faCheck, faPowerOff, faShieldHalved, faXmark,
+  faArrowUp, faPowerOff, faShieldHalved, faWrench, faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { Frame, Step, splitAnswer } from './chatSession';
 
+/** A neutral wrench for a call that ran (its outcome is in the answer), a red cross for one the gateway refused. */
 export const StepIcon: React.FunctionComponent<{ step: Step }> = ({ step }) => (
-  <span className={`bl-step-icon bl-step-${step.status}`} aria-label={step.status === 'ok' ? 'done' : 'refused'}>
-    <FontAwesomeIcon icon={step.status === 'ok' ? faCheck : faXmark} />
+  <span className={`bl-step-icon bl-step-${step.status}`} aria-label={step.status === 'called' ? 'called' : 'refused'}>
+    <FontAwesomeIcon icon={step.status === 'called' ? faWrench : faXmark} />
   </span>
 );
 

@@ -7,7 +7,8 @@ import config, { itsmApi } from '@app/config';
 export interface Frame {
   type: string;
   text: string;
-  data: string;
+  /** JSON arguments on tool frames; null on error frames (ChatFrame.error sends none). */
+  data: string | null;
 }
 
 export interface Turn {
@@ -73,7 +74,7 @@ export const useChatSession = (record: string, onTurnComplete?: () => void) => {
 };
 
 /** A tool's JSON args as an object ({} when not JSON). */
-export const argsOf = (data: string): Record<string, unknown> => {
+export const argsOf = (data: string | null): Record<string, unknown> => {
   try {
     const o = JSON.parse(data || '{}');
     return o && typeof o === 'object' ? o : {};
@@ -83,40 +84,45 @@ export const argsOf = (data: string): Record<string, unknown> => {
 };
 
 /** {"number":"INC0010004"} -> number=INC0010004 */
-export const prettyArgs = (data: string): string =>
+export const prettyArgs = (data: string | null): string =>
   Object.entries(argsOf(data)).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ');
 
-/** What a tool call did, in words ("Checked service health"). */
-export const stepLabel = (tool: string, data: string): string => {
+/**
+ * What a tool call asked for, in words ("Check service health"). Worded as the request, never as a result: a tool
+ * frame only says the call was made; the tool may still have answered with an error (NOT_APPROVED, NOT_FOUND, ...),
+ * so the answer text, not the step, says what came of it.
+ */
+export const stepLabel = (tool: string, data: string | null): string => {
   const a = argsOf(data);
   const n = typeof a.number === 'string' ? ` ${a.number}` : '';
   const on = (k: string) => (typeof a[k] === 'string' ? ` for ${a[k]}` : '');
   switch (tool) {
-    case 'get_service_health': return `Checked service health${on('service')}`;
-    case 'list_recent_changes': return `Looked up recent changes${on('service')}`;
-    case 'search_incidents': return `Searched incidents${on('service')}`;
+    case 'get_service_health': return `Check service health${on('service')}`;
+    case 'list_recent_changes': return `Look up recent changes${on('service')}`;
+    case 'search_incidents': return `Search incidents${on('service')}`;
     case 'get_incident': return `Read incident${n}`;
-    case 'add_work_note': return `Added a work note to${n || ' a record'}`;
-    case 'resolve_incident': return `Resolved${n || ' an incident'}`;
-    case 'create_incident': return 'Opened an incident';
-    case 'search_knowledge': return 'Searched the knowledge base';
+    case 'add_work_note': return `Add a work note to${n || ' a record'}`;
+    case 'resolve_incident': return `Resolve${n || ' an incident'}`;
+    case 'create_incident': return 'Open an incident';
+    case 'search_knowledge': return 'Search the knowledge base';
     case 'get_article': return `Read article${n}`;
     case 'get_change': return `Read change${n}`;
-    case 'create_change_request': return 'Drafted a change request';
-    case 'approve_change': return `Approved${n || ' a change'}`;
-    case 'start_change_implementation': return `Started implementing${n || ' a change'}`;
-    case 'get_ci': return `Looked up ${typeof a.name === 'string' ? a.name : 'a service'} in the service map`;
-    case 'get_ci_relationships': return `Mapped what ${typeof a.name === 'string' ? a.name : 'the service'} touches`;
+    case 'create_change_request': return 'Draft a change request';
+    case 'approve_change': return `Approve${n || ' a change'}`;
+    case 'start_change_implementation': return `Start implementing${n || ' a change'}`;
+    case 'get_ci': return `Look up ${typeof a.name === 'string' ? a.name : 'a service'} in the service map`;
+    case 'get_ci_relationships': return `Map what ${typeof a.name === 'string' ? a.name : 'the service'} touches`;
     default: return tool;
   }
 };
 
-export type StepStatus = 'ok' | 'refused';
+/** called: the tool ran, outcome unknown to the screen; refused: the MCP gateway stopped the call. */
+export type StepStatus = 'called' | 'refused';
 
 export interface Step {
   tool: string;
   label: string;
-  args: string;
+  args: string | null;
   status: StepStatus;
   /** The refusal as the platform worded it (error frames), shown in the red chip. */
   refusal?: string;
@@ -136,7 +142,7 @@ export const partsOf = (turn: Turn) => {
   let agentOff = false;
   for (const f of turn.frames) {
     if (f.type === 'tool') {
-      steps.push({ tool: f.text, label: stepLabel(f.text, f.data), args: f.data, status: 'ok' });
+      steps.push({ tool: f.text, label: stepLabel(f.text, f.data), args: f.data, status: 'called' });
     } else if (f.type === 'error' && isAgentOff(f)) {
       agentOff = true;
     } else if (f.type === 'error' && /^[a-z_]+: /.test(f.text)) {

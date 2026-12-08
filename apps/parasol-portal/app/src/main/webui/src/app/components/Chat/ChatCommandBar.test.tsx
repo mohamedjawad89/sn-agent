@@ -1,10 +1,11 @@
 import * as React from 'react';
 import { Chat } from '@app/components/Chat/Chat';
-import { recordsOf, splitAnswer, stepLabel } from '@app/components/Chat/chatSession';
+import { partsOf, recordsOf, splitAnswer, stepLabel } from '@app/components/Chat/chatSession';
 import { setMode } from '@app/mocks/testing';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { StepIcon } from '@app/components/Chat/ChatParts';
 
 const show = (record?: string) => render(<MemoryRouter><Chat recordNumber={record} /></MemoryRouter>);
 const ready = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
@@ -13,8 +14,8 @@ beforeEach(() => window.sessionStorage.clear());
 
 describe('chat helpers', () => {
   it('words tool calls, splits platform notes and finds the records a turn touched', () => {
-    expect(stepLabel('get_service_health', '{"service":"parcel-tracking"}')).toBe('Checked service health for parcel-tracking');
-    expect(stepLabel('approve_change', '{"number":"CHG0030014"}')).toBe('Approved CHG0030014');
+    expect(stepLabel('get_service_health', '{"service":"parcel-tracking"}')).toBe('Check service health for parcel-tracking');
+    expect(stepLabel('approve_change', '{"number":"CHG0030014"}')).toBe('Approve CHG0030014');
     expect(stepLabel('some_new_tool', '{}')).toBe('some_new_tool');
     expect(splitAnswer('One.\n\nTwo.\nPlatform note: X was not approved in this turn; nothing changed.'))
       .toEqual({ paragraphs: ['One.', 'Two.'], notes: ['Platform note: X was not approved in this turn; nothing changed.'] });
@@ -22,6 +23,27 @@ describe('chat helpers', () => {
       { type: 'tool', text: 'get_incident', data: '{"number":"INC0010001"}' },
       { type: 'answer', text: 'CHG0030012 and KB0010007; INC0010001 again', data: '' },
     ] })).toEqual(['INC0010001', 'CHG0030012', 'KB0010007']);
+  });
+
+  it('never words a tool call as a success: the backend sends the same tool frame when the tool answered an error', () => {
+    // ClaimWebsocketChatBot.toolFrame: any call the gateway did not block becomes ChatFrame.tool(name, args), even when
+    // approve_change answered tool_error(NOT_APPROVED). The step must say what was asked, not that it happened.
+    const p = partsOf({ query: 'Approve CHG0030014', done: true, frames: [
+      { type: 'tool', text: 'approve_change', data: '{"number":"CHG0030014"}' },
+      { type: 'answer', text: 'CHG0030014 is not approved: the change manager role is required.', data: '' },
+    ] });
+    expect(p.steps).toEqual([{ tool: 'approve_change', label: 'Approve CHG0030014', args: '{"number":"CHG0030014"}', status: 'called' }]);
+    render(<StepIcon step={p.steps[0]} />);
+    expect(screen.getByLabelText('called')).toHaveClass('bl-step-called');
+    expect(screen.queryByLabelText('done')).toBeNull();
+  });
+
+  it('reads a refusal as the backend sends it, with no arguments (ChatFrame.error data=null)', () => {
+    const p = partsOf({ query: 'q', done: true, frames: [
+      { type: 'error', text: 'get_incident: refused by the MCP gateway (HTTP 500)', data: null },
+    ] });
+    expect(p.steps).toEqual([{ tool: 'get_incident', label: 'Read incident', args: null, status: 'refused',
+      refusal: 'get_incident: refused by the MCP gateway (HTTP 500)' }]);
   });
 });
 
@@ -62,6 +84,8 @@ describe('chat command bar', () => {
     await user.type(screen.getByLabelText('query text input'), 'Summarise INC0010031{enter}');
     expect(await screen.findByText('get_incident: refused by the MCP gateway (HTTP 500)')).toHaveClass('error-chip');
     expect(screen.getByRole('note')).toHaveTextContent(/flagged by the platform's guardrails/);
+    await user.click(screen.getByRole('button', { name: /details/ }));
+    expect(screen.getByText('arguments not sent with the refusal')).toBeInTheDocument();
   });
 
   it('shows each tool call with its arguments behind the details toggle, collapsed by default', async () => {

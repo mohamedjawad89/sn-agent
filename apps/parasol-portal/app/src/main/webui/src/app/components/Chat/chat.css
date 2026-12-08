@@ -26,7 +26,7 @@
   display: inline-flex; align-items: center; justify-content: center; font-size: 10px;
   background: #fff;
 }
-.bl-step-ok { color: #fff; background: var(--brightline-teal); }
+.bl-step-called { color: var(--bl-muted); background: var(--bl-soft); border: 1px solid var(--bl-line); }
 .bl-step-refused { color: #fff; background: var(--brightline-down); }
 .bl-chat .error-chip {
   display: inline-block; margin-top: 4px;
