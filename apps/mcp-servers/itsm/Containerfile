@@ -1,0 +1,32 @@
+# Brightline service-desk tool servers (Quarkus MCP, JVM fast-jar). One file for all five servers:
+#   podman build --build-arg MODULE=sn-incident -f Containerfile .
+# MODULE is one of sn-incident, sn-change, sn-knowledge, sn-cmdb, service-health. The build context is
+# apps/mcp-servers/itsm (the parent POM, sn-common and the servers). Same pattern as claims-db: UBI9
+# openjdk-21 1.23 in both stages, runtime as numeric non-root UID 185 (restricted-v2: arbitrary UID, GID 0).
+
+## --- Build stage: JDK 21 + Maven. Runs as root; discarded. ---
+FROM registry.access.redhat.com/ubi9/openjdk-21:1.23 AS build
+ARG MODULE
+USER root
+WORKDIR /build
+
+COPY . ./
+
+# Tests are skipped here: they run with ./mvnw verify before a change is reviewed and merged.
+RUN test -n "${MODULE}" && test -d "${MODULE}" \
+ && mvn -B -ntp -DskipTests -pl "${MODULE}" -am clean package \
+ && mv "${MODULE}/target/quarkus-app" /build/quarkus-app
+
+## --- Runtime stage: JRE-only UBI9 image, non-root. ---
+FROM registry.access.redhat.com/ubi9/openjdk-21-runtime:1.23
+ENV LANGUAGE='en_US:en'
+
+COPY --from=build --chown=185:0 /build/quarkus-app/lib/      /deployments/lib/
+COPY --from=build --chown=185:0 /build/quarkus-app/*.jar     /deployments/
+COPY --from=build --chown=185:0 /build/quarkus-app/app/      /deployments/app/
+COPY --from=build --chown=185:0 /build/quarkus-app/quarkus/  /deployments/quarkus/
+
+EXPOSE 8080
+USER 185
+
+ENTRYPOINT [ "java", "-jar", "/deployments/quarkus-run.jar" ]

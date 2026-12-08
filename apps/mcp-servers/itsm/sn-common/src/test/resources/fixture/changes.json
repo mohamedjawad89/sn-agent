@@ -1,0 +1,12 @@
+[
+  {"key": "chg-a", "number": "CHG0000001", "short_description": "Release 1.0", "description": "Deploy.",
+   "type": "normal", "state": "review", "approval": "approved", "cmdb_ci": "svc-a",
+   "start_date": "-40m", "end_date": "-30m", "requested_at": "-2d",
+   "approvals": [{"approver": "chris", "state": "approved"}]},
+  {"key": "chg-b", "number": "CHG0000002", "short_description": "Billing tweak", "description": "Waiting.",
+   "type": "normal", "state": "authorize", "approval": "requested", "cmdb_ci": "svc-b",
+   "requested_at": "-3h"},
+  {"key": "chg-c", "number": "CHG0000003", "short_description": "Old change", "description": "Done.",
+   "type": "normal", "state": "closed", "approval": "approved", "cmdb_ci": "svc-a",
+   "start_date": "-10d", "end_date": "-10d", "requested_at": "-12d"}
+]

@@ -1,0 +1,4 @@
+[
+  {"key": "svc-a", "name": "svc-a", "sys_class_name": "cmdb_ci_service", "operational_status": "operational", "owned_by": "Team A"},
+  {"key": "svc-b", "name": "svc-b", "sys_class_name": "cmdb_ci_service", "operational_status": "operational", "owned_by": "Team B"}
+]

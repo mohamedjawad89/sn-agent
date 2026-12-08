@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.parasol.itsm</groupId>
+    <artifactId>itsm-parent</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <artifactId>sn-common</artifactId>
+  <packaging>jar</packaging>
+  <name>sn-common</name>
+  <description>Shared base of the desk tool servers: record types, store interfaces, the in-memory stores,
+    the synthetic data set and its loader, tool errors and work-note text. No MCP or HTTP code.</description>
+
+  <dependencies>
+    <!-- CDI annotations and config for the store producer (Quarkus BOM). -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-arc</artifactId>
+    </dependency>
+    <!-- JSON: the data set files and tool results (Jackson, managed by the Quarkus BOM). -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

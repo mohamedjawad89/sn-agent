@@ -1,0 +1,6 @@
+[
+  {"key": "kb-a", "number": "KB0000001", "short_description": "Tracking pages stale after release 1.0",
+   "text": "Roll back or flush the cache.", "kb_category": "Known error", "workflow_state": "published"},
+  {"key": "kb-b", "number": "KB0000002", "short_description": "Draft about tracking",
+   "text": "Not ready.", "kb_category": "How-to", "workflow_state": "draft"}
+]

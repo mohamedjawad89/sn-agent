@@ -1,0 +1,3 @@
+[
+  {"key": "rel-a-b", "parent": "svc-a", "child": "svc-b", "type": "Depends on::Used by"}
+]

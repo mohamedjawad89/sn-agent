@@ -1,0 +1,9 @@
+[
+  {"key": "inc-a", "number": "INC0000001", "short_description": "Tracking page shows old status",
+   "description": "Customers see yesterday's status.", "priority": 1, "state": "in_progress",
+   "cmdb_ci": "svc-a", "opened_at": "-30m", "related_change": "CHG0000001",
+   "work_notes": [{"at": "-25m", "text": "Looking into it."}]},
+  {"key": "inc-b", "number": "INC0000002", "short_description": "Printer jam", "description": "Old one.",
+   "priority": 4, "state": "resolved", "cmdb_ci": "svc-b", "opened_at": "2026-01-02T03:04:05Z",
+   "close_code": "Solved", "close_notes": "Cleared."}
+]

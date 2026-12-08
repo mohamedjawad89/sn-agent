@@ -1,0 +1,4 @@
+[
+  {"key": "h-a", "name": "svc-a", "status": "degraded", "since": "-35m", "error_rate": 0.18, "cause_change": "CHG0000001"},
+  {"key": "h-b", "name": "svc-b", "status": "up", "since": "-14d", "error_rate": 0.0}
+]
