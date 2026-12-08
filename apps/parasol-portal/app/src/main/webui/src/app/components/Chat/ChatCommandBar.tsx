@@ -1,0 +1,138 @@
+// Chat layout B, "command bar": no panel. A prompt bar centred at the bottom of the page, opened by its button or
+// Ctrl/Cmd+K and closed with Esc; the answers stack above it as cards, one card per turn, with the tool steps as the
+// card's footer row and the records the turn touched as linked chips.
+import * as React from 'react';
+import { Link } from 'react-router-dom';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faRotateRight, faWandMagicSparkles, faXmark } from '@fortawesome/free-solid-svg-icons';
+import {
+  AI_DISCLOSURE, Turn, partsOf, recordHref, recordsOf, suggestionsFor, useChatSession,
+} from './chatSession';
+import { AgentOff, AnswerText, GuardrailBanner, PromptInput, StepIcon, TraceLink } from './ChatParts';
+import './chat.css';
+
+const OPEN_KEY = 'chat-bar-open';
+const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || '');
+
+const TurnCard: React.FunctionComponent<{ turn: Turn }> = ({ turn }) => {
+  const p = partsOf(turn);
+  const records = turn.done ? recordsOf(turn) : [];
+  return (
+    <article className="bl-b-card">
+      <h3 className="bl-b-question">{turn.query}</h3>
+      {p.banners.map((b, i) => <GuardrailBanner key={i} frame={b} />)}
+      {p.masks.map((m, i) => <div key={i} className="bl-mask"><span className="mask-chip">{m.text}</span></div>)}
+      {p.agentOff && <AgentOff />}
+      {p.problems.map((t, i) => <div key={i} className="bl-problem">{t}</div>)}
+      {p.answers.map((a, i) => <AnswerText key={i} text={a} />)}
+      {!turn.done && <p className="bl-b-working">Working<span className="bl-dots" aria-hidden="true"><i /><i /><i /></span></p>}
+      {p.steps.some(s => s.refusal) && (
+        <div className="bl-b-refusals">
+          {p.steps.filter(s => s.refusal).map((s, i) => <span key={i} className="error-chip">{s.refusal}</span>)}
+        </div>
+      )}
+      {(p.steps.length > 0 || records.length > 0 || p.trace) && (
+        <footer className="bl-b-card-foot">
+          {p.steps.length > 0 && (
+            <ul className="bl-b-steps" aria-label="Tool steps">
+              {p.steps.map((s, i) => (
+                <li key={i} className={`bl-b-step bl-b-step-${s.status}`} title={`${s.tool}${s.args && s.args !== '{}' ? ' ' + s.args : ''}`}>
+                  <StepIcon step={s} /> {s.label}<span className="tool-chip-name bl-sr">{s.tool}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="bl-b-foot-right">
+            {records.map(n => {
+              const href = recordHref(n);
+              return href
+                ? <Link key={n} to={href} className="bl-record-chip">{n}</Link>
+                : <span key={n} className="bl-record-chip bl-record-chip-plain">{n}</span>;
+            })}
+            <TraceLink id={p.trace} />
+          </div>
+        </footer>
+      )}
+    </article>
+  );
+};
+
+export const ChatCommandBar: React.FunctionComponent<{ record: string; onTurnComplete?: () => void }> =
+  ({ record, onTurnComplete }) => {
+    const { turns, isBusy, send, reset } = useChatSession(record, onTurnComplete);
+    const [text, setText] = React.useState('');
+    const [open, setOpen] = React.useState(() => {
+      try { return window.sessionStorage.getItem(OPEN_KEY) === 'open'; } catch { return false; }
+    });
+    const input = React.useRef<HTMLTextAreaElement>(null);
+    const stack = React.useRef<HTMLDivElement>(null);
+
+    React.useEffect(() => {
+      try { window.sessionStorage.setItem(OPEN_KEY, open ? 'open' : 'closed'); } catch { /* private mode */ }
+      if (open) input.current?.focus();
+    }, [open]);
+    React.useEffect(() => {
+      const onKey = (e: KeyboardEvent) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          setOpen(true);
+        } else if (e.key === 'Escape') {
+          setOpen(false);
+        }
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, []);
+    React.useEffect(() => {
+      if (stack.current) stack.current.scrollTop = stack.current.scrollHeight;
+    }, [turns, open]);
+
+    const submit = (q: string) => {
+      if (send(q)) setText('');
+    };
+
+    if (!open) {
+      return (
+        <button type="button" className="bl-b-launcher" onClick={() => setOpen(true)} aria-label="Open the assistant">
+          <FontAwesomeIcon icon={faWandMagicSparkles} />
+          <span>Ask the assistant{record ? ` about ${record}` : ''}</span>
+          <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
+          {turns.length > 0 && <span className="bl-b-count">{turns.length}</span>}
+        </button>
+      );
+    }
+
+    return (
+      <div className="bl-chat bl-b" role="dialog" aria-label="Brightline assistant">
+        <div className="bl-b-scrim" onClick={() => setOpen(false)} />
+        <div className="bl-b-column">
+          <div className="bl-b-stack" ref={stack}>
+            {turns.length === 0 && (
+              <div className="bl-b-empty">
+                <p>{record ? `Ask about ${record}, or anything on the desk.` : 'Ask anything on the desk.'}</p>
+                <div className="bl-suggestions">
+                  {suggestionsFor(record).map(s => (
+                    <button key={s} type="button" className="bl-suggestion" onClick={() => submit(s)}>{s}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {turns.map((t, i) => <TurnCard key={i} turn={t} />)}
+          </div>
+          <div className="bl-b-bar">
+            <FontAwesomeIcon icon={faWandMagicSparkles} className="bl-b-mark" />
+            {record && <span className="bl-context-pill">{record}</span>}
+            <PromptInput value={text} onChange={setText} onSend={() => submit(text)} disabled={isBusy}
+              placeholder="Ask the assistant…" inputRef={input} />
+            <button type="button" className="bl-b-icon" onClick={reset} aria-label="StartNewChat" title="New conversation">
+              <FontAwesomeIcon icon={faRotateRight} />
+            </button>
+            <button type="button" className="bl-b-icon" onClick={() => setOpen(false)} aria-label="Close the assistant" title="Close (Esc)">
+              <FontAwesomeIcon icon={faXmark} />
+            </button>
+          </div>
+          <p className="bl-disclosure bl-b-disclosure">{AI_DISCLOSURE} <span>Esc to close</span></p>
+        </div>
+      </div>
+    );
+  };

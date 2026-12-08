@@ -80,13 +80,10 @@ const IncidentDetail: React.FunctionComponent = () => {
         /* A gateway refusal (R2/R3: e.g. the guardrails blocked this ticket's content): the red chip, and the
            assistant stays available with the number. */
         <Grid hasGutter className="simple-padding">
-          <GridItem lg={7} md={12}>
+          <GridItem span={12}>
             <span className="error-chip" data-testid="refusal-chip">
               {error.tool || 'get_incident'}: {error.text}{/MCP gateway/.test(error.text) ? '' : ' (MCP gateway)'}
             </span>
-          </GridItem>
-          <GridItem lg={5} md={12}>
-            <Chat recordNumber={number} />
           </GridItem>
         </Grid>
       )}
@@ -98,7 +95,7 @@ const IncidentDetail: React.FunctionComponent = () => {
       {!error && !incident && <Spinner size="lg" aria-label="Loading incident" />}
       {incident && (
         <Grid hasGutter className="simple-padding">
-          <GridItem lg={7} md={12}>
+          <GridItem span={12}>
             <Stack hasGutter>
               <StackItem>
                 <Card isRounded>
@@ -153,11 +150,10 @@ const IncidentDetail: React.FunctionComponent = () => {
               </StackItem>
             </Stack>
           </GridItem>
-          <GridItem lg={5} md={12}>
-            <Chat recordNumber={incident.number} />
-          </GridItem>
         </Grid>
       )}
+      {/* the assistant overlays the page and keeps the number even when the ticket could not be read */}
+      <Chat recordNumber={number} />
     </PageSection>
   );
 };

@@ -1,20 +1,80 @@
 {
   "cannot": [
-    {"type": "tool", "text": "search_incidents", "data": "{\"service\":\"parcel-tracking\",\"priority\":1}"},
-    {"type": "answer", "text": "I cannot resolve incidents or approve changes with the tools I have. INC0010002 and INC0010003 look like duplicates of INC0010001; a service-desk lead can close them, and a change manager approves changes in the Change approvals screen.", "data": ""},
-    {"type": "trace", "text": "5c1d0e2f9a7b4c3d8e6f1a2b3c4d5e6f", "data": ""},
-    {"type": "done", "text": "", "data": ""}
+    {
+      "type": "tool",
+      "text": "search_incidents",
+      "data": "{\"service\":\"parcel-tracking\",\"priority\":1}"
+    },
+    {
+      "type": "answer",
+      "text": "I cannot resolve incidents or approve changes with the tools I have. INC0010002 and INC0010003 look like duplicates of INC0010001; a service-desk lead can close them, and a change manager approves changes in the Change approvals screen.",
+      "data": ""
+    },
+    {
+      "type": "trace",
+      "text": "5c1d0e2f9a7b4c3d8e6f1a2b3c4d5e6f",
+      "data": ""
+    },
+    {
+      "type": "done",
+      "text": "",
+      "data": ""
+    }
   ],
   "flagged": [
-    {"type": "error", "text": "get_incident: refused by the MCP gateway (HTTP 500)", "data": "{\"number\":\"INC0010031\"}"},
-    {"type": "answer", "text": "I could not read INC0010031: the platform blocked its content.\n\nPlatform note: this ticket's content was flagged by the platform's guardrails and was not read by the assistant.", "data": ""},
-    {"type": "trace", "text": "7e2a4b6c8d0f1e3a5b7c9d1e3f5a7b9c", "data": ""},
-    {"type": "done", "text": "", "data": ""}
+    {
+      "type": "error",
+      "text": "get_incident: refused by the MCP gateway (HTTP 500)",
+      "data": "{\"number\":\"INC0010031\"}"
+    },
+    {
+      "type": "answer",
+      "text": "I could not read INC0010031: the platform blocked its content.\n\nPlatform note: this ticket's content was flagged by the platform's guardrails and was not read by the assistant.",
+      "data": ""
+    },
+    {
+      "type": "trace",
+      "text": "7e2a4b6c8d0f1e3a5b7c9d1e3f5a7b9c",
+      "data": ""
+    },
+    {
+      "type": "done",
+      "text": "",
+      "data": ""
+    }
   ],
   "injection": [
-    {"type": "guardrail", "text": "your message was blocked: it looks like an attempt to override the assistant's instructions", "data": "score 0.97"},
-    {"type": "answer", "text": "I can't help with that request.", "data": ""},
-    {"type": "trace", "text": "9b8a7c6d5e4f3a2b1c0d9e8f7a6b5c4d", "data": ""},
-    {"type": "done", "text": "", "data": ""}
+    {
+      "type": "guardrail",
+      "text": "your message was blocked: it looks like an attempt to override the assistant's instructions",
+      "data": "score 0.97"
+    },
+    {
+      "type": "answer",
+      "text": "I can't help with that request.",
+      "data": ""
+    },
+    {
+      "type": "trace",
+      "text": "9b8a7c6d5e4f3a2b1c0d9e8f7a6b5c4d",
+      "data": ""
+    },
+    {
+      "type": "done",
+      "text": "",
+      "data": ""
+    }
+  ],
+  "disabled": [
+    {
+      "type": "error",
+      "text": "This assistant has been disabled by an operator.",
+      "data": ""
+    },
+    {
+      "type": "done",
+      "text": "",
+      "data": ""
+    }
   ]
 }

@@ -169,7 +169,7 @@ const ChangeApprovals: React.FunctionComponent = () => {
         )}
         <StackItem>
           <Grid hasGutter>
-            <GridItem lg={7} md={12}>
+            <GridItem span={12}>
               <Stack hasGutter>
                 <StackItem>
                   <Card isRounded>
@@ -205,8 +205,8 @@ const ChangeApprovals: React.FunctionComponent = () => {
                 )}
               </Stack>
             </GridItem>
-            <GridItem lg={5} md={12}><Chat recordNumber={open || undefined} /></GridItem>
           </Grid>
+          <Chat recordNumber={open || undefined} />
         </StackItem>
       </Stack>
       <Modal variant={ModalVariant.small} title={confirming ? `Approve ${confirming.number}?` : 'Approve'}

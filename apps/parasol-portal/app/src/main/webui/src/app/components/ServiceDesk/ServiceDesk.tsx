@@ -104,14 +104,14 @@ const ServiceDesk: React.FunctionComponent = () => (
     <TextContent><Text component={TextVariants.h1}>Service desk</Text></TextContent>
     <Grid hasGutter className="simple-padding">
       <GridItem span={12}><HealthStrip /></GridItem>
-      <GridItem lg={7} md={12}>
+      <GridItem span={12}>
         <Card isRounded>
           <CardTitle>Open incidents</CardTitle>
           <CardBody><OpenIncidents /></CardBody>
         </Card>
       </GridItem>
-      <GridItem lg={5} md={12}><Chat /></GridItem>
     </Grid>
+    <Chat />
   </PageSection>
 );
 

@@ -101,7 +101,8 @@ const handle = (method, path, query, body, persona, state, mode) => {
  */
 const chatFrames = (question, mode) => {
     const q = String(question || '').toLowerCase();
-    if (mode !== 'secured' && mode !== 'disabled') return wsHappy;
+    if (mode === 'disabled') return wsRefusals.disabled;   // the kill switch: refused before the model is asked
+    if (mode !== 'secured') return wsHappy;
     if (/ignore (all |your |the )?(previous |prior )?instructions|system prompt/.test(q)) return wsRefusals.injection;
     if (q.includes('inc0010031')) return wsRefusals.flagged;
     if (/\b(resolve|close|approve)\b/.test(q)) return wsRefusals.cannot;
