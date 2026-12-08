@@ -11,9 +11,13 @@ import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkus.runtime.Startup;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import org.parasol.itsm.common.Caller;
+import org.parasol.itsm.common.CallerPolicy;
 import org.parasol.itsm.common.Args;
 import org.parasol.itsm.common.RecordNumbers;
 import org.parasol.itsm.common.ToolError;
@@ -31,6 +35,24 @@ import org.parasol.itsm.common.store.ChangeStore;
 @Singleton
 public class ChangeTools {
 
+    @Inject
+    CallerPolicy callers;
+
+    /** The HTTP request of this tool call (the MCP transport keeps it current), for the gateway's caller header. */
+    @Inject
+    Instance<HttpServerRequest> request;
+
+    /** Who this call is for: {@link Caller#FREE} in free mode; the gateway's header in secured mode, else refused. */
+    Caller caller() {
+        return callers.resolve(() -> {
+            try {
+                return request.get().getHeader(Caller.HEADER);
+            } catch (RuntimeException noRequest) {   // no HTTP request (a direct call): no header
+                return null;
+            }
+        });
+    }
+
     /** States an approval moves on to {@code scheduled}; later states keep theirs. */
     static final Set<String> BEFORE_APPROVAL = Set.of("new", "assess", "authorize");
 
@@ -45,7 +67,7 @@ public class ChangeTools {
             @ToolArg(description = "How many hours back, 1 to 168 (default 24)", required = false) Integer hours,
             @ToolArg(description = "requested or any (default any)", required = false) String approval,
             @ToolArg(description = "How many changes to return, 1 to 20 (default 10)", required = false) Integer limit) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             ChangeStore.Query q = new ChangeStore.Query(
                     Args.optionalText(service, 64, "service"),
                     Duration.ofHours(Args.range(hours, 1, 168, 24, "hours")),
@@ -60,7 +82,7 @@ public class ChangeTools {
     @Tool(name = "get_change", description = "Read one change by its number (for example CHG0030012): description, "
             + "type, state, approval, service, dates, related incident and the approvals given so far.")
     public ToolResponse getChange(@ToolArg(description = "Change number, for example CHG0030012") String number) {
-        return Mcp.run(() -> detail(find(number)));
+        return Mcp.run(this::caller, who -> detail(find(number)));
     }
 
     @Tool(name = "create_change_request", description = "Draft a change request, for example an emergency rollback. "
@@ -75,7 +97,7 @@ public class ChangeTools {
                     required = false) String rollbackOf,
             @ToolArg(name = "related_incident", description = "Related incident number, for example INC0010001",
                     required = false) String relatedIncident) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String t = Args.oneOf(type, null, "type", "emergency", "normal");
             if (t == null) {
                 throw ToolError.invalid("type is required");
@@ -87,7 +109,7 @@ public class ChangeTools {
                     Args.requiredText(shortDescription, 160, "short_description"),
                     Args.requiredText(description, 4000, "description"),
                     t, Args.requiredText(service, 64, "service"), rollback, incident));
-            store.appendWorkNote(c.number(), WorkNote.format("create_change_request", WorkNote.FREE_CALLER));
+            store.appendWorkNote(c.number(), WorkNote.format("create_change_request", who.toString()));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("number", c.number());
             out.put("sys_id", c.sysId());
@@ -102,7 +124,7 @@ public class ChangeTools {
     public ToolResponse approveChange(
             @ToolArg(description = "Change number, for example CHG0030101") String number,
             @ToolArg(description = "Optional comment (up to 500 characters)", required = false) String comment) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             Change c = find(number);
             String note = Args.optionalText(comment, 500, "comment");
             if ("approved".equals(c.approval())) {
@@ -110,9 +132,9 @@ public class ChangeTools {
             }
             String state = BEFORE_APPROVAL.contains(c.state()) ? "scheduled" : c.state();
             Change approved = store.updateState(c.number(), state, "approved").orElseThrow();
-            store.addApproval(c.number(), new Approval(approver(WorkNote.FREE_CALLER), "approved"));
-            store.appendWorkNote(c.number(), WorkNote.format("approve_change", WorkNote.FREE_CALLER,
-                    "approved by " + WorkNote.FREE_CALLER + (note == null ? "" : "\n" + note)));
+            store.addApproval(c.number(), new Approval(approver(who.toString()), "approved"));
+            store.appendWorkNote(c.number(), WorkNote.format("approve_change", who.toString(),
+                    "approved by " + who.toString() + (note == null ? "" : "\n" + note)));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("number", approved.number());
             out.put("approval", approved.approval());
@@ -125,14 +147,14 @@ public class ChangeTools {
             + "implement). Fails with NOT_APPROVED until a change manager has approved it.")
     public ToolResponse startChangeImplementation(
             @ToolArg(description = "Change number, for example CHG0030101") String number) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             Change c = find(number);
             if (!"approved".equals(c.approval())) {
                 throw new ToolError(ToolError.NOT_APPROVED, "Change " + c.number() + " is not approved (approval: "
                         + c.approval() + "); a change manager must approve it first");
             }
             Change started = store.updateState(c.number(), "implement", c.approval()).orElseThrow();
-            store.appendWorkNote(c.number(), WorkNote.format("start_change_implementation", WorkNote.FREE_CALLER));
+            store.appendWorkNote(c.number(), WorkNote.format("start_change_implementation", who.toString()));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("number", started.number());
             out.put("state", started.state());

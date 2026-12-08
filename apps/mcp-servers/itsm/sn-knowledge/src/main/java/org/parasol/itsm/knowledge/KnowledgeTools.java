@@ -8,9 +8,13 @@ import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkus.runtime.Startup;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import org.parasol.itsm.common.Caller;
+import org.parasol.itsm.common.CallerPolicy;
 import org.parasol.itsm.common.Args;
 import org.parasol.itsm.common.RecordNumbers;
 import org.parasol.itsm.common.ToolError;
@@ -21,6 +25,24 @@ import org.parasol.itsm.common.store.KnowledgeStore;
 @Startup
 @Singleton
 public class KnowledgeTools {
+
+    @Inject
+    CallerPolicy callers;
+
+    /** The HTTP request of this tool call (the MCP transport keeps it current), for the gateway's caller header. */
+    @Inject
+    Instance<HttpServerRequest> request;
+
+    /** Who this call is for: {@link Caller#FREE} in free mode; the gateway's header in secured mode, else refused. */
+    Caller caller() {
+        return callers.resolve(() -> {
+            try {
+                return request.get().getHeader(Caller.HEADER);
+            } catch (RuntimeException noRequest) {   // no HTTP request (a direct call): no header
+                return null;
+            }
+        });
+    }
 
     /** get_article cuts {@code text} to this many bytes (UTF-8). */
     static final int MAX_TEXT_BYTES = 12 * 1024;
@@ -33,7 +55,7 @@ public class KnowledgeTools {
     public ToolResponse searchKnowledge(
             @ToolArg(description = "Words to look for (up to 120 characters)") String query,
             @ToolArg(description = "How many articles to return, 1 to 10 (default 5)", required = false) Integer limit) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String q = Args.requiredText(query, 120, "query");
             int n = Args.range(limit, 1, 10, 5, "limit");
             Map<String, Object> out = new LinkedHashMap<>();
@@ -52,7 +74,7 @@ public class KnowledgeTools {
     @Tool(name = "get_article", description = "Read one published knowledge article by its number (for example "
             + "KB0010007).")
     public ToolResponse getArticle(@ToolArg(description = "Article number, for example KB0010007") String number) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String n = RecordNumbers.require(number, RecordNumbers.ARTICLE, "number");
             Article a = store.get(n).filter(Article::isPublished)
                     .orElseThrow(() -> ToolError.notFound("Article " + n));

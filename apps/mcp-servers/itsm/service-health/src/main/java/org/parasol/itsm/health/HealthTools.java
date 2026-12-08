@@ -9,9 +9,13 @@ import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkus.runtime.Startup;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import org.parasol.itsm.common.Caller;
+import org.parasol.itsm.common.CallerPolicy;
 import org.parasol.itsm.common.Args;
 import org.parasol.itsm.common.ToolError;
 import org.parasol.itsm.common.model.Health;
@@ -23,6 +27,24 @@ import org.parasol.itsm.common.store.HealthStore;
 public class HealthTools {
 
     @Inject
+    CallerPolicy callers;
+
+    /** The HTTP request of this tool call (the MCP transport keeps it current), for the gateway's caller header. */
+    @Inject
+    Instance<HttpServerRequest> request;
+
+    /** Who this call is for: {@link Caller#FREE} in free mode; the gateway's header in secured mode, else refused. */
+    Caller caller() {
+        return callers.resolve(() -> {
+            try {
+                return request.get().getHeader(Caller.HEADER);
+            } catch (RuntimeException noRequest) {   // no HTTP request (a direct call): no header
+                return null;
+            }
+        });
+    }
+
+    @Inject
     HealthStore store;
 
     @Tool(name = "get_service_health", description = "Current health of Brightline's services: up, degraded or down, "
@@ -31,7 +53,7 @@ public class HealthTools {
     public ToolResponse getServiceHealth(
             @ToolArg(description = "A service name, for example parcel-tracking, or all (default all)",
                     required = false) String service) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String s = Args.optionalText(service, 64, "service");
             List<Health> rows = s == null || s.equalsIgnoreCase("all") ? store.all()
                     : List.of(store.get(s).orElseThrow(() -> ToolError.notFound("Service " + s)));

@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * A typed tool failure. Its message is the error text the tool returns with {@code isError: true}:
- * {@code {"code":"<CODE>","message":"<short, for the model>"}}. R1 codes only; later releases add theirs.
+ * {@code {"code":"<CODE>","message":"<short, for the model>"}}. R1 codes, plus CALLER_MISSING (R2); later releases add theirs.
  */
 public final class ToolError extends RuntimeException {
 
@@ -13,6 +13,8 @@ public final class ToolError extends RuntimeException {
     public static final String INVALID_ARGUMENT = "INVALID_ARGUMENT";
     public static final String NOT_APPROVED = "NOT_APPROVED";
     public static final String ALREADY_APPROVED = "ALREADY_APPROVED";
+    /** R2 (WP9): secured mode and no valid caller header. */
+    public static final String CALLER_MISSING = "CALLER_MISSING";
 
     private final String code;
     private final String detail;

@@ -10,9 +10,13 @@ import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkus.runtime.Startup;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import org.parasol.itsm.common.Caller;
+import org.parasol.itsm.common.CallerPolicy;
 import org.parasol.itsm.common.Args;
 import org.parasol.itsm.common.RecordNumbers;
 import org.parasol.itsm.common.ToolError;
@@ -30,6 +34,24 @@ import org.parasol.itsm.common.store.Page;
 @Singleton
 public class IncidentTools {
 
+    @Inject
+    CallerPolicy callers;
+
+    /** The HTTP request of this tool call (the MCP transport keeps it current), for the gateway's caller header. */
+    @Inject
+    Instance<HttpServerRequest> request;
+
+    /** Who this call is for: {@link Caller#FREE} in free mode; the gateway's header in secured mode, else refused. */
+    Caller caller() {
+        return callers.resolve(() -> {
+            try {
+                return request.get().getHeader(Caller.HEADER);
+            } catch (RuntimeException noRequest) {   // no HTTP request (a direct call): no header
+                return null;
+            }
+        });
+    }
+
     /** How many of the latest work notes get_incident returns. */
     static final int NOTES_TAIL = 5;
 
@@ -46,7 +68,7 @@ public class IncidentTools {
             @ToolArg(description = "open (default), resolved or any", required = false) String state,
             @ToolArg(description = "Service name, for example parcel-tracking", required = false) String service,
             @ToolArg(description = "How many incidents to return, 1 to 20 (default 10)", required = false) Integer limit) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             IncidentStore.Query q = new IncidentStore.Query(
                     Args.optionalText(query, 120, "query"),
                     Args.range(priority, 1, 5, null, "priority"),
@@ -64,7 +86,7 @@ public class IncidentTools {
     @Tool(name = "get_incident", description = "Read one incident by its number (for example INC0010001): "
             + "description, priority, state, service, when it was opened, the latest work notes and the related change.")
     public ToolResponse getIncident(@ToolArg(description = "Incident number, for example INC0010001") String number) {
-        return Mcp.run(() -> detail(find(number)));
+        return Mcp.run(this::caller, who -> detail(find(number)));
     }
 
     @Tool(name = "create_incident", description = "Create a new incident. Returns its number. Use only when no existing "
@@ -76,7 +98,7 @@ public class IncidentTools {
             @ToolArg(description = "Affected service name, for example parcel-tracking", required = false) String service,
             @ToolArg(name = "related_change", description = "Related change number, for example CHG0030012",
                     required = false) String relatedChange) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String change = relatedChange == null || relatedChange.isBlank() ? null
                     : RecordNumbers.require(relatedChange, RecordNumbers.CHANGE, "related_change");
             Integer p = Args.range(priority, 1, 5, null, "priority");
@@ -87,7 +109,7 @@ public class IncidentTools {
                     Args.requiredText(shortDescription, 160, "short_description"),
                     Args.requiredText(description, 4000, "description"),
                     p, Args.optionalText(service, 64, "service"), change));
-            store.appendWorkNote(created.number(), WorkNote.format("create_incident", WorkNote.FREE_CALLER));
+            store.appendWorkNote(created.number(), WorkNote.format("create_incident", who.toString()));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("number", created.number());
             out.put("sys_id", created.sysId());
@@ -101,10 +123,10 @@ public class IncidentTools {
     public ToolResponse addWorkNote(
             @ToolArg(description = "Incident number, for example INC0010001") String number,
             @ToolArg(description = "The note (up to 2000 characters)") String note) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String n = RecordNumbers.require(number, RecordNumbers.INCIDENT, "number");
             String text = Args.requiredText(note, 2000, "note");
-            store.appendWorkNote(n, WorkNote.format("add_work_note", WorkNote.FREE_CALLER, text))
+            store.appendWorkNote(n, WorkNote.format("add_work_note", who.toString(), text))
                     .orElseThrow(() -> ToolError.notFound("Incident " + n));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("number", n);
@@ -119,7 +141,7 @@ public class IncidentTools {
             @ToolArg(description = "Incident number, for example INC0010002") String number,
             @ToolArg(name = "close_code", description = "Duplicate, Solved or Workaround") String closeCode,
             @ToolArg(name = "close_notes", description = "Why it is resolved (up to 2000 characters)") String closeNotes) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             Incident i = find(number);
             String code = Args.oneOf(closeCode, null, "close_code", "Duplicate", "Solved", "Workaround");
             if (code == null) {
@@ -130,7 +152,7 @@ public class IncidentTools {
                 throw ToolError.invalid("Incident " + i.number() + " is already " + i.state());
             }
             Incident resolved = store.updateState(i.number(), "resolved", code, notes).orElseThrow();
-            store.appendWorkNote(i.number(), WorkNote.format("resolve_incident", WorkNote.FREE_CALLER,
+            store.appendWorkNote(i.number(), WorkNote.format("resolve_incident", who.toString(),
                     "Resolved (" + code + "): " + notes));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("number", resolved.number());

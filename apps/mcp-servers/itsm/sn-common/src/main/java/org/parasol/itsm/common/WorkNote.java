@@ -2,12 +2,12 @@ package org.parasol.itsm.common;
 
 /**
  * The text every write adds as a work note: {@code [<tool>] by user=<person> agent=<client> (Brightline
- * assistant)}, then the note itself on the next line. In free mode, and in all of R1, the caller is fixed.
+ * assistant)}, then the note itself on the next line. In free mode the caller is fixed ({@link Caller#FREE}); in secured mode it is the gateway's header.
  */
 public final class WorkNote {
 
     /** The caller in free mode: the tools never see who is asking. */
-    public static final String FREE_CALLER = "user=unknown agent=shared-assistant";
+    public static final String FREE_CALLER = Caller.FREE.toString();
 
     private WorkNote() {
     }

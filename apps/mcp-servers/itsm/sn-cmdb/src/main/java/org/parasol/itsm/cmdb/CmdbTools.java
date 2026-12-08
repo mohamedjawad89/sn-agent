@@ -15,9 +15,13 @@ import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
 import io.quarkus.runtime.Startup;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import org.parasol.itsm.common.Caller;
+import org.parasol.itsm.common.CallerPolicy;
 import org.parasol.itsm.common.Args;
 import org.parasol.itsm.common.ToolError;
 import org.parasol.itsm.common.model.Ci;
@@ -33,6 +37,24 @@ import org.parasol.itsm.common.store.CmdbStore;
 public class CmdbTools {
 
     @Inject
+    CallerPolicy callers;
+
+    /** The HTTP request of this tool call (the MCP transport keeps it current), for the gateway's caller header. */
+    @Inject
+    Instance<HttpServerRequest> request;
+
+    /** Who this call is for: {@link Caller#FREE} in free mode; the gateway's header in secured mode, else refused. */
+    Caller caller() {
+        return callers.resolve(() -> {
+            try {
+                return request.get().getHeader(Caller.HEADER);
+            } catch (RuntimeException noRequest) {   // no HTTP request (a direct call): no header
+                return null;
+            }
+        });
+    }
+
+    @Inject
     CmdbStore store;
 
     @Tool(name = "get_ci", description = "Read one service or configuration item from Brightline's service map by "
@@ -40,7 +62,7 @@ public class CmdbTools {
     public ToolResponse getCi(
             @ToolArg(description = "CI name, for example parcel-tracking", required = false) String name,
             @ToolArg(name = "sys_id", description = "CI sys_id (32 hex characters)", required = false) String sysId) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String n = Args.optionalText(name, 64, "name");
             String id = Args.optionalText(sysId, 32, "sys_id");
             if (n == null && id == null) {
@@ -65,7 +87,7 @@ public class CmdbTools {
             @ToolArg(description = "CI name, for example parcel-tracking") String name,
             @ToolArg(description = "upstream, downstream or both (default both)", required = false) String direction,
             @ToolArg(description = "1 or 2 hops (default 1)", required = false) Integer depth) {
-        return Mcp.run(() -> {
+        return Mcp.run(this::caller, who -> {
             String n = Args.requiredText(name, 64, "name");
             String dir = Args.oneOf(direction, "both", "direction", "upstream", "downstream", "both");
             int hops = Args.range(depth, 1, 2, 1, "depth");
