@@ -160,6 +160,9 @@ class AnswerCheckTest {
         assertEquals(List.of(note), notes("CHG0030014 has been approved and I checked it 10 minutes ago."));
         assertEquals(List.of(note), notes("CHG0030014 has been approved but INC0010031 arrived 2 hours ago."));
         assertEquals(List.of(), notes("CHG0030014 was approved yesterday."));
+        assertEquals(List.of(), notes("CHG0030014 was approved at 13:25."));             // a clock colon is no boundary
+        assertEquals(List.of(), notes("Note: CHG0030012 was implemented at 09:40, before the alerts."));
+        assertEquals(List.of(note), notes("CHG0030014 has been approved: the ticket came in at 13:25."));
         assertEquals(List.of(), notes("CHG0030012 was approved and implemented 40 minutes ago."));
     }
 
