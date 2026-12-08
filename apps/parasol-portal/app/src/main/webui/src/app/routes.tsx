@@ -1,5 +1,5 @@
 import { NotFound } from '@app/components/NotFound/NotFound';
-import { placeholder } from '@app/components/Placeholder/Placeholder';
+import { ChangeApprovals } from '@app/components/ChangeApprovals/ChangeApprovals';
 import { IncidentDetail } from '@app/components/IncidentDetail/IncidentDetail';
 import { ServiceDesk } from '@app/components/ServiceDesk/ServiceDesk';
 import { Settings } from '@app/components/Settings/Settings';
@@ -32,7 +32,6 @@ export interface IAppRouteGroup {
 export type AppRouteConfig = IAppRoute | IAppRouteGroup;
 
 // The desk screens. Old claims screens stay in the tree (they still type-check) but are not routed.
-// Change approvals is a placeholder until WP7.
 const routes: AppRouteConfig[] = [
   {
     component: ServiceDesk,
@@ -42,7 +41,7 @@ const routes: AppRouteConfig[] = [
     title: 'Service desk',
   },
   {
-    component: placeholder('Change approvals'),
+    component: ChangeApprovals,
     exact: true,
     label: 'Change approvals',
     path: '/changes',

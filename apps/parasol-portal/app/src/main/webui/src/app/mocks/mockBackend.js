@@ -47,7 +47,7 @@ const handle = (method, path, query, body, persona, state) => {
         const n = decodeURIComponent(m[1]);
         if (!INC.test(n)) return json(400, { error: `not an incident number: ${n}` });
         return incidentDetails[n] ? json(200, incidentDetails[n])
-            : json(502, { error: `{"code":"NOT_FOUND","message":"Incident ${n} was not found"}`, traceId: TRACE });
+            : json(502, { error: `Incident ${n} was not found`, traceId: TRACE });
     }
     if (method === 'GET' && path === '/changes') {
         return json(200, { changes: changes.changes.filter(c => !state.approved[c.number]) });
@@ -56,14 +56,18 @@ const handle = (method, path, query, body, persona, state) => {
         const n = decodeURIComponent(m[1]);
         if (!CHG.test(n)) return json(400, { error: `not a change number: ${n}` });
         const c = changeDetails[n];
-        if (!c) return json(502, { error: `{"code":"NOT_FOUND","message":"Change ${n} was not found"}`, traceId: TRACE });
+        if (!c) return json(502, { error: `Change ${n} was not found`, traceId: TRACE });
         return json(200, state.approved[n] || c);
     }
     if (method === 'POST' && (m = path.match(/^\/changes\/([^/]+)\/approve$/))) {
         const n = decodeURIComponent(m[1]);
         if (!CHG.test(n)) return json(400, { error: `not a change number: ${n}` });
         const c = changeDetails[n];
-        if (!c) return json(502, { error: `{"code":"NOT_FOUND","message":"Change ${n} was not found"}`, traceId: TRACE });
+        if (!c) return json(502, { error: `Change ${n} was not found`, traceId: TRACE });
+        // R1: a typed tool error reaches the screen as 502 with the tool's message (ItsmResource, D-WP6-2).
+        if (state.approved[n] || c.approval === 'approved') {
+            return json(502, { error: `Change ${n} is already approved`, traceId: TRACE });
+        }
         state.approved[n] = { ...c, approval: 'approved', state: 'scheduled',
             approvals: [...c.approvals, { approver: me.username, state: 'approved' }] };
         return json(200, { number: n, approval: 'approved', state: 'scheduled', approvedBy: me.username,
