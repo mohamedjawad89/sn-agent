@@ -42,7 +42,8 @@ public final class MemoryIncidentStore implements IncidentStore, MemoryStore {
             if (q.priority() != null && i.priority() != q.priority()) {
                 continue;
             }
-            if ("open".equals(q.state()) && !i.isOpen() || "resolved".equals(q.state()) && i.isOpen()) {
+            // open groups several states; resolved is exactly the resolved state (closed and cancelled are not)
+            if ("open".equals(q.state()) && !i.isOpen() || "resolved".equals(q.state()) && !"resolved".equals(i.state())) {
                 continue;
             }
             if (q.service() != null && !q.service().equalsIgnoreCase(i.cmdbCi())) {

@@ -111,6 +111,21 @@ class MemoryStoresTest {
         assertEquals(2, inc.search(one).total());
     }
 
+    @Test
+    void resolvedMeansTheResolvedStateOnly() {
+        for (String other : List.of("closed", "cancelled")) {
+            MemoryIncidentStore inc = new MemoryIncidentStore(Fixture.loader());
+            inc.updateState("INC0000001", other, "Solved", "done");   // INC0000002 is resolved in the fixture
+            assertEquals(List.of("INC0000002"), numbers(inc.search(new IncidentStore.Query(null, null, "resolved", null, 10))), other);
+            assertEquals(List.of(), numbers(inc.search(new IncidentStore.Query(null, null, "open", null, 10))), other);
+            assertEquals(2, inc.search(new IncidentStore.Query(null, null, "any", null, 10)).total(), other);
+        }
+        MemoryIncidentStore inc = new MemoryIncidentStore(Fixture.loader());
+        inc.updateState("INC0000001", "resolved", "Solved", "done");
+        assertEquals(List.of("INC0000001", "INC0000002"),
+                numbers(inc.search(new IncidentStore.Query(null, null, "resolved", null, 10))).stream().sorted().toList());
+    }
+
     static List<String> numbers(org.parasol.itsm.common.store.Page<org.parasol.itsm.common.model.Incident> p) {
         return p.items().stream().map(org.parasol.itsm.common.model.Incident::number).toList();
     }
