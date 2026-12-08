@@ -1,4 +1,4 @@
-// The assistant's conversation, shared by both chat layouts (A: drawer, B: command bar). One WebSocket per mounted
+// The assistant's conversation behind the command bar. One WebSocket per mounted
 // chat; frames from the backend (ClaimWebsocketChatBot) are appended to the current turn until "done".
 import * as React from 'react';
 import axios from 'axios';
@@ -125,7 +125,7 @@ export interface Step {
 /** The kill switch's answer (AgentService.AGENT_DISABLED). */
 export const isAgentOff = (f: Frame) => f.type === 'error' && /disabled by an operator/i.test(f.text);
 
-/** A turn's frames sorted into what the layouts show. */
+/** A turn's frames sorted into what the card shows. */
 export const partsOf = (turn: Turn) => {
   const steps: Step[] = [];
   const answers: string[] = [];
@@ -199,20 +199,6 @@ export const suggestionsFor = (record: string): string[] => {
   }
   return ["Parcel tracking is failing for customers, what's going on?", 'Which P1 incidents are open?',
     'What changed in the last 24 hours?'];
-};
-
-/** Which layout to show: ?chat=a|b on any page (kept for the session) while the human chooses; default A. */
-export const chatVariant = (): 'a' | 'b' => {
-  try {
-    const q = new URLSearchParams(window.location.search).get('chat');
-    if (q === 'a' || q === 'b') {
-      window.sessionStorage.setItem('chat-variant', q);
-      return q;
-    }
-    return window.sessionStorage.getItem('chat-variant') === 'b' ? 'b' : 'a';
-  } catch {
-    return 'a';
-  }
 };
 
 export const AI_DISCLOSURE = 'AI-generated answers can be wrong. Check before you act.';

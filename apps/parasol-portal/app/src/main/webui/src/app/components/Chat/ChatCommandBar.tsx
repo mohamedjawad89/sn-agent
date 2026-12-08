@@ -1,46 +1,58 @@
-// Chat layout B, "command bar": no panel. A prompt bar centred at the bottom of the page, opened by its button or
+// The assistant as a "command bar": no panel. A prompt bar centred at the bottom of the page, opened by its button or
 // Ctrl/Cmd+K and closed with Esc; the answers stack above it as cards, one card per turn, with the tool steps as the
-// card's footer row and the records the turn touched as linked chips.
+// card's footer row (a details toggle shows each tool's name and arguments) and the records the turn touched as
+// linked chips. A long answer scrolls inside its card.
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faRotateRight, faWandMagicSparkles, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faChevronRight, faRotateRight, faWandMagicSparkles, faXmark } from '@fortawesome/free-solid-svg-icons';
 import {
-  AI_DISCLOSURE, Turn, partsOf, recordHref, recordsOf, suggestionsFor, useChatSession,
+  AI_DISCLOSURE, Turn, partsOf, prettyArgs, recordHref, recordsOf, suggestionsFor, useChatSession,
 } from './chatSession';
 import { AgentOff, AnswerText, GuardrailBanner, PromptInput, StepIcon, TraceLink } from './ChatParts';
 import './chat.css';
 
 const OPEN_KEY = 'chat-bar-open';
+let cardSeq = 0;
 const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || '');
 
 const TurnCard: React.FunctionComponent<{ turn: Turn }> = ({ turn }) => {
   const p = partsOf(turn);
   const records = turn.done ? recordsOf(turn) : [];
+  const [details, setDetails] = React.useState(false);
+  const [detailsId] = React.useState(() => `bl-tool-calls-${++cardSeq}`);
   return (
     <article className="bl-b-card">
       <h3 className="bl-b-question">{turn.query}</h3>
-      {p.banners.map((b, i) => <GuardrailBanner key={i} frame={b} />)}
-      {p.masks.map((m, i) => <div key={i} className="bl-mask"><span className="mask-chip">{m.text}</span></div>)}
-      {p.agentOff && <AgentOff />}
-      {p.problems.map((t, i) => <div key={i} className="bl-problem">{t}</div>)}
-      {p.answers.map((a, i) => <AnswerText key={i} text={a} />)}
-      {!turn.done && <p className="bl-b-working">Working<span className="bl-dots" aria-hidden="true"><i /><i /><i /></span></p>}
-      {p.steps.some(s => s.refusal) && (
-        <div className="bl-b-refusals">
-          {p.steps.filter(s => s.refusal).map((s, i) => <span key={i} className="error-chip">{s.refusal}</span>)}
-        </div>
-      )}
+      <div className="bl-b-card-body">
+        {p.banners.map((b, i) => <GuardrailBanner key={i} frame={b} />)}
+        {p.masks.map((m, i) => <div key={i} className="bl-mask"><span className="mask-chip">{m.text}</span></div>)}
+        {p.agentOff && <AgentOff />}
+        {p.problems.map((t, i) => <div key={i} className="bl-problem">{t}</div>)}
+        {p.answers.map((a, i) => <AnswerText key={i} text={a} />)}
+        {!turn.done && <p className="bl-b-working">Working<span className="bl-dots" aria-hidden="true"><i /><i /><i /></span></p>}
+        {p.steps.some(s => s.refusal) && (
+          <div className="bl-b-refusals">
+            {p.steps.filter(s => s.refusal).map((s, i) => <span key={i} className="error-chip">{s.refusal}</span>)}
+          </div>
+        )}
+      </div>
       {(p.steps.length > 0 || records.length > 0 || p.trace) && (
         <footer className="bl-b-card-foot">
           {p.steps.length > 0 && (
-            <ul className="bl-b-steps" aria-label="Tool steps">
-              {p.steps.map((s, i) => (
-                <li key={i} className={`bl-b-step bl-b-step-${s.status}`} title={`${s.tool}${s.args && s.args !== '{}' ? ' ' + s.args : ''}`}>
-                  <StepIcon step={s} /> {s.label}<span className="tool-chip-name bl-sr">{s.tool}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <button type="button" className="bl-b-details-toggle" aria-expanded={details} aria-controls={detailsId}
+                onClick={() => setDetails(!details)} title={details ? 'Hide the tool calls' : 'Show the tool calls'}>
+                <FontAwesomeIcon icon={details ? faChevronDown : faChevronRight} /> details
+              </button>
+              <ul className="bl-b-steps" aria-label="Tool steps">
+                {p.steps.map((s, i) => (
+                  <li key={i} className={`bl-b-step bl-b-step-${s.status}`}>
+                    <StepIcon step={s} /> {s.label}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           <div className="bl-b-foot-right">
             {records.map(n => {
@@ -51,6 +63,17 @@ const TurnCard: React.FunctionComponent<{ turn: Turn }> = ({ turn }) => {
             })}
             <TraceLink id={p.trace} />
           </div>
+          {p.steps.length > 0 && details && (
+            <ol id={detailsId} className="bl-b-details" aria-label="Tool calls">
+              {p.steps.map((s, i) => (
+                <li key={i} className={`bl-b-detail bl-b-step-${s.status}`}>
+                  <StepIcon step={s} />
+                  <code className="tool-chip-name">{s.tool}</code>
+                  <code className="bl-b-args">{s.args && s.args !== '{}' ? prettyArgs(s.args) : 'no arguments'}</code>
+                </li>
+              ))}
+            </ol>
+          )}
         </footer>
       )}
     </article>

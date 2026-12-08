@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { chatVariant } from './chatSession';
-import { ChatDrawer } from './ChatDrawer';
 import { ChatCommandBar } from './ChatCommandBar';
 
 interface ChatProps {
@@ -12,14 +10,11 @@ interface ChatProps {
 }
 
 /**
- * The Brightline assistant. Two layouts while the human chooses (?chat=a drawer, ?chat=b command bar; default a);
- * both overlay the page, so screens render it outside their grid. Same props and WebSocket contract as before.
+ * The Brightline assistant: a command bar at the bottom of the page (D-CHAT-1). It overlays the page, so screens
+ * render it outside their grid. Same props and WebSocket contract as before.
  */
-const Chat: React.FunctionComponent<ChatProps> = ({ recordNumber, claimNumber, onTurnComplete }) => {
-    const record = recordNumber ?? claimNumber ?? '';
-    return chatVariant() === 'b'
-        ? <ChatCommandBar record={record} onTurnComplete={onTurnComplete} />
-        : <ChatDrawer record={record} onTurnComplete={onTurnComplete} />;
-};
+const Chat: React.FunctionComponent<ChatProps> = ({ recordNumber, claimNumber, onTurnComplete }) => (
+    <ChatCommandBar record={recordNumber ?? claimNumber ?? ''} onTurnComplete={onTurnComplete} />
+);
 
 export { Chat };

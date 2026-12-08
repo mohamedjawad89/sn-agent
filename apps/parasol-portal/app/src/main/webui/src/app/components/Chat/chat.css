@@ -1,4 +1,4 @@
-/* The Brightline assistant (two layouts while the human chooses). Colours from the shell (app.css --brightline-*). */
+/* The Brightline assistant, a command bar with answer cards. Colours from the shell (app.css --brightline-*). */
 .bl-chat {
   --bl-ink: #1b2a3a;
   --bl-muted: #5b6b7c;
@@ -21,27 +21,13 @@
   white-space: nowrap;
 }
 
-.bl-steps { margin: 2px 0 10px; }
-.bl-steps-summary {
-  display: inline-flex; align-items: center; gap: 8px;
-  background: none; border: 0; padding: 2px 0; cursor: pointer;
-  color: var(--bl-muted); font-size: 12.5px;
-}
-.bl-steps-summary:hover { color: var(--bl-ink); }
-.bl-steps-chevron { width: 10px; }
-.bl-steps-refused .bl-steps-summary { color: var(--brightline-down); font-weight: 600; }
-.bl-step-list { list-style: none; margin: 6px 0 0 4px; padding: 0 0 0 14px; border-left: 2px solid var(--bl-line); }
-.bl-step { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; position: relative; }
 .bl-step-icon {
   flex: 0 0 18px; height: 18px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; font-size: 10px;
-  margin-left: -24px; background: #fff;
+  background: #fff;
 }
 .bl-step-ok { color: #fff; background: var(--brightline-teal); }
 .bl-step-refused { color: #fff; background: var(--brightline-down); }
-.bl-step-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.bl-step-label { font-size: 13px; color: var(--bl-ink); }
-.bl-step-tool { font-family: var(--pf-v5-global--FontFamily--monospace); font-size: 11px; color: var(--bl-muted); overflow-wrap: anywhere; }
 .bl-chat .error-chip {
   display: inline-block; margin-top: 4px;
   padding: 3px 8px; border-radius: 4px;
@@ -104,56 +90,13 @@
 .bl-dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes bl-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 
-.bl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---------- A: copilot drawer ---------- */
-.bl-a {
-  position: fixed; top: 70px; right: 0; bottom: 0; width: 420px; z-index: 300;
-  display: flex; flex-direction: column;
-  background: #fff; border-left: 1px solid var(--bl-line);
-  box-shadow: -12px 0 32px rgba(11, 37, 69, 0.10);
-  animation: bl-slide 0.18s ease-out;
-}
-@keyframes bl-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-body.bl-drawer-open .pf-v5-c-page__main { margin-right: 420px; }
-.bl-a-head {
-  display: flex; align-items: center; gap: 10px;
-  height: 48px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--bl-line);
-}
-.bl-a-mark { color: var(--brightline-amber); }
-.bl-a-title { font-weight: 600; font-size: 15px; }
-.bl-a-head-actions { margin-left: auto; display: flex; gap: 2px; }
-.bl-a-head-actions button {
-  width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--bl-muted); cursor: pointer;
-}
-.bl-a-head-actions button:hover { background: var(--bl-soft); color: var(--bl-ink); }
-.bl-a-body { flex: 1; overflow-y: auto; padding: 16px 18px 8px; }
-.bl-a-empty { margin-top: 24px; }
-.bl-a-empty-title { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
-.bl-a-empty-sub { color: var(--bl-muted); margin: 0 0 16px; }
-.bl-a-empty .bl-suggestions { flex-direction: column; align-items: flex-start; }
-.bl-a-user { display: flex; justify-content: flex-end; margin: 14px 0 10px; }
-.bl-a-user-pill {
-  max-width: 85%; padding: 6px 12px; border-radius: 14px 14px 4px 14px;
-  background: var(--brightline-navy); color: #fff; font-size: 13px; line-height: 1.45;
-}
-.bl-a-turn { padding-bottom: 10px; border-bottom: 1px solid var(--bl-soft); }
-.bl-a-meta { display: flex; justify-content: flex-end; }
-.bl-a-foot { padding: 10px 14px 12px; border-top: 1px solid var(--bl-line); background: var(--bl-soft); }
-.bl-a-launcher {
-  position: fixed; right: 24px; bottom: 24px; z-index: 300;
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 10px 16px; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--brightline-navy); color: #fff; font-weight: 600;
-  box-shadow: 0 6px 20px rgba(11, 37, 69, 0.25);
-}
-.bl-a-launcher svg { color: var(--brightline-amber); }
-
-/* ---------- B: command bar ---------- */
+/* ---------- command bar ---------- */
+/* Closed: a compact launcher in the bottom-right corner, clear of the page's own content and red chips. */
 .bl-b-launcher {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: 22px; z-index: 300;
+  position: fixed; right: 24px; bottom: 20px; z-index: 300;
   display: inline-flex; align-items: center; gap: 10px;
-  min-width: 360px; padding: 11px 14px 11px 16px; border-radius: 12px; cursor: text;
+  padding: 10px 12px 10px 14px; border-radius: 12px; cursor: text;
   background: #fff; border: 1px solid var(--bl-line); color: var(--bl-muted); font-size: 14px;
   box-shadow: 0 8px 28px rgba(11, 37, 69, 0.18);
 }
@@ -179,6 +122,7 @@ body.bl-drawer-open .pf-v5-c-page__main { margin-right: 420px; }
   background: #fff; border-radius: 12px; padding: 14px 18px 10px;
   box-shadow: 0 8px 28px rgba(11, 37, 69, 0.18); border-top: 3px solid var(--brightline-navy);
 }
+.bl-b-card-body { max-height: min(48vh, 440px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 .bl-b-question { font-size: 15px; font-weight: 600; margin: 0 0 10px; color: var(--brightline-navy); }
 .bl-b-working { color: var(--bl-muted); margin: 0 0 8px; }
 .bl-b-refusals { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 0 8px; }
@@ -188,8 +132,23 @@ body.bl-drawer-open .pf-v5-c-page__main { margin-right: 420px; }
 }
 .bl-b-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; flex: 1; }
 .bl-b-step { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--bl-muted); position: relative; }
-.bl-b-step .bl-step-icon { margin-left: 0; flex-basis: 15px; height: 15px; font-size: 8px; }
+.bl-b-step .bl-step-icon { flex-basis: 15px; height: 15px; font-size: 8px; }
 .bl-b-step-refused { color: var(--brightline-down); font-weight: 600; }
+.bl-b-details-toggle {
+  display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 2px 4px; cursor: pointer;
+  color: var(--bl-muted); font-size: 12px; border-radius: 4px;
+}
+.bl-b-details-toggle svg { width: 9px; }
+.bl-b-details-toggle:hover, .bl-b-details-toggle[aria-expanded="true"] { color: var(--bl-ink); background: var(--bl-soft); }
+.bl-b-details {
+  flex-basis: 100%; list-style: none; margin: 2px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--bl-soft);
+  display: flex; flex-direction: column; gap: 5px; max-height: 180px; overflow-y: auto;
+}
+.bl-b-detail { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.bl-b-detail .bl-step-icon { flex-basis: 14px; height: 14px; font-size: 7px; align-self: center; }
+.bl-b-detail code { font-family: var(--pf-v5-global--FontFamily--monospace); font-size: 11.5px; background: none; }
+.bl-b-detail .tool-chip-name { color: var(--bl-ink); font-weight: 600; }
+.bl-b-args { color: var(--bl-muted); overflow-wrap: anywhere; }
 .bl-b-foot-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
 .bl-record-chip {
   font: 600 11.5px var(--pf-v5-global--FontFamily--monospace);

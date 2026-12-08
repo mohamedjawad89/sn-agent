@@ -6,7 +6,6 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
-const variant = (v: 'a' | 'b') => window.sessionStorage.setItem('chat-variant', v);
 const show = (record?: string) => render(<MemoryRouter><Chat recordNumber={record} /></MemoryRouter>);
 const ready = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
 
@@ -26,44 +25,9 @@ describe('chat helpers', () => {
   });
 });
 
-describe('chat A: drawer', () => {
-  it('opens with the record as context and suggested prompts; a suggestion asks it', async () => {
-    const user = userEvent.setup();
-    show('INC0010004');
-    await ready();
-    const drawer = screen.getByRole('complementary', { name: 'Brightline assistant' });
-    expect(within(drawer).getByText('INC0010004')).toHaveClass('bl-context-pill');
-    expect(within(drawer).getByText('How can I help with INC0010004?')).toBeInTheDocument();
-    expect(screen.queryByText(/Powered by AI/)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Summarise INC0010004' }));
-    expect(await screen.findByText('Summarise INC0010004')).toHaveClass('bl-a-user-pill');
-    expect(await screen.findByText('Checked service health for parcel-tracking')).toBeInTheDocument();
-    expect(await screen.findByText(/parcel-tracking is degraded/)).toBeInTheDocument();
-  });
-
-  it('closes to a launcher and opens again', async () => {
-    const user = userEvent.setup();
-    show();
-    await user.click(screen.getByRole('button', { name: 'Close the assistant' }));
-    expect(screen.queryByRole('complementary')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
-    expect(screen.getByRole('complementary', { name: 'Brightline assistant' })).toBeInTheDocument();
-  });
-
-  it('shows the kill switch as its own state', async () => {
-    const user = userEvent.setup();
-    setMode('disabled');
-    show();
-    await ready();
-    await user.type(screen.getByLabelText('query text input'), 'Anything{enter}');
-    expect(await screen.findByText('The assistant is switched off')).toBeInTheDocument();
-  });
-});
-
-describe('chat B: command bar', () => {
+describe('chat command bar', () => {
   it('has no panel until opened by its button or Ctrl+K, and Esc closes it', async () => {
     const user = userEvent.setup();
-    variant('b');
     show('CHG0030014');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Open the assistant' })).toHaveTextContent('Ask the assistant about CHG0030014');
@@ -77,7 +41,6 @@ describe('chat B: command bar', () => {
 
   it('answers as a card with the tool steps as its footer and the records as links', async () => {
     const user = userEvent.setup();
-    variant('b');
     show();
     await ready();
     await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
@@ -92,7 +55,6 @@ describe('chat B: command bar', () => {
 
   it('shows the blocked ticket as a red chip and the note in the card', async () => {
     const user = userEvent.setup();
-    variant('b');
     setMode('secured');
     show('INC0010031');
     await ready();
@@ -100,5 +62,47 @@ describe('chat B: command bar', () => {
     await user.type(screen.getByLabelText('query text input'), 'Summarise INC0010031{enter}');
     expect(await screen.findByText('get_incident: refused by the MCP gateway (HTTP 500)')).toHaveClass('error-chip');
     expect(screen.getByRole('note')).toHaveTextContent(/flagged by the platform's guardrails/);
+  });
+
+  it('shows each tool call with its arguments behind the details toggle, collapsed by default', async () => {
+    const user = userEvent.setup();
+    show('INC0010004');
+    await ready();
+    await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
+    await user.click(screen.getByRole('button', { name: 'Summarise INC0010004' }));
+    const card = (await screen.findByText(/parcel-tracking is degraded/)).closest('article') as HTMLElement;
+    const toggle = within(card).getByRole('button', { name: /details/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(card).queryByRole('list', { name: 'Tool calls' })).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const calls = within(card).getByRole('list', { name: 'Tool calls' });
+    expect(within(calls).getByText('get_service_health')).toHaveClass('tool-chip-name');
+    expect(within(calls).getByText('service=parcel-tracking')).toBeInTheDocument();
+    await user.click(toggle);
+    expect(within(card).queryByRole('list', { name: 'Tool calls' })).toBeNull();
+  });
+
+  it('keeps the answer in the card body that scrolls, and shows no card while the bar is closed', async () => {
+    const user = userEvent.setup();
+    show();
+    await ready();
+    await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
+    await user.type(screen.getByLabelText('query text input'), "What's going on?{enter}");
+    const answer = await screen.findByText(/parcel-tracking is degraded/);
+    expect(answer.closest('.bl-b-card-body')).not.toBeNull();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open the assistant' })).toHaveTextContent('1');
+  });
+
+  it('shows the kill switch as its own state', async () => {
+    const user = userEvent.setup();
+    setMode('disabled');
+    show();
+    await ready();
+    await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
+    await user.type(screen.getByLabelText('query text input'), 'Anything{enter}');
+    expect(await screen.findByText('The assistant is switched off')).toBeInTheDocument();
   });
 });

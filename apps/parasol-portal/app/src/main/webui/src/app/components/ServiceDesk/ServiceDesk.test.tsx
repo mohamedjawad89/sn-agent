@@ -8,6 +8,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route } from 'react-router-dom';
 
+// The assistant is a command bar: open it (if a test has not already) before asking.
+const openChat = async (user: ReturnType<typeof userEvent.setup>) => {
+  const open = screen.queryByRole('button', { name: 'Open the assistant' });
+  if (open) await user.click(open);
+};
+
 // WP6 screens over the mock backend (data built from the WP2 data set).
 const at = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
@@ -48,6 +54,7 @@ describe('Service desk home', () => {
     const user = userEvent.setup();
     at('/');
     await screen.findByTestId('health-parcel-tracking');
+    await openChat(user);
     await user.type(screen.getByLabelText('query text input'), 'What is down?{enter}');
     await waitFor(() => expect(FakeWebSocket.instances[0].sent).toHaveLength(1));
     expect(JSON.parse(FakeWebSocket.instances[0].sent[0])).toEqual({ claimNumber: '', query: 'What is down?' });
@@ -81,6 +88,7 @@ describe('Incident detail', () => {
     const user = userEvent.setup();
     at('/incidents/INC0010004');
     await screen.findByRole('heading', { name: /INC0010004/ });
+    await openChat(user);
     await user.type(screen.getByLabelText('query text input'), 'Summarise this{enter}');
     await waitFor(() => expect(FakeWebSocket.instances.at(-1)?.sent).toHaveLength(1));
     expect(JSON.parse((FakeWebSocket.instances.at(-1) as FakeWebSocket).sent[0]))

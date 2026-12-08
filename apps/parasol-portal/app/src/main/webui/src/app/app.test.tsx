@@ -5,6 +5,7 @@ import { routes } from '@app/routes';
 import { FakeWebSocket, setPersona } from '@app/mocks/testing';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import '@testing-library/jest-dom';
 
 const goTo = (path: string) => window.history.pushState({}, '', path);
@@ -83,10 +84,11 @@ describe('Brightline shell', () => {
 });
 
 describe('mock chat WebSocket', () => {
-  it('replays the happy sequence: tool chips, answer, trace, done', async () => {
+  it('replays the happy sequence: tool steps, answer, trace, done', async () => {
     const user = userEvent.setup();
-    render(<Chat claimNumber="INC0010001" />);
+    render(<MemoryRouter><Chat claimNumber="INC0010001" /></MemoryRouter>);
     await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
     await user.type(screen.getByRole('textbox', { name: 'query text input' }), "Parcel tracking is failing, what's going on?");
     await user.click(screen.getByRole('button', { name: 'SendQuery' }));
 
@@ -94,6 +96,7 @@ describe('mock chat WebSocket', () => {
     expect(ws.url).toBe('ws://localhost/ws/query');
     expect(JSON.parse(ws.sent[0])).toEqual({ claimNumber: 'INC0010001', query: "Parcel tracking is failing, what's going on?" });
     await waitFor(() => expect(screen.getByText(/I added a work note to INC0010001/)).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /details/ }));
     for (const tool of ['get_service_health', 'list_recent_changes', 'search_incidents', 'search_knowledge', 'add_work_note']) {
       expect(screen.getByText(tool)).toHaveClass('tool-chip-name');
     }

@@ -6,6 +6,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route } from 'react-router-dom';
 
+// The assistant is a command bar: open it (if a test has not already) before asking.
+const openChat = async (user: ReturnType<typeof userEvent.setup>) => {
+  const open = screen.queryByRole('button', { name: 'Open the assistant' });
+  if (open) await user.click(open);
+};
+
 // WP7: Change approvals over the mock backend (CHG0030014 is the one change awaiting approval in the data set).
 const at = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
@@ -97,6 +103,7 @@ describe('Change approvals', () => {
     const user = userEvent.setup();
     at('/changes?open=CHG0030014');
     await screen.findByLabelText('Change CHG0030014');
+    await openChat(user);
     await user.type(screen.getByLabelText('query text input'), 'Is this risky?{enter}');
     await waitFor(() => expect(FakeWebSocket.instances.at(-1)?.sent).toHaveLength(1));
     expect(JSON.parse((FakeWebSocket.instances.at(-1) as FakeWebSocket).sent[0]))

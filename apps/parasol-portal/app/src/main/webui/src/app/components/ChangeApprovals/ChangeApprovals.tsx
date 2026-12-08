@@ -12,6 +12,14 @@ import axios from 'axios';
 import * as React from 'react';
 import { Link, useHistory, useLocation } from 'react-router-dom';
 
+/**
+ * Bring the page's own refusal chip into view when it appears, so nothing fixed at the bottom covers it. Deferred: the
+ * chip appears as the confirm dialog closes, and the page cannot scroll until the dialog has released it.
+ */
+const showChip = (el: HTMLElement | null) => {
+  if (el) setTimeout(() => el.scrollIntoView?.({ block: 'center' }), 150);
+};
+
 interface ChangeRow { number: string; short_description: string; type: string; state: string; approval: string; cmdb_ci?: string; start_date?: string; requested_at?: string; }
 interface Approval { approver: string; state: string; }
 interface Change extends ChangeRow { description?: string; end_date?: string; related_incident?: string | null; approvals?: Approval[]; }
@@ -75,7 +83,7 @@ const ChangeDetail: React.FunctionComponent<{
                   </Text>
                 )}
                 {refused && refused.status === 403 && (
-                  <div><span className="error-chip" data-testid="refusal-chip">
+                  <div ref={showChip}><span className="error-chip" data-testid="refusal-chip">
                     {refused.tool || 'approve_change'}: {refused.text}
                   </span></div>
                 )}
