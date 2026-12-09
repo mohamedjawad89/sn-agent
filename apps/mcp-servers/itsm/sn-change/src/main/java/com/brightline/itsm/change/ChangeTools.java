@@ -134,7 +134,7 @@ public class ChangeTools {
             Change approved = store.updateState(c.number(), state, "approved").orElseThrow();
             store.addApproval(c.number(), new Approval(approver(who.toString()), "approved"));
             store.appendWorkNote(c.number(), WorkNote.format("approve_change", who.toString(),
-                    "approved by " + who.toString() + (note == null ? "" : "\n" + note)));
+                    "approved by " + who.forNote() + (note == null ? "" : "\n" + note)));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("number", approved.number());
             out.put("approval", approved.approval());

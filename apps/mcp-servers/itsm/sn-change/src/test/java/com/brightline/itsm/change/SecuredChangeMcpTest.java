@@ -66,6 +66,9 @@ class SecuredChangeMcpTest {
         assertEquals("omar", change.path("approvals").get(change.path("approvals").size() - 1).path("approver").asText());
         java.util.List<Note> notes = store.get("CHG0030014").orElseThrow().workNotes();
         String last = notes.get(notes.size() - 1).text();
-        assertTrue(last.startsWith("[approve_change] by user=omar agent=parasol-claims-agent (Brightline assistant)\n"), last);
+        // the known client is written by its label, in the prefix and in the approval line; its id never appears
+        assertTrue(last.startsWith("[approve_change] by user=omar agent=brightline-desk-assistant (Brightline assistant)\n"
+                + "approved by user=omar agent=brightline-desk-assistant\n"), last);
+        assertFalse(last.contains("parasol"), last);
     }
 }

@@ -47,6 +47,13 @@ class CommonTest {
     }
 
     @Test
+    void workNoteWritesAKnownClientByItsLabel() {
+        assertEquals("[add_work_note] by user=lena agent=brightline-desk-assistant (Brightline assistant)",
+                WorkNote.format("add_work_note", "user=lena agent=parasol-claims-agent"));
+        assertEquals("[add_work_note] by not a caller (Brightline assistant)", WorkNote.format("add_work_note", "not a caller"));
+    }
+
+    @Test
     void recordNumbersAndArguments() {
         assertEquals("INC0010001", RecordNumbers.require(" inc0010001 ", RecordNumbers.INCIDENT, "number"));
         assertEquals(ToolError.INVALID_ARGUMENT, assertThrows(ToolError.class,

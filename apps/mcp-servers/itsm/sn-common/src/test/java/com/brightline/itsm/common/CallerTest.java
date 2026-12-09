@@ -22,6 +22,14 @@ class CallerTest {
     }
 
     @Test
+    void aKnownClientIsWrittenByItsLabelInNotes() {
+        assertEquals("user=lena agent=brightline-desk-assistant",
+                Caller.parse("user=lena agent=parasol-claims-agent").orElseThrow().forNote());
+        assertEquals("user=lena agent=agent-lena", new Caller("lena", "agent-lena").forNote());   // unknown: as is
+        assertEquals("user=unknown agent=shared-assistant", Caller.FREE.forNote());
+    }
+
+    @Test
     void everythingElseIsInvalid() {
         String v64 = "a".repeat(64);
         assertTrue(Caller.parse("user=" + v64 + " agent=x").isPresent());   // 64 characters is the limit
@@ -75,7 +83,7 @@ class CallerTest {
     @Test
     void theSecuredCallerIsWrittenInTheWorkNote() {
         Caller c = new CallerPolicy("secured").resolve(() -> "user=omar agent=parasol-claims-agent");
-        assertEquals("[approve_change] by user=omar agent=parasol-claims-agent (Brightline assistant)\nlooks fine",
+        assertEquals("[approve_change] by user=omar agent=brightline-desk-assistant (Brightline assistant)\nlooks fine",
                 WorkNote.format("approve_change", c.toString(), "looks fine"));
     }
 }

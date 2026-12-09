@@ -1,5 +1,6 @@
 package com.brightline.itsm.common;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -35,9 +36,20 @@ public record Caller(String user, String agent) {
         return Optional.of(new Caller(user, agent));
     }
 
-    /** As the work notes write it: {@code user=<person> agent=<client>}. */
+    /**
+     * Readable names for known agent clients, written in work notes in place of the client id. The client itself
+     * keeps its id in Keycloak, the gateway and the header; only the note people read changes.
+     */
+    static final Map<String, String> AGENT_LABELS = Map.of("parasol-claims-agent", "brightline-desk-assistant");
+
+    /** The exact caller: {@code user=<person> agent=<client>}. */
     @Override
     public String toString() {
         return "user=" + user + " agent=" + agent;
+    }
+
+    /** As the work notes write it: {@code user=<person> agent=<label>}, a known client id replaced by its label. */
+    public String forNote() {
+        return "user=" + user + " agent=" + AGENT_LABELS.getOrDefault(agent, agent);
     }
 }
