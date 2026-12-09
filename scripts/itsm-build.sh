@@ -31,8 +31,11 @@ while [ $# -gt 0 ]; do
 done
 [ $fail = 0 ] || { echo "a build failed: oc get builds -n parasol-build; re-run scripts/itsm-build.sh <module>"; exit 1; }
 
+# Roll the new images out. itsm-secured exists only from R2: an absent namespace is skipped; in a namespace
+# that exists, a failed restart or a server that does not become ready fails the run.
 for ns in itsm-free itsm-secured; do
-  oc get ns "$ns" >/dev/null 2>&1 || continue
-  for m in $want; do oc rollout restart "deploy/$m" -n "$ns" 2>/dev/null || true; done
-  for m in $want; do oc rollout status "deploy/$m" -n "$ns" --timeout=300s 2>/dev/null || true; done
+  oc get ns "$ns" >/dev/null 2>&1 || { echo "$ns: not there, skipped"; continue; }
+  for m in $want; do oc rollout restart "deploy/$m" -n "$ns" || { echo "restart $ns/$m FAILED"; fail=1; }; done
+  for m in $want; do oc rollout status "deploy/$m" -n "$ns" --timeout=300s || { echo "$ns/$m not ready"; fail=1; }; done
 done
+[ $fail = 0 ] || { echo "rollout failed: oc get pods -n itsm-free; the images are built, re-run scripts/itsm-reset.sh free"; exit 1; }

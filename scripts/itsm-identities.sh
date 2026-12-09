@@ -33,16 +33,27 @@ TOKEN="$(curl -sk "$KC/realms/master/protocol/openid-connect/token" \
 [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "failed to get admin token"; exit 1; }
 AUTH=(-H "Authorization: Bearer $TOKEN")
 
+# A Keycloak admin call that must answer one of the expected HTTP codes; any other code (or no answer) fails
+# the run. Prints only the step and the code, never a request or response body (password bodies included).
+call() {  # call "<step>" "<codes>" curl-args...
+  local step="$1" ok="$2" code; shift 2
+  code="$(curl -sk -o /dev/null -w '%{http_code}' "${AUTH[@]}" "$@")" || code=000
+  case " $ok " in
+    *" $code "*) echo "$step http=$code" ;;
+    *) echo "$step FAILED http=$code" >&2; exit 1 ;;
+  esac
+}
+
 group_id() { curl -sk "${AUTH[@]}" -G "$API/groups" --data-urlencode "search=$1" | jq -r ".[] | select(.name==\"$1\") | .id" | head -1; }
 user_id()  { curl -sk "${AUTH[@]}" "$API/users?username=$1&exact=true" | jq -r '.[0].id // empty'; }
 
 for g in itsm-readers itsm-agents itsm-change-managers; do
   if [ -z "$(group_id "$g")" ]; then
-    curl -sk "${AUTH[@]}" -X POST "$API/groups" -H 'Content-Type: application/json' -d "{\"name\":\"$g\"}" \
-      -o /dev/null -w "create group $g http=%{http_code}\n"
+    call "create group $g" "201" -X POST "$API/groups" -H 'Content-Type: application/json' -d "{\"name\":\"$g\"}"
   else
     echo "group $g exists"
   fi
+  [ -n "$(group_id "$g")" ] || { echo "group $g missing after create" >&2; exit 1; }
 done
 
 user() {  # user <username> <first> <last> <group ...>
@@ -52,18 +63,24 @@ user() {  # user <username> <first> <last> <group ...>
   if [ -z "$id" ]; then
     jq -n --arg u "$u" --arg f "$first" --arg l "$last" \
       '{username:$u, enabled:true, emailVerified:true, firstName:$f, lastName:$l, email:($u+"@brightline.example"), requiredActions:[]}' \
-      | curl -sk "${AUTH[@]}" -X POST "$API/users" -H 'Content-Type: application/json' -d @- -o /dev/null -w "create user $u http=%{http_code}\n"
+      | call "create user $u" "201" -X POST "$API/users" -H 'Content-Type: application/json' -d @-
     id="$(user_id "$u")"
   else
     echo "user $u exists"
   fi
   [ -n "$id" ] || { echo "missing user id for $u"; exit 1; }
   # password from the Secret, sent on stdin so it is in no command line or log
-  pw "$u" | jq -R '{type:"password", value:., temporary:false}' \
-    | curl -sk "${AUTH[@]}" -X PUT "$API/users/$id/reset-password" -H 'Content-Type: application/json' -d @- \
-      -o /dev/null -w "set password $u http=%{http_code}\n"
+  local secret_pw
+  secret_pw="$(pw "$u")"
+  [ -n "$secret_pw" ] || { echo "Secret $SECRET_NS/$SECRET has no password for $u" >&2; exit 1; }
+  printf '%s' "$secret_pw" | jq -Rs '{type:"password", value:., temporary:false}' \
+    | call "set password $u" "204" -X PUT "$API/users/$id/reset-password" -H 'Content-Type: application/json' -d @-
+  unset secret_pw
   for g in "$@"; do
-    curl -sk "${AUTH[@]}" -X PUT "$API/users/$id/groups/$(group_id "$g")" -o /dev/null -w "join $u to $g http=%{http_code}\n"
+    local gid
+    gid="$(group_id "$g")"
+    [ -n "$gid" ] || { echo "group $g missing" >&2; exit 1; }
+    call "join $u to $g" "204" -X PUT "$API/users/$id/groups/$gid"
   done
 }
 user lena Lena Brandt itsm-readers itsm-agents
