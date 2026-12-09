@@ -20,8 +20,8 @@ Two people appear throughout: **Lena Brandt**, a service-desk agent, and **Omar 
 
 | Folder | What it is |
 |---|---|
-| `apps/parasol-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant |
-| `apps/parasol-agent` | The agent service the platform's release pipeline evaluates (inherited from the upstream demo) |
+| `apps/parasol-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant built in; the release pipeline builds this portal, and the platform's agent evaluator models this assistant |
+| `apps/parasol-agent` | A separate, headless agent service kept from the upstream demo and still deployed by the environments; the desk assistant runs inside the portal, not here |
 | `apps/mcp-servers/itsm` | The five tool servers: `sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`, `service-health`, and their shared code `sn-common` |
 | `apps/mcp-servers/*` (others) | Tool servers of the upstream insurance demo, still installed by the platform |
 | `gitops/` | Everything the cluster runs, declared for Argo CD: platform, the unsecured and secured environments, builds |
@@ -33,9 +33,11 @@ Two people appear throughout: **Lena Brandt**, a service-desk agent, and **Omar 
   change approvals, profile) and the assistant panel replaying canned answers, including the secured refusals.
   The five tool servers run on built-in, in-memory demo data; their 68 automated tests pass.
 - **Written, not yet run on a cluster:** the builds and deployments of the tool servers, the secured gateway
-  registrations, the people's tool rights in Keycloak, the release scripts and the evidence scripts.
-- **Not built yet:** the connection to a real ServiceNow instance, blocking a poisoned ticket at the gateway,
-  an evaluation gate for the desk assistant (releases use a signed, clearly labelled bypass meanwhile), and the
+  registrations, the people's tool rights in Keycloak, the release scripts and the evidence scripts. Guardrail
+  rules for poisoned tickets are written too, but not yet wired in or tested on a cluster, so blocking a poisoned
+  ticket is not yet shown to work.
+- **Not built yet:** the connection to a real ServiceNow instance, an evaluation gate for the desk assistant
+  (releases use a signed, clearly labelled bypass meanwhile), and the
   operator controls scene.
 
 ## Run the portal on your laptop (mock data)
