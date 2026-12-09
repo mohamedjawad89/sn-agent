@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>org.parasol.itsm</groupId>
+    <groupId>com.brightline.itsm</groupId>
     <artifactId>itsm-parent</artifactId>
     <version>1.0.0</version>
   </parent>
@@ -16,7 +16,7 @@
 
   <dependencies>
     <dependency>
-      <groupId>org.parasol.itsm</groupId>
+      <groupId>com.brightline.itsm</groupId>
       <artifactId>sn-common</artifactId>
     </dependency>
     <!-- MCP Streamable HTTP at /mcp (same extension and version as claims-db). -->
