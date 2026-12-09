@@ -68,33 +68,25 @@ spec:
             # Behind the TLS-terminating router: trust X-Forwarded-Proto so OIDC builds https:// redirect URIs
             - {name: QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING, value: "true"}
             - {name: QUARKUS_OIDC_AUTHENTICATION_FORCE_REDIRECT_HTTPS_SCHEME, value: "true"}
-            # --- tools: both MCP clients go through the one gateway, each selecting its virtual server ---
-            - name: CLAIMS_DB_MCP_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: claimsDbMcpUrl}}
-            - name: POLICY_DOCS_MCP_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: policyDocsMcpUrl}}
-            - name: CLAIMS_DB_API_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: claimsDbApiUrl}}
-            # V3: the fraud-check agent reached through the same one gateway, per-identity authz
-            - name: FRAUD_CHECK_MCP_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: fraudCheckMcpUrl}}
-            # RAG: the knowledge base through the same gateway; retrieval runs as the user
-            - name: KNOWLEDGE_BASE_MCP_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: knowledgeBaseMcpUrl}}
-            # Showcase 8: the partner bank's exchange-rate service, the onboarded digest, through the same gateway
-            - name: CURRENCY_CONVERTER_MCP_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: currencyConverterMcpUrl}}
+            # --- tools (Brightline desk, R2): the five desk MCP clients go through the one gateway, each selecting its
+            # virtual server (gitops/envs/itsm-secured/mcp-registrations.yaml); tools/list is filtered per identity ---
+            - name: SN_INCIDENT_MCP_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: snIncidentMcpUrl}}
+            - name: SN_CHANGE_MCP_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: snChangeMcpUrl}}
+            - name: SN_KNOWLEDGE_MCP_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: snKnowledgeMcpUrl}}
+            - name: SN_CMDB_MCP_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: snCmdbMcpUrl}}
+            - name: SERVICE_HEALTH_MCP_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: serviceHealthMcpUrl}}
             - name: JAVA_TOOL_OPTIONS
               value: >-
-                -Dquarkus.langchain4j.mcp.claims-db.header.X-Mcp-Virtualserver=parasol-secured/claims-db
-                -Dquarkus.langchain4j.mcp.policy-docs.header.X-Mcp-Virtualserver=parasol-secured/policy-docs
-                -Dquarkus.langchain4j.mcp.claims-db.cache-tool-list=false
-                -Dquarkus.langchain4j.mcp.policy-docs.cache-tool-list=false
-                -Dquarkus.langchain4j.mcp.fraud-check.header.X-Mcp-Virtualserver=parasol-secured/fraud-check
-                -Dquarkus.langchain4j.mcp.fraud-check.cache-tool-list=false
-                -Dquarkus.langchain4j.mcp.knowledge-base.header.X-Mcp-Virtualserver=parasol-secured/knowledge-base
-                -Dquarkus.langchain4j.mcp.knowledge-base.cache-tool-list=false
-                -Dquarkus.langchain4j.mcp.currency-converter.header.X-Mcp-Virtualserver=parasol-secured/currency-converter
+                -Dquarkus.langchain4j.mcp.sn-incident.header.X-Mcp-Virtualserver=itsm-secured/sn-incident
+                -Dquarkus.langchain4j.mcp.sn-change.header.X-Mcp-Virtualserver=itsm-secured/sn-change
+                -Dquarkus.langchain4j.mcp.sn-knowledge.header.X-Mcp-Virtualserver=itsm-secured/sn-knowledge
+                -Dquarkus.langchain4j.mcp.sn-cmdb.header.X-Mcp-Virtualserver=itsm-secured/sn-cmdb
+                -Dquarkus.langchain4j.mcp.service-health.header.X-Mcp-Virtualserver=itsm-secured/service-health
             # Agent identity: the claims assistant acts ON BEHALF OF the logged-in user. Each MCP call carries a
             # token exchanged at Keycloak (sub = the user, azp = parasol-claims-agent, roles = user's AND the
             # agent's ceiling), authenticated by this pod's ServiceAccount token (no client secret).
@@ -110,8 +102,9 @@ spec:
             - name: AGENT_ENV
               valueFrom: {configMapKeyRef: {name: agent-config, key: env}}
             # prompt version this deployment runs, logged by the portal (MLflow Prompt Registry ref)
-            - name: AGENT_PROMPT_VERSION
-              valueFrom: {configMapKeyRef: {name: agent-config, key: promptVersion, optional: true}}
+            # Brightline R2-R4: released by the signed, labelled bypass (scripts/itsm-promote-bypass.sh), not by the claims
+            # release gate, so the prompt is not an evaluated release: say so in the logs and traces.
+            - {name: AGENT_PROMPT_VERSION, value: bypass-unreleased}
             # model client timeout under the router's 30 s, so the kill switch yields a fast 502
             - {name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_TIMEOUT, value: "25s"}
             # --- observability: traces to the OTel collector (gRPC 4317), mirroring parasol-agent exactly.
@@ -146,9 +139,11 @@ spec:
         # the released prompt: not in Git (Argo CD neither writes nor prunes it), pinned by the release next to
         # the image digest. Required: until a release has pinned a prompt the portal does not start (fail closed;
         # it runs 0 replicas until the first promote anyway).
+        # Brightline R2-R4 (signed, labelled bypass): the desk prompt from Git (ConfigMap agent-prompt-bypass, from
+        # system-prompt.txt) instead of the released claims prompt; agent-prompt-release itself is left alone.
         - name: system-prompt
           configMap:
-            name: agent-prompt-release
+            name: agent-prompt-bypass
             items: [{key: systemPrompt, path: systemPrompt}, {key: promptVersion, path: promptVersion}]
 ---
 apiVersion: v1
