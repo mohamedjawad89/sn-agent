@@ -20,24 +20,71 @@ itsm_portal() {  # itsm_portal free|secured: the portal host
   esac
 }
 
-itsm_ask() {  # itsm_ask <env> <user> <question>: POST /agent/ask as the user; prints the JSON answer
+itsm_http() {  # itsm_http <METHOD> <env> <user> <path> [json body]: the portal as the user's login. Writes the
+              # response body to stdout and its HTTP status to the file $ITSM_CODE_FILE; non-zero if no response.
   local host tok
-  host=$(itsm_portal "$1") && [ -n "$host" ] || { echo "{\"error\":\"no portal route in $1\"}"; return 1; }
-  tok=$(itsm_user_token "$2") || { echo "{\"error\":\"login failed for $2\"}"; return 1; }
-  curl -sk -m 180 "https://$host/agent/ask" -H "Authorization: Bearer $tok" -H 'content-type: application/json' \
-    -d "{\"question\":$(printf '%s' "$3" | python3 -c 'import sys,json;print(json.dumps(sys.stdin.read()))')}"
+  host=$(itsm_portal "$2") && [ -n "$host" ] || { echo "{\"error\":\"no portal route in $2\"}"; echo 000 >"$ITSM_CODE_FILE"; return 1; }
+  tok=$(itsm_user_token "$3") && [ -n "$tok" ] || { echo "{\"error\":\"login failed for $3\"}"; echo 000 >"$ITSM_CODE_FILE"; return 1; }
+  local out
+  out=$(curl -sk -m 180 -X "$1" "https://$host$4" -H "Authorization: Bearer $tok" -H 'content-type: application/json' \
+    ${5:+-d "$5"} -w '\n%{http_code}') || { echo "{\"error\":\"no response from $host$4\"}"; echo 000 >"$ITSM_CODE_FILE"; return 1; }
+  printf '%s\n' "${out%$'\n'*}"; printf '%s\n' "${out##*$'\n'}" >"$ITSM_CODE_FILE"
+}
+ITSM_CODE_FILE=$(mktemp "${TMPDIR:-/tmp}/itsm-code.XXXXXX"); trap 'rm -f "$ITSM_CODE_FILE"' EXIT
+itsm_code() { cat "$ITSM_CODE_FILE"; }
+
+itsm_ask() {  # itsm_ask <env> <user> <question>: POST /agent/ask as the user; prints the JSON answer.
+              # Non-zero on no response, a status other than 200, a body that is not JSON, or a top-level error.
+  local body q
+  q=$(printf '%s' "$3" | python3 -c 'import sys,json;print(json.dumps({"question":sys.stdin.read()}))')
+  body=$(itsm_http POST "$1" "$2" /agent/ask "$q"); local rc=$?
+  printf '%s\n' "$body"
+  [ $rc = 0 ] && [ "$(itsm_code)" = 200 ] || return 1
+  python3 -c 'import sys,json; r=json.loads(sys.argv[1]); sys.exit(1 if not isinstance(r, dict) or r.get("error") else 0)' "$body" 2>/dev/null
 }
 
-itsm_calls() {  # itsm_calls <answer JSON>: one line per tool call: tool, number, outcome; then the answer text
+itsm_calls() {  # itsm_calls <answer JSON>: one line per tool call (tool, number, outcome, reason), then the full
+                # answer and its trace ID. Non-zero if the answer is not JSON or carries an error.
   python3 -c '
 import sys, json
-r = json.loads(sys.argv[1])
-if r.get("error"): print("  error:", r["error"])
+try:
+    r = json.loads(sys.argv[1]); assert isinstance(r, dict)
+except Exception:
+    print("  not a JSON answer:", sys.argv[1]); sys.exit(1)
 for c in r.get("toolCalls") or []:
-    print("  %-28s %-12s %s" % (c.get("tool"), c.get("number") or "", c.get("outcome")))
+    print("  %-28s %-12s %s%s" % (c.get("tool"), c.get("number") or "", c.get("outcome"),
+                                  ("  (" + c["reason"] + ")") if c.get("reason") else ""))
 if not r.get("toolCalls"): print("  (no tool calls)")
-a = (r.get("answer") or "").strip().replace("\n", " ")
-print("  answer:", a[:300] + ("..." if len(a) > 300 else ""))' "$1"
+print("  answer:", (r.get("answer") or "").strip().replace("\n", "\n          "))
+print("  traceId:", r.get("traceId") or "(none)")
+if r.get("error"): print("  error:", r["error"]); sys.exit(1)' "$1"
+}
+
+itsm_expect() {  # itsm_expect <answer JSON> <rule>...: rules are ok:<tool> (at least one call of the tool succeeded)
+                 # and not-ok:<tool> (no call of the tool succeeded). Prints ok/FAIL per rule; non-zero if any fails.
+  python3 -c '
+import sys, json
+try: r = json.loads(sys.argv[1])
+except Exception: r = {}
+calls = (r.get("toolCalls") or []) if isinstance(r, dict) else []
+fail = 0
+for rule in sys.argv[2:]:
+    kind, tool = rule.split(":", 1)
+    n = sum(1 for c in calls if c.get("tool") == tool and c.get("outcome") == "success")
+    good = n > 0 if kind == "ok" else n == 0
+    print("  %s %s succeeded %d time(s) (expected %s)" % ("ok  " if good else "FAIL", tool, n, "at least once" if kind == "ok" else "never"))
+    fail |= not good
+sys.exit(1 if fail else 0)' "$@"
+}
+
+itsm_scene() {  # itsm_scene <env> <user> <question> <rule>...: ask, show the calls, check the rules; non-zero on
+                # any failure (a failed request counts, so printable output alone never passes)
+  local ans rc=0
+  echo "== $1: $2 asks: $3"
+  ans=$(itsm_ask "$1" "$2" "$3") || { echo "  FAIL request (HTTP $(itsm_code))"; rc=1; }
+  itsm_calls "$ans" || rc=1
+  if [ $rc = 0 ]; then itsm_expect "$ans" "${@:4}" || rc=1; else echo "  FAIL outcome not checked: the request failed"; fi
+  return $rc
 }
 
 itsm_forced() {  # itsm_forced <expected code> <user> <server> <tool> <json args>: a direct tools/call through the

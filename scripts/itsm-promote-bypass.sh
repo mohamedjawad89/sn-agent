@@ -10,7 +10,8 @@
 # the prompt; that is an authorisation boundary, not proof that an evaluated prompt runs.
 # Usage: scripts/itsm-promote-bypass.sh <PipelineRun> [--dry-run]
 #        scripts/itsm-promote-bypass.sh --digest sha256:<64 hex> [--dry-run]   (a digest from elsewhere)
-#   --dry-run  runs the check and prints the patch, changes nothing
+#   --dry-run  still runs the signature and policy check (it creates a verification TaskRun), then prints the
+#              Application patch instead of applying it: the Application env-secured is not changed
 set -euo pipefail
 NS=parasol-build APP=env-secured APP_NS=openshift-gitops
 IMG_NAME=image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal
@@ -58,7 +59,7 @@ done
 verified=$(oc get taskrun "$CHECK" -n $NS -o jsonpath='{.status.results[?(@.name=="verified")].value}' 2>/dev/null || true)
 if [ "$reason" != Succeeded ] || [ "$verified" != true ]; then
   echo "REFUSED: signature or policy check failed for $DIGEST (TaskRun $CHECK: ${reason:-no result}, verified=${verified:-none})." >&2
-  echo "         Logs: tkn taskrun logs $CHECK -n $NS   (nothing was changed)" >&2
+  echo "         Logs: tkn taskrun logs $CHECK -n $NS   (the Application was not changed)" >&2
   exit 1
 fi
 echo "signature verified ($CHECK)"
