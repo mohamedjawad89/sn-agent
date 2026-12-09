@@ -937,4 +937,4 @@ spec:
           - oidc-address-mapper
           - saml-role-list-mapper
           - oidc-usermodel-attribute-mapper
-    displayName: Parasol Insurance
+    displayName: Brightline

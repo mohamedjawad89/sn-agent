@@ -14,9 +14,9 @@ metadata:
   name: gen-ai-aa-mcp-servers
   namespace: redhat-ods-applications
 data:
-  Parasol-MCP-Gateway: |
+  Brightline-MCP-Gateway: |
     {
       "url": "https://mcp.apps.$CLUSTER_DOMAIN/mcp",
       "transport": "streamable-http",
-      "description": "Parasol MCP gateway (Red Hat Connectivity Link): claims-db, policy-docs, knowledge-base and fraud-check tools. Calls need a user's token exchanged by an approved agent; the gateway lists and allows only the tools that person's roles grant."
+      "description": "Brightline MCP gateway (Red Hat Connectivity Link): the service desk tools (incidents, changes, knowledge, service map, service health) and the older claims tools. Calls need a user's token exchanged by an approved agent; the gateway lists and allows only the tools that person's roles grant."
     }
