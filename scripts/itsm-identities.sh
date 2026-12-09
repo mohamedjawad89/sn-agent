@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Brightline identities in Keycloak realm 'parasol'. Idempotent.
-# Usage: scripts/itsm-identities.sh users
+# Usage: scripts/itsm-identities.sh users|roles|all
 #   users: groups itsm-readers, itsm-agents, itsm-change-managers; users lena (Lena Brandt, service-desk agent:
 #          readers + agents) and omar (Omar Haddad, change manager: readers + agents + change-managers).
 #          Passwords come from Secret keycloak/brightline-users (keys lena, omar). Set it yourself first, e.g.
@@ -8,15 +8,19 @@
 #          or let this script create it with random passwords. They are never printed; read one with
 #            oc extract secret/brightline-users -n keycloak --keys=lena --to=-
 #          Re-running applies the Secret's current passwords.
-# The clients and roles for the secured path (R2) are a later part of this script.
+#   roles: (R2, secured path) one resource client per gateway registration (itsm-secured/<server>) with its
+#          tool: roles, and each group's grants as in the permission table. The same lives in
+#          gitops/platform/keycloak/realm-import.yaml (KeycloakRealmImport only creates a realm, so an existing
+#          realm gets it from here); the agent's ceiling is scripts/agent-clients.sh (run it after this).
 set -euo pipefail
-[ "${1:-}" = users ] || { echo "usage: $0 users" >&2; exit 2; }
+MODE="${1:-}"
+case "$MODE" in users|roles|all) ;; *) echo "usage: $0 users|roles|all" >&2; exit 2;; esac
 
 # shellcheck source=keycloak-admin.sh
 . "$(dirname "$0")/keycloak-admin.sh"   # KC_USER / KC_PASS
 
 SECRET_NS=keycloak SECRET=brightline-users
-if ! oc get secret "$SECRET" -n "$SECRET_NS" >/dev/null 2>&1; then
+if [ "$MODE" != roles ] && ! oc get secret "$SECRET" -n "$SECRET_NS" >/dev/null 2>&1; then
   oc create secret generic "$SECRET" -n "$SECRET_NS" \
     --from-literal=lena="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)" \
     --from-literal=omar="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)" >/dev/null
@@ -46,6 +50,53 @@ call() {  # call "<step>" "<codes>" curl-args...
 
 group_id() { curl -sk "${AUTH[@]}" -G "$API/groups" --data-urlencode "search=$1" | jq -r ".[] | select(.name==\"$1\") | .id" | head -1; }
 user_id()  { curl -sk "${AUTH[@]}" "$API/users?username=$1&exact=true" | jq -r '.[0].id // empty'; }
+
+# --- roles (R2): the permission table, per server: group -> tools ---
+PERMS='
+sn-incident     itsm-readers         search_incidents get_incident
+sn-incident     itsm-agents          create_incident add_work_note
+sn-incident     itsm-change-managers resolve_incident
+sn-change       itsm-readers         list_recent_changes get_change
+sn-change       itsm-agents          create_change_request start_change_implementation
+sn-change       itsm-change-managers approve_change
+sn-knowledge    itsm-readers         search_knowledge get_article
+sn-cmdb         itsm-agents          get_ci get_ci_relationships
+service-health  itsm-readers         get_service_health
+'
+client_uuid() { curl -sk "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r '.[0].id // empty'; }
+
+roles() {
+  local server client cuuid group tools t body gid
+  for server in sn-incident sn-change sn-knowledge sn-cmdb service-health; do
+    client="itsm-secured/$server"
+    cuuid="$(client_uuid "$client")"
+    if [ -z "$cuuid" ]; then
+      jq -n --arg c "$client" --arg n "$server ITSM tool server (resource server)" \
+        '{clientId:$c, name:$n, publicClient:true, standardFlowEnabled:false, directAccessGrantsEnabled:false,
+          protocol:"openid-connect", enabled:true, fullScopeAllowed:true}' \
+        | call "create client $client" "201" -X POST "$API/clients" -H 'Content-Type: application/json' -d @-
+      cuuid="$(client_uuid "$client")"
+    else
+      echo "client $client exists"
+    fi
+    [ -n "$cuuid" ] || { echo "client $client missing after create" >&2; exit 1; }
+    for t in $(echo "$PERMS" | awk -v s="$server" '$1==s {for (i=3;i<=NF;i++) print $i}'); do
+      jq -n --arg r "tool:$t" '{name:$r}' \
+        | call "role $client tool:$t" "201 409" -X POST "$API/clients/$cuuid/roles" -H 'Content-Type: application/json' -d @-
+    done
+  done
+  echo "$PERMS" | while read -r server group tools; do
+    [ -n "$server" ] || continue
+    cuuid="$(client_uuid "itsm-secured/$server")"
+    gid="$(group_id "$group")"
+    [ -n "$cuuid" ] && [ -n "$gid" ] || { echo "missing client or group for $server/$group" >&2; exit 1; }
+    body="$(for t in $tools; do curl -sk "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn --arg r "tool:$t" '$r|@uri')"; done | jq -s -c .)"
+    [ "$(echo "$body" | jq 'map(select(.id != null)) | length')" = "$(echo $tools | wc -w | tr -d ' ')" ] \
+      || { echo "roles for $server/$group not all found" >&2; exit 1; }
+    printf '%s' "$body" | call "grant $group itsm-secured/$server: $tools" "204" \
+      -X POST "$API/groups/$gid/role-mappings/clients/$cuuid" -H 'Content-Type: application/json' -d @-
+  done
+}
 
 for g in itsm-readers itsm-agents itsm-change-managers; do
   if [ -z "$(group_id "$g")" ]; then
@@ -83,5 +134,8 @@ user() {  # user <username> <first> <last> <group ...>
     call "join $u to $g" "204" -X PUT "$API/users/$id/groups/$gid"
   done
 }
-user lena Lena Brandt itsm-readers itsm-agents
-user omar Omar Haddad itsm-readers itsm-agents itsm-change-managers
+if [ "$MODE" != roles ]; then
+  user lena Lena Brandt itsm-readers itsm-agents
+  user omar Omar Haddad itsm-readers itsm-agents itsm-change-managers
+fi
+if [ "$MODE" != users ]; then roles; fi

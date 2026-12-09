@@ -173,6 +173,13 @@ ceiling parasol-claims-agent parasol-secured/policy-docs tool:search_policies to
 ceiling parasol-claims-agent parasol-secured/fraud-check tool:fraud_check
 ceiling parasol-claims-agent parasol-secured/knowledge-base tool:search_knowledge
 ceiling parasol-claims-agent parasol-secured/currency-converter tool:convert_currency
+# Brightline (R2): the claims agent's client also carries the desk assistant; its ceiling is all 15 desk tool roles
+# (the person's own roles narrow it; approve_change is in no virtual server, so only the Approve button can use it).
+ceiling parasol-claims-agent itsm-secured/sn-incident tool:search_incidents tool:get_incident tool:create_incident tool:add_work_note tool:resolve_incident
+ceiling parasol-claims-agent itsm-secured/sn-change tool:list_recent_changes tool:get_change tool:create_change_request tool:start_change_implementation tool:approve_change
+ceiling parasol-claims-agent itsm-secured/sn-knowledge tool:search_knowledge tool:get_article
+ceiling parasol-claims-agent itsm-secured/sn-cmdb tool:get_ci tool:get_ci_relationships
+ceiling parasol-claims-agent itsm-secured/service-health tool:get_service_health
 ceiling parasol-fraud-agent parasol-secured/claims-db tool:get_claim tool:get_claim_history tool:get_claim_documents
 ceiling parasol-fraud-agent parasol-secured/policy-docs
 ceiling parasol-fraud-agent parasol-secured/fraud-check

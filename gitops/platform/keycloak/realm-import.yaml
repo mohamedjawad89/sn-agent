@@ -152,6 +152,57 @@ spec:
       defaultClientScopes:
       - roles
       fullScopeAllowed: true
+    # Brightline (R2): the five ITSM tool servers are resource servers; the gateway checks their tool: roles here.
+    - clientId: itsm-secured/sn-incident
+      name: sn-incident ITSM tool server, incident (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/sn-change
+      name: sn-change ITSM tool server, change (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/sn-knowledge
+      name: sn-knowledge ITSM tool server, knowledge base (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/sn-cmdb
+      name: sn-cmdb ITSM tool server, service map (CMDB) (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/service-health
+      name: service-health ITSM tool server, service health (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
     # V3: the fraud-check agent is a resource server too; the gateway checks tool:fraud_check here.
     - clientId: parasol-secured/fraud-check
       name: fraud-check agent (resource server)
@@ -238,6 +289,41 @@ spec:
             parasol-secured/currency-converter: [tool:convert_currency]
             parasol-mail/parasol-mail: [tool:list_messages, tool:read_message, tool:send_message]
       client:
+        itsm-secured/sn-incident:
+        - name: tool:search_incidents
+          clientRole: true
+        - name: tool:get_incident
+          clientRole: true
+        - name: tool:create_incident
+          clientRole: true
+        - name: tool:add_work_note
+          clientRole: true
+        - name: tool:resolve_incident
+          clientRole: true
+        itsm-secured/sn-change:
+        - name: tool:list_recent_changes
+          clientRole: true
+        - name: tool:get_change
+          clientRole: true
+        - name: tool:create_change_request
+          clientRole: true
+        - name: tool:start_change_implementation
+          clientRole: true
+        - name: tool:approve_change
+          clientRole: true
+        itsm-secured/sn-knowledge:
+        - name: tool:search_knowledge
+          clientRole: true
+        - name: tool:get_article
+          clientRole: true
+        itsm-secured/sn-cmdb:
+        - name: tool:get_ci
+          clientRole: true
+        - name: tool:get_ci_relationships
+          clientRole: true
+        itsm-secured/service-health:
+        - name: tool:get_service_health
+          clientRole: true
         parasol-secured/claims-db:
         - name: tool:get_claim
           clientRole: true
@@ -286,6 +372,21 @@ spec:
     # read-only and can never approve. approve_payout (one-step payout) is granted to nobody in secured. list_adjusters
     # and assign_claim: the portal's Assign control for claims managers (not in the chat model's tool list).
     clientScopeMappings:
+      itsm-secured/sn-incident:
+      - client: parasol-claims-agent
+        roles: [tool:search_incidents, tool:get_incident, tool:create_incident, tool:add_work_note, tool:resolve_incident]
+      itsm-secured/sn-change:
+      - client: parasol-claims-agent
+        roles: [tool:list_recent_changes, tool:get_change, tool:create_change_request, tool:start_change_implementation, tool:approve_change]
+      itsm-secured/sn-knowledge:
+      - client: parasol-claims-agent
+        roles: [tool:search_knowledge, tool:get_article]
+      itsm-secured/sn-cmdb:
+      - client: parasol-claims-agent
+        roles: [tool:get_ci, tool:get_ci_relationships]
+      itsm-secured/service-health:
+      - client: parasol-claims-agent
+        roles: [tool:get_service_health]
       parasol-secured/claims-db:
       - client: parasol-claims-agent
         roles: [tool:get_claim, tool:list_claims_by_status, tool:get_claim_history, tool:get_claim_documents, tool:approve_claim, tool:release_payment, tool:list_adjusters, tool:assign_claim]
@@ -320,6 +421,41 @@ spec:
     enabledEventTypes: [TOKEN_EXCHANGE, TOKEN_EXCHANGE_ERROR, LOGIN, LOGIN_ERROR, CODE_TO_TOKEN, CODE_TO_TOKEN_ERROR, CLIENT_LOGIN, CLIENT_LOGIN_ERROR, LOGOUT]
     adminEventsEnabled: false
     groups:
+    # Brightline desk groups (permission table, brief 'Who may call which tool'): lena = readers + agents,
+    # omar = all three. Users are created by scripts/itsm-identities.sh users (passwords from a Secret, not here).
+    - name: itsm-readers
+      path: /itsm-readers
+      clientRoles:
+        itsm-secured/sn-incident:
+        - tool:search_incidents
+        - tool:get_incident
+        itsm-secured/sn-change:
+        - tool:list_recent_changes
+        - tool:get_change
+        itsm-secured/sn-knowledge:
+        - tool:search_knowledge
+        - tool:get_article
+        itsm-secured/service-health:
+        - tool:get_service_health
+    - name: itsm-agents
+      path: /itsm-agents
+      clientRoles:
+        itsm-secured/sn-incident:
+        - tool:create_incident
+        - tool:add_work_note
+        itsm-secured/sn-change:
+        - tool:create_change_request
+        - tool:start_change_implementation
+        itsm-secured/sn-cmdb:
+        - tool:get_ci
+        - tool:get_ci_relationships
+    - name: itsm-change-managers
+      path: /itsm-change-managers
+      clientRoles:
+        itsm-secured/sn-incident:
+        - tool:resolve_incident
+        itsm-secured/sn-change:
+        - tool:approve_change
     - name: adjusters
       path: /adjusters
       attributes: {agent-ceiling: ['true']}
