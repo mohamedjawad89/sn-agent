@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Brightline R2, secured path: the same five ITSM tool servers, ITSM_MODE=secured (each call must carry the
+# caller header the gateway adds). Reachable only through the MCP gateway: an HTTPRoute and registration per
+# server, one virtual server per server (sn-change without approve_change), and a NetworkPolicy that admits
+# port 8080 from the gateway alone. State in memory: scripts/itsm-reset.sh secured puts it back to the start.
+namespace: itsm-secured
+resources:
+  - namespace.yaml
+  - servers.yaml
+  - mcp-registrations.yaml
+  - networkpolicy.yaml

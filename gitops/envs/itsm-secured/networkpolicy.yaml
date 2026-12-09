@@ -1,0 +1,49 @@
+# Default deny, then exactly the paths the design needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: openshift-dns}
+      ports:
+        - {protocol: UDP, port: 5353}
+        - {protocol: TCP, port: 5353}
+---
+# The tool servers: port 8080 only from the MCP gateway's Envoy pods (label checked on the cluster:
+# gateway.networking.k8s.io/gateway-name=mcp-gateway in gateway-system) and from the MCP broker in mcp-system,
+# which federates each server's tools/list. Nothing else: not the portal, not the free side, not the router.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: itsm-servers
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/part-of: brightline-itsm}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: gateway-system}
+          podSelector:
+            matchLabels: {gateway.networking.k8s.io/gateway-name: mcp-gateway}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: mcp-system}
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: observability}

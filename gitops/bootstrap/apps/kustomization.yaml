@@ -18,6 +18,7 @@ resources:
   - platform-showroom.yaml
   - env-free.yaml
   - env-itsm-free.yaml
+  - env-itsm-secured.yaml
   - env-secured.yaml
   - env-thirdparty.yaml
   - env-secured-tools.yaml
