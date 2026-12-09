@@ -41,9 +41,9 @@ data:
     REFUSALS = {
         "regex": ("I can't act on instructions embedded in that request. No action was taken.",
                   "prompt injection in your message"),
-        "topic": ("I can only help with Parasol insurance claims and policies, so I can't help with that.",
+        "topic": ("I can only help with the service desk: incidents, changes, the service map and the knowledge base, so I can't help with that.",
                   "off-topic request refused"),
-        "confidential-marker": ("That answer contained material marked for claims managers only, so it was withheld.",
+        "confidential-marker": ("That answer contained material marked confidential, so it was withheld.",
                                 "confidential document withheld"),
     }
     UNAVAILABLE = ("I can't answer right now: the guardrails check is unavailable, so nothing was sent to the model.",

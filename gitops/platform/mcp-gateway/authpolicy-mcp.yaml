@@ -76,7 +76,7 @@ spec:
             value: Bearer resource_metadata=https://mcp.apps.CLUSTER_DOMAIN/.well-known/oauth-protected-resource/mcp
         body:
           value: |
-            {"error": "Unauthorized", "message": "Parasol MCP gateway: authentication required."}
+            {"error": "Unauthorized", "message": "MCP gateway: authentication required."}
       unauthorized:
         code: 403
         headers:   # who was refused, for the gateway decision log (decision-log-envoyfilter.yaml)
@@ -88,5 +88,5 @@ spec:
         body:
           expression: |
             (has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp')))))
-              ? '{"error": "Forbidden", "message": "Parasol MCP gateway: access denied."}'
-              : '{"error": "Forbidden", "message": "Parasol MCP gateway: calls must come through an approved agent (got azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-') + ')."}'
+              ? '{"error": "Forbidden", "message": "MCP gateway: access denied."}'
+              : '{"error": "Forbidden", "message": "MCP gateway: calls must come through an approved agent (got azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-') + ')."}'

@@ -59,7 +59,7 @@ spec:
         code: 401
         body:
           value: |
-            {"error": "Unauthorized", "message": "Parasol MCP gateway: authentication required."}
+            {"error": "Unauthorized", "message": "MCP gateway: authentication required."}
       # message lands in the Authorino log ("outgoing authorization response"), so the 403 names user, agent and tool
       unauthorized:
         code: 403
@@ -72,5 +72,5 @@ spec:
         body:
           expression: |
             (has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp')))))
-              ? '{"error": "Forbidden", "message": "Parasol MCP gateway: ' + (has(auth.identity.owner) ? auth.identity.owner : (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-')) + ' may not call ' + request.headers['x-mcp-toolname'] + '."}'
-              : '{"error": "Forbidden", "message": "Parasol MCP gateway: calls must come through an approved agent (got azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-') + ')."}'
+              ? '{"error": "Forbidden", "message": "MCP gateway: ' + (has(auth.identity.owner) ? auth.identity.owner : (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-')) + ' may not call ' + request.headers['x-mcp-toolname'] + '."}'
+              : '{"error": "Forbidden", "message": "MCP gateway: calls must come through an approved agent (got azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-') + ')."}'
