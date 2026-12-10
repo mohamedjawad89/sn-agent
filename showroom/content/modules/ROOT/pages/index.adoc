@@ -25,7 +25,7 @@ The same portal image runs twice, over separate but identically seeded data:
 
 *Service desk unsecured:* one shared assistant identity, every tool visible, no authorization checks. Work notes record the action without naming the person.
 
-*Service desk secured:* sign-in required (Red Hat build of Keycloak); token exchange so every tool call carries the person's identity and the agent's identity; an MCP gateway (Red Hat Connectivity Link) checks each call against the person's roles and the agent's ceiling; guardrails (NeMo Guardrails) on model calls and, from scene C, on tool results; model served by OpenShift AI; traces in MLflow; deployed by Argo CD (OpenShift GitOps).
+*Service desk secured:* sign-in required (Red Hat build of Keycloak); token exchange so every tool call carries the person's identity and the agent's identity; a Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks each call against the person's roles and the agent's ceiling; guardrails (NeMo Guardrails) on model calls and, from scene C, on tool results; model served by OpenShift AI; traces in MLflow; deployed by Argo CD (OpenShift GitOps).
 
 Two named people use the secured side:
 

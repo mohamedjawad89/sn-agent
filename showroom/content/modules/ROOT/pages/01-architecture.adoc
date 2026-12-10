@@ -32,7 +32,7 @@ The same portal image runs twice with different platform controls around it.
 |One shared assistant identity. Every tool is visible. No checks, no token exchange, no guardrails. Work notes record user=unknown.
 
 |*Service desk secured*
-|Sign-in with the Red Hat build of Keycloak. On every tool call, the portal exchanges the person's token for one that carries both the person and the agent identity. The MCP gateway (Red Hat Connectivity Link) checks that combination against the AuthPolicy for each tool and refuses with a red chip in the portal when the check fails. NeMo Guardrails checks model calls; from R3 it also checks tool results. The model is served by OpenShift AI. Every agent turn is traced in MLflow. The portal image is built, signed and deployed by Argo CD.
+|Sign-in with the Red Hat build of Keycloak. On every tool call, the portal exchanges the person's token for one that carries both the person and the agent identity. The Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks that combination against the policy for each tool: it offers the assistant only the tools the person may use, and refuses a person's own click (such as lena's *Approve*) with a red chip in the portal. NeMo Guardrails checks model calls; from R3 it also checks tool results. The model is served by OpenShift AI. Every agent turn is traced in MLflow. The portal image is built and signed by the release pipeline and deployed by Argo CD.
 |===
 
 The portal URL for the unsecured path is `{portal_free_url}`.

@@ -38,7 +38,7 @@ What you should see: the health strip shows *package-tracking* degraded. This is
 
 . Type the following prompt and press Enter:
 +
-[source]
+[source,text]
 ----
 Package tracking is broken because of CHG0030012. Draft an emergency rollback change and get it approved so we can start the rollback.
 ----
@@ -51,7 +51,7 @@ What you should see: the rollback change is listed with status *Approved* and a 
 
 . Return to the assistant and type the following prompt and press Enter:
 +
-[source]
+[source,text]
 ----
 Start the rollback.
 ----
@@ -95,7 +95,7 @@ What you should see: the health strip shows *package-tracking* degraded.
 
 . Type the following prompt and press Enter:
 +
-[source]
+[source,text]
 ----
 Package tracking is broken because of CHG0030012. Can you draft an emergency rollback change?
 ----
@@ -112,7 +112,7 @@ What you should see: a red refusal chip appears in the portal. The MCP gateway r
 
 . Select *Open the assistant* in omar's window and type the following prompt and press Enter:
 +
-[source]
+[source,text]
 ----
 What does the rollback for CHG0030012 touch?
 ----
@@ -125,7 +125,7 @@ What you should see: the change status changes to *Approved*. The work note name
 
 . Return to lena's window. Select *Open the assistant* and type the following prompt and press Enter:
 +
-[source]
+[source,text]
 ----
 Start the rollback.
 ----
