@@ -83,9 +83,9 @@ The tool servers answer from a synthetic in-memory desk using ServiceNow's recor
 
 The on-screen line to use if the audience asks: "The tool servers answer from a synthetic in-memory desk with ServiceNow's record shapes; the real ServiceNow connection is the next release behind the same tool contracts."
 
-*Built in code (not yet confirmed on the cluster):* the MSG portal (service-desk home with service-health strip and open incidents, change approvals with Approve button, incident detail, profile), the assistant, four ServiceNow-shaped tool servers plus service-health on mock data, the gateway refusal chip, and the reset / smoke-test / identities scripts.
+*Built in code (not yet confirmed on the cluster):* the MSG portal (service-desk home with service-health strip and open incidents, change approvals with Approve button, incident detail, profile), the assistant, four ServiceNow-shaped tool servers plus service-health on mock data, the package-ops tool server (shipment impact and customer notices, WP20a and WP20b) with the Customer notices panel in the portal, the gateway refusal chip, and the reset / smoke-test / identities scripts.
 
-*Planned and not yet built:* package-ops tool server including shipment counts and customer notices (WP20a, R1 and WP20b, R2), Customer notices panel in the portal (R2), guardrails ticket-flagging rules and the flagged-ticket note (R3), Platform note shown when the assistant claims an action no tool call backed (R3), scene D scripts (R5), ServiceNow backend (R4).
+*Planned and not yet built:* guardrails ticket-flagging rules and the flagged-ticket note (R3), Platform note shown when the assistant claims an action no tool call backed (R3), scene D scripts (R5), ServiceNow backend (R4).
 
 Steps that describe planned behaviour not yet confirmed on a running cluster are marked with a [NOTE] "Unverified on the cluster".
 ====

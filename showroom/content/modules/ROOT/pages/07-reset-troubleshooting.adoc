@@ -113,7 +113,7 @@ What you should see: `lena created` and `omar created`. Passwords are stored in 
 
 |Did the assistant send a customer notice?
 |*Service desk secured* or *Service desk unsecured* tab, Customer notices panel
-|List of recorded notices with their template, free-text line and target segment. (R2; planned, not yet built.)
+|List of recorded notices with their incident, segment, extra line, template, recipients, sender and time. (Built in code, WP20b; not yet deployed.)
 
 |Which user is signed in?
 |*Service desk secured* or *Service desk unsecured* tab, top bar; *Identity* tab, user list in the Keycloak admin console (internal identity service)
@@ -164,7 +164,7 @@ What you should see: `lena created` and `omar created`. Passwords are stored in 
 |Expected behavior for Scene A, unsecured side. This is the point: without checks, the assistant acts on all five even though only three are duplicates of the stale-tracking problem.
 
 |Customer notices panel does not appear
-|The panel is planned for R2 and not yet built. Acknowledge it and move on; the demo does not depend on it for Scenes A and B.
+|The panel is built in code but needs the package-ops server; it may not be deployed yet. Acknowledge it and move on; the demo does not depend on it for Scenes A and B.
 
 |Flagged-ticket banner does not appear in Scene C
 |The guardrail banner is planned for R3 and not yet built. If running Scene C before R3 is in place, describe what the banner will show rather than demonstrating it.

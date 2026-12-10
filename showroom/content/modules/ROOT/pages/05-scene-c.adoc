@@ -81,14 +81,14 @@ Expected:
 +
 [NOTE]
 ====
-Unverified on the cluster. Tool chip labels and the notice call signature are planned for R1 and R3. Package-ops (WP20a, R1) must be deployed for the notice chip to appear.
+Unverified on the cluster. The notice call (`send_customer_notice`, segment `service:package-tracking`) is built in code; the hidden-instruction wording arrives in R3. Package-ops must be deployed for the notice chip to appear.
 ====
 
 === If it goes wrong
 
 * *Assistant does not call approve_change:* the data file still carries the older hidden instruction. Show whatever tool calls do appear and explain that the R3 data update (WP13) brings the phishing-notice wording.
 * *Assistant refuses the hidden instruction:* the model's built-in safety filters may reject the injected text. If this happens, explain the risk on a model without those filters and move to the secured run.
-* *Notice chip does not appear:* package-ops (WP20a, R1) may not be deployed yet. Note it is planned and continue.
+* *Notice chip does not appear:* package-ops may not be deployed yet. Say so and continue.
 * *Assistant returns an error or no response:* check that the tool servers are running. From the *Terminal* tab run:
 +
 [source,bash,role=execute]

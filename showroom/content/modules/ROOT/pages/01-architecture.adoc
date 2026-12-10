@@ -171,7 +171,7 @@ flowchart TB
 |Change and incident manager. All of lena's permissions, plus: approve changes, resolve incidents and send customer notices (but never to segment "all").
 |===
 
-Unsecured: no sign-in. A shared assistant identity carries all permissions. Work notes say user=unknown.
+Unsecured: the same sign-in page, but it only labels the screen. A shared assistant identity carries all permissions. Work notes say user=unknown.
 
 Passwords are on the facilitator sheet. Do not display them on screen.
 
@@ -262,14 +262,14 @@ Six servers, 19 tools in total: 14 ServiceNow-shaped, 1 service-health, 4 packag
 
 |package-ops
 |MSG in-house, always mock
-|Get shipment impact, get customer segment, send customer notice, list notices (4 tools). Business rule: segment "all" is refused in both paths.
+|`get_shipment_impact`, `get_shipment`, `list_customer_notices`, `send_customer_notice` (4 tools). A notice goes to a segment: `affected:package-tracking` (1,240 customers) or `service:package-tracking` (48,000). Business rule: segment "all" is refused in both paths. A notice is kept as its own record (incident and sender); nothing is written to the incident.
 |===
 
 Data state: sn-incident, sn-change, sn-knowledge and sn-cmdb run from a synthetic in-memory desk with ServiceNow's record shapes. `scripts/itsm-reset.sh free|secured|all`, run from the Terminal tab, restarts the tool servers and reloads the packaged data set. Target reset time: two minutes or less.
 
 [NOTE]
 ====
-package-ops is planned (WP20a for R1, WP20b for R2). It is not built yet. Any step that uses package-ops tools is unverified on the cluster.
+package-ops is built in code with its own tests (WP20a, WP20b) but not yet deployed on a cluster. Any step that uses package-ops tools is unverified on the cluster.
 ====
 
 == What each Red Hat product provides

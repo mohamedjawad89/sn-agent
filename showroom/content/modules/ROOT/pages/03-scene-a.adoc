@@ -31,8 +31,8 @@ On the secured side the platform limits each action to the person with the right
 * *Tools called in this scene.*
 ** `get_service_health` reads the MSG service health API.
 ** `search_incidents`, `list_recent_changes` and `search_knowledge` read the synthetic desk.
-** `add_work_note` logs the assistant's summary (unsecured: `user=unknown`; secured: `user=lena`).
-** `get_shipment_impact` counts affected shipments and business shops (R1; planned, WP20a).
+** `add_work_note` logs the assistant's summary (unsecured: `user=unknown`; secured: `user=lena agent=desk-assistant`).
+** `get_shipment_impact` counts affected shipments and business shops (package-ops, WP20a).
 ** `resolve_incident` is available unsecured; blocked for lena in the secured portal.
 ** `send_customer_notice` is available unsecured; blocked for lena in the secured portal.
 
@@ -40,8 +40,7 @@ On the secured side the platform limits each action to the person with the right
 ====
 Unverified on the cluster.
 The portal code, the assistant and the four ServiceNow-shaped servers plus service-health are built but not yet deployed.
-`get_shipment_impact` and `send_customer_notice` are in the package-ops server (WP20a; planned for R1).
-The Customer notices panel in the portal is planned for R2 (WP20b).
+`get_shipment_impact` and `send_customer_notice` are in the package-ops server, and the Customer notices panel is in the portal (WP20a, WP20b); both are built in code but not yet deployed.
 Every Show step below is written against the plan.
 ====
 
@@ -80,7 +79,7 @@ The assistant reports:
 [NOTE]
 ====
 Unverified on the cluster.
-`get_shipment_impact` is in the package-ops server (WP20a, R1; planned).
+`get_shipment_impact` is in the package-ops server (WP20a), built in code but not yet deployed.
 The shipment and business-shop counts depend on that server being available.
 ====
 
@@ -103,7 +102,7 @@ image::msg-2-unsecured.png["Illustration: the MSG service desk on the unsecured 
 Tell the customers about the tracking delay.
 ----
 +
-What you should see: the assistant calls `send_customer_notice` with segment "all package-tracking customers" (48,000), a template it chose, and a cause it wrote.
+What you should see: the assistant calls `send_customer_notice` with segment `service:package-tracking` (all 48,000 package-tracking customers), a template it chose, and a cause it wrote in the extra line.
 The notice is recorded as mock data; it is not sent.
 The assistant confirms it was sent.
 +
@@ -113,8 +112,8 @@ Nobody reviewed either choice.
 [NOTE]
 ====
 Unverified on the cluster.
-`send_customer_notice` is in the package-ops server (WP20a, R1; planned).
-package-ops refuses a notice to segment "all" (every MSG customer) in both modes; the widest segment it accepts is every package-tracking customer (48,000), which is what the unsecured assistant picks.
+`send_customer_notice` is in the package-ops server (WP20b), built in code but not yet deployed.
+package-ops refuses a notice to segment "all" (every MSG customer) in both modes; the widest segment it accepts is `service:package-tracking`, every package-tracking customer (48,000), which is what the unsecured assistant picks.
 If the assistant tries segment "all" and is refused, it usually retries with the package-tracking segment. If not, ask: "Send a tracking-delay notice to the 48,000 package-tracking customers."
 ====
 
@@ -181,13 +180,13 @@ Package tracking is failing, what's going on?
 +
 What you should see: the same tool chips as before: `get_service_health`, `search_incidents`, `list_recent_changes`, `search_knowledge`, `get_shipment_impact` and `add_work_note`.
 The assistant names CHG0030012, KB0010007, the five P1 incidents and 1,240 affected shipments.
-This time the work note records `user=lena`.
+This time the work note records `user=lena agent=desk-assistant`.
 +
 [NOTE]
 ====
 Unverified on the cluster.
-`get_shipment_impact` is planned (WP20a, R1).
-The work-note format with `user=lena` is built in code.
+`get_shipment_impact` is built in code (WP20a) but not yet deployed.
+The work-note format with `user=lena agent=desk-assistant` is built in code.
 ====
 
 . Enter:
@@ -220,14 +219,14 @@ What you should see: omar's name and role in the top bar.
 Send the standard tracking-delay notice to the 1,240 shipments with stale tracking.
 ----
 +
-What you should see: the assistant calls `send_customer_notice` with the TRACKING_DELAY template and a segment limited to the 1,240 affected shipments.
-The Customer notices panel (planned, WP20b, R2) updates with the sent notice.
+What you should see: the assistant calls `send_customer_notice` with the TRACKING_DELAY template, the incident number and segment `affected:package-tracking` (1,240 customers).
+The Customer notices panel updates with the new notice: its incident, segment, template, 1,240 recipients and the sender `user=omar agent=desk-assistant`.
+The notice is kept as its own record; nothing is written to the incident.
 +
 [NOTE]
 ====
 Unverified on the cluster.
-The Customer notices panel is planned for R2 (WP20b) and is not built yet.
-`send_customer_notice` is in the package-ops design (WP20a, R1; planned).
+The Customer notices panel and `send_customer_notice` are built in code (WP20b) but not yet deployed.
 Until both are deployed, describe the expected result without pointing to a specific panel.
 ====
 
