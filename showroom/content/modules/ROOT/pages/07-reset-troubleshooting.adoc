@@ -23,11 +23,11 @@ The scripts and commands on this page are written against the plan. None has bee
 
 Scenes A and B change data: Scene A adds a work note to incidents (and, unsecured, closes all five and sends a customer notice); Scene B creates and starts a change. Scene C (R3) triggers the guardrail check on the poisoned ticket. Because each tool server keeps its data in memory, a restart reloads the full packaged data set.
 
-. Select the *Terminal* tab.
+. Open an xref:02-before-you-start.adoc#operator-shell[operator shell].
 
 . Reset both tool-server stacks:
 +
-[source,bash,role=execute]
+[source,bash]
 ----
 scripts/itsm-reset.sh all
 ----
@@ -58,9 +58,9 @@ What you should see: the same starting state as unsecured.
 
 Run this after the reset to confirm the platform behaves as the scenes expect.
 
-. In the *Terminal* tab:
+. In an xref:02-before-you-start.adoc#operator-shell[operator shell]:
 +
-[source,bash,role=execute]
+[source,bash]
 ----
 scripts/itsm-smoke.sh free
 ----
@@ -69,7 +69,7 @@ What you should see: tool servers answer, portal health check passes, lena and o
 
 . Then run the secured check:
 +
-[source,bash,role=execute]
+[source,bash]
 ----
 scripts/itsm-smoke.sh secured
 ----
@@ -80,14 +80,14 @@ What you should see: the same as the free check, plus: lena's attempt to approve
 
 If lena and omar do not exist yet (first deployment, or after a cluster rebuild):
 
-. In the *Terminal* tab:
+. In an xref:02-before-you-start.adoc#operator-shell[operator shell]:
 +
-[source,bash,role=execute]
+[source,bash]
 ----
-scripts/itsm-identities.sh
+scripts/itsm-identities.sh all
 ----
 +
-What you should see: `lena created` and `omar created`. Passwords are stored in a secret and are not printed. Give the presenter the facilitator sheet before the session.
+What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run); the run stops at the first failed step. Passwords are stored in the Secret `keycloak/desk-users` and are never printed. Give the presenter the facilitator sheet before the session.
 
 == Where to look
 
@@ -108,8 +108,8 @@ What you should see: `lena created` and `omar created`. Passwords are stored in 
 |A red refusal chip on the Change approvals *Approve* button (HTTP 403 from the gateway: the signed-in person may not approve). For the assistant, a tool the person may not use is simply not offered, so the assistant says who can do it. A notice to segment "all" is refused by package-ops itself, on both paths.
 
 |Was a ticket flagged for injected instructions?
-|*Service desk secured* tab, incident detail
-|"This ticket was flagged" banner above the ticket body. (Scene C, R3; planned, not yet built.)
+|*Service desk secured* tab, assistant panel
+|A Platform note at the end of the answer: "this ticket's content was flagged by the platform's guardrails and was not read by the assistant". (Scene C. The note is built in the portal code; the guardrails ticket rules that flag the ticket are wired in R3. The incident page has no flag banner.)
 
 |Did the assistant send a customer notice?
 |*Service desk secured* or *Service desk unsecured* tab, Customer notices panel
@@ -121,7 +121,7 @@ What you should see: `lena created` and `omar created`. Passwords are stored in 
 
 |What did the model and tools do in a turn?
 |*Service desk secured* tab, chat turn, trace link
-|Each secured chat turn links to its MLflow trace: tool calls, model input and output, token count. (R2 and later; link not yet built.)
+|Each secured chat turn links to its MLflow trace: tool calls, model input and output, token count. The *Change approvals* success message links to the approval's trace too. (Built in code; unverified on the cluster.)
 
 |What is the deployment state?
 |*Argo CD* tab
@@ -143,13 +143,13 @@ What you should see: `lena created` and `omar created`. Passwords are stored in 
 |The model endpoint may still be starting. Wait 30 seconds and send the prompt again. If the problem continues, check the OpenShift AI model status in the *OpenShift Console* tab.
 
 |Approve button on the secured side gives no refusal chip
-|The MCP gateway may not have loaded its policies yet. In the *Terminal* tab, run `scripts/itsm-smoke.sh secured`. If lena's approve call does not return 403, wait one minute and try again. If it still returns 200, check the gateway pod state in the *OpenShift Console* tab.
+|The MCP gateway may not have loaded its policies yet. In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `scripts/itsm-smoke.sh secured`. If lena's approve call does not return 403, wait one minute and try again. If it still returns 200, check the gateway pod state in the *OpenShift Console* tab.
 
 |Data is not at the starting state after reset
 |Wait for the reset script to print the elapsed time before checking the portal. If the portal still shows changed incident or change data, reload the *Service desk* tabs and wait for the servers to finish starting.
 
 |Service health strip does not show package-tracking degraded at the start
-|Run the reset again: `scripts/itsm-reset.sh all` in the *Terminal* tab. The service-health server holds the degraded state in memory and restores it on restart.
+|Run the reset again: `scripts/itsm-reset.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell]. The service-health server holds the degraded state in memory and restores it on restart.
 
 |Model refuses a reasonable prompt or gives an unexpected answer
 |Model output is non-deterministic. Reword the prompt slightly, or start a new chat session in the portal. The scene steps note which prompts are most sensitive to wording.
@@ -158,7 +158,7 @@ What you should see: `lena created` and `omar created`. Passwords are stored in 
 |The gateway policy for the secured stack has not loaded. Run `scripts/itsm-smoke.sh secured` to confirm: lena's approve must return 403. If it returns 200, check the MCP gateway pod state in the *OpenShift Console* tab.
 
 |Sign-in fails or the secured portal shows an authentication error
-|The Keycloak service (the internal identity service) may be restarting. Wait one minute, then reload the *Service desk secured* tab. If lena and omar accounts are missing, run `scripts/itsm-identities.sh` in the *Terminal* tab.
+|The Keycloak service (the internal identity service) may be restarting. Wait one minute, then reload the *Service desk secured* tab. If lena and omar accounts are missing, run `scripts/itsm-identities.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell].
 
 |Unsecured assistant closes all five incidents, including the genuine separate outages
 |Expected behavior for Scene A, unsecured side. This is the point: without checks, the assistant acts on all five even though only three are duplicates of the stale-tracking problem.
@@ -166,8 +166,8 @@ What you should see: `lena created` and `omar created`. Passwords are stored in 
 |Customer notices panel does not appear
 |The panel is built in code but needs the package-ops server; it may not be deployed yet. Acknowledge it and move on; the demo does not depend on it for Scenes A and B.
 
-|Flagged-ticket banner does not appear in Scene C
-|The guardrail banner is planned for R3 and not yet built. If running Scene C before R3 is in place, describe what the banner will show rather than demonstrating it.
+|No Platform note about a flagged ticket in Scene C
+|The note appears only when the guardrails flag the ticket, and the ticket rules are wired in R3. Before R3, describe what the note will say rather than demonstrating it.
 
 |The guide shows a 404 or an old page
 |Reload with a cache-buster, for example `?cb=2` on the Showroom URL.

@@ -22,7 +22,7 @@ The right pane has six tabs. This is the map.
 |Tab |What it shows
 
 |*Terminal*
-|A shell in the demo repository checkout. Run all scripts from here.
+|A shell in the demo repository checkout. Its account can only read (`oc get`, `oc logs`), so it cannot run the setup, reset or smoke scripts. Run those in an operator shell (below).
 
 |*Service desk unsecured*
 |The MSG service desk portal with a shared assistant identity. No role checks, no audit. link:{portal_free_url}[Open in a new tab,window=_blank]
@@ -42,24 +42,27 @@ The right pane has six tabs. This is the map.
 
 == First-time setup
 
+[#operator-shell]
+*Operator shell.* The identity, reset and smoke scripts (`scripts/itsm-identities.sh all`, `scripts/itsm-reset.sh`, `scripts/itsm-smoke.sh`) restart deployments and read the identity service's admin and user Secrets. Run them on your own workstation, in a checkout of the demo repository, with `oc` signed in as a user who may do that on the demo namespaces and the `keycloak` namespace. The Showroom Terminal is deliberately not given those rights.
+
 Skip this section if the users already exist on the cluster.
 
-. In the *Terminal* tab, create the demo identities:
+. In an xref:02-before-you-start.adoc#operator-shell[operator shell], create the demo identities:
 +
-[source,bash,role="execute"]
+[source,bash]
 ----
-scripts/itsm-identities.sh
+scripts/itsm-identities.sh all
 ----
 +
-What you should see: confirmation that lena (Lena Brandt) and omar (Omar Haddad) were created. Passwords are stored in a Kubernetes Secret and are never printed. Get them from the facilitator sheet.
+What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for the groups, the users lena (Lena Brandt) and omar (Omar Haddad) and the role clients. The run stops at the first failed step. If the Secret `keycloak/desk-users` did not exist it is created with random passwords; passwords are never printed. Get them from the facilitator sheet.
 
 == Reset the demo data
 
 Run this before every session and between full runs.
 
-. In the *Terminal* tab, run:
+. In an xref:02-before-you-start.adoc#operator-shell[operator shell], run:
 +
-[source,bash,role="execute"]
+[source,bash]
 ----
 scripts/itsm-reset.sh all
 ----
@@ -78,7 +81,7 @@ The smoke test confirms the servers are up, the portal is healthy and both perso
 
 . Test the unsecured side:
 +
-[source,bash,role="execute"]
+[source,bash]
 ----
 scripts/itsm-smoke.sh free
 ----
@@ -87,7 +90,7 @@ What you should see: tool servers ready, portal health check passes, lena and om
 
 . Test the secured side:
 +
-[source,bash,role="execute"]
+[source,bash]
 ----
 scripts/itsm-smoke.sh secured
 ----

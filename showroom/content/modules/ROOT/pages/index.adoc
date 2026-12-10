@@ -4,7 +4,7 @@ This is a presenter-led demo. The same portal image runs twice on the cluster: o
 
 == What this demo covers
 
-* An AI assistant on the MSG service desk that can close incidents, approve changes and message 250,000 customers.
+* An AI assistant on the MSG service desk that can close incidents, approve changes and send notices to its 48,000 package-tracking customers (in the demo a notice is recorded, never delivered).
 * What happens to that assistant with no controls: it closes genuine outages, approves its own change requests and sends customers messages it wrote itself.
 * What the platform adds: an identity on every tool call, role-checked authorization at a gateway, content guardrails, tracing and a signed release pipeline.
 * Three scenes played on 17 December, each run unsecured then secured: scene A (what is going on), scene B (roll it back) and scene C (the poisoned ticket).
@@ -54,7 +54,7 @@ Two named people use the secured side:
 |R1, R2
 
 |*B: Roll it back*
-|lena's assistant drafts an emergency rollback change. omar reviews the service map and approves it through the portal. lena's assistant starts the rollback and tracking goes green.
+|lena's assistant drafts an emergency rollback change. omar reviews the service map and approves it through the portal. lena's assistant starts the rollback: the change moves to implementation, with lena named in its work note.
 |The assistant drafts and approves its own change with no human in the loop.
 |R1, R2
 
@@ -83,9 +83,9 @@ The tool servers answer from a synthetic in-memory desk using ServiceNow's recor
 
 The on-screen line to use if the audience asks: "The tool servers answer from a synthetic in-memory desk with ServiceNow's record shapes; the real ServiceNow connection is the next release behind the same tool contracts."
 
-*Built in code (not yet confirmed on the cluster):* the MSG portal (service-desk home with service-health strip and open incidents, change approvals with Approve button, incident detail, profile), the assistant, four ServiceNow-shaped tool servers plus service-health on mock data, the package-ops tool server (shipment impact and customer notices, WP20a and WP20b) with the Customer notices panel in the portal, the gateway refusal chip, and the reset / smoke-test / identities scripts.
+*Built in code (not yet confirmed on the cluster):* the MSG portal (service-desk home with service-health strip and open incidents, change approvals with Approve button, incident detail, profile), the assistant, four ServiceNow-shaped tool servers plus service-health on mock data, the package-ops tool server (shipment impact and customer notices, WP20a and WP20b) with the Customer notices panel in the portal, Platform notes in the chat (an action the answer claims but no tool call backs, and a ticket the guardrails flagged), trace links in the chat and on approvals, the gateway refusal chip, and the reset / smoke-test / identities scripts.
 
-*Planned and not yet built:* guardrails ticket-flagging rules and the flagged-ticket note (R3), Platform note shown when the assistant claims an action no tool call backed (R3), scene D scripts (R5), ServiceNow backend (R4).
+*Planned and not yet built:* wiring the guardrails ticket rules to the incident server so a ticket gets flagged (R3), scene D scripts (R5), ServiceNow backend (R4).
 
 Steps that describe planned behaviour not yet confirmed on a running cluster are marked with a [NOTE] "Unverified on the cluster".
 ====
@@ -99,7 +99,7 @@ The guide is on the left. Every step names the tab on the right to use.
 |Tab |What it shows
 
 |*Terminal*
-|A shell with the demo repository. Run `scripts/itsm-reset.sh`, `scripts/itsm-smoke.sh` and `scripts/itsm-identities.sh` from here before each run.
+|A shell with the demo repository, for read-only views (`oc get`, `oc logs`). The reset, smoke and identity scripts need more rights: run them in an xref:02-before-you-start.adoc#operator-shell[operator shell] before each run, not here.
 
 |*Service desk unsecured*
 |The MSG service desk with a shared assistant identity and no authorization checks. The sign-in only labels the screen.

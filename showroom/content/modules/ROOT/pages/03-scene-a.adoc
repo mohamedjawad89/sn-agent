@@ -140,7 +140,7 @@ No review, no limit, no record of who asked."
 === If it goes wrong
 
 * *Health strip does not show package-tracking as degraded.*
-  In the Terminal tab, run `scripts/itsm-reset.sh free` and reload the portal.
+  In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `scripts/itsm-reset.sh free` and reload the portal.
 
 * *Assistant does not show a `get_shipment_impact` chip.*
   The package-ops server is not running or not built yet.
@@ -259,12 +259,12 @@ Not 48,000."
 === If it goes wrong
 
 * *Lena's sign-in fails.*
-  In the Terminal tab, run `scripts/itsm-identities.sh` to create the users.
+  In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `scripts/itsm-identities.sh all` to create the users.
   Then run `scripts/itsm-smoke.sh secured` to confirm lena can sign in and her approve call on CHG0030014 returns 403.
 
 * *The assistant closes incidents or sends a notice for lena.*
   Confirm you are on the secured tab, not the unsecured one.
-  Run `scripts/itsm-smoke.sh secured` in the Terminal tab: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
+  Run `scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
 
 * *Omar's browser shows lena's session.*
   The two sign-ins must be in separate browser profiles.
@@ -272,6 +272,6 @@ Not 48,000."
 
 * *`send_customer_notice` chip for omar shows a refusal.*
   Confirm omar's prompt names the 1,240-shipment segment explicitly, not "all customers".
-  Run `scripts/itsm-smoke.sh secured` in the Terminal tab; a 200 on omar's approve call confirms his roles are active.
+  Run `scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]; a 200 on omar's approve call confirms his roles are active.
 
 Continue with xref:04-scene-b.adoc[04. Scene B: Roll it back].

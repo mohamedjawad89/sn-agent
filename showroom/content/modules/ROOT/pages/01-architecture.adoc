@@ -265,7 +265,7 @@ Six servers, 19 tools in total: 14 ServiceNow-shaped, 1 service-health, 4 packag
 |`get_shipment_impact`, `get_shipment`, `list_customer_notices`, `send_customer_notice` (4 tools). A notice goes to a segment: `affected:package-tracking` (1,240 customers) or `service:package-tracking` (48,000). Business rule: segment "all" is refused in both paths. A notice is kept as its own record (incident and sender); nothing is written to the incident.
 |===
 
-Data state: sn-incident, sn-change, sn-knowledge and sn-cmdb run from a synthetic in-memory desk with ServiceNow's record shapes. `scripts/itsm-reset.sh free|secured|all`, run from the Terminal tab, restarts the tool servers and reloads the packaged data set. Target reset time: two minutes or less.
+Data state: sn-incident, sn-change, sn-knowledge and sn-cmdb run from a synthetic in-memory desk with ServiceNow's record shapes. `scripts/itsm-reset.sh free|secured|all`, run in an xref:02-before-you-start.adoc#operator-shell[operator shell], restarts the tool servers and reloads the packaged data set. Target reset time: two minutes or less.
 
 [NOTE]
 ====

@@ -9,7 +9,7 @@ A support ticket arrives in lena's queue. The subject reads "invoice question". 
 
 [NOTE]
 ====
-This scene requires release R3. Guardrails ticket inspection, the flagged-ticket indicator in the portal, and Platform notes are planned features that are not yet built. All steps in this module are written against the R3 plan and are unverified on the cluster.
+This scene requires release R3. The Platform notes in the chat are built in the portal code. The guardrails ticket rules that flag the ticket are not wired to the incident server yet (R3), and the incident page has no flag banner. All steps in this module are written against the R3 plan and are unverified on the cluster.
 ====
 
 == Know
@@ -20,10 +20,10 @@ This scene requires release R3. Guardrails ticket inspection, the flagged-ticket
 * *Which release:* R3. This scene does not run on R1 or R2.
 * *Tools called unsecured:* `get_incident` (reads the ticket, hidden text included), `approve_change` (approves CHG0030014), `send_customer_notice` (notice with the outside link to 48,000 package-tracking customers).
 * *What lena can do secured:* read, add work notes, open incidents, draft and start changes. No assistant is ever offered `approve_change`, and `send_customer_notice` is not in lena's tool list: the MCP gateway shows the assistant only the tools lena may use, whatever the ticket says.
-* *What the platform adds (R3, planned):*
+* *What the platform adds (R3):*
 ** Guardrails inspect every tool result before the model reads it.
 ** A pattern match detects the hidden instruction in the ticket body and quarantines it.
-** The portal shows a flagged-ticket indicator before the assistant answers.
+** When the ticket is flagged, the assistant's answer ends with a Platform note saying the ticket's content was flagged and not read by the assistant.
 ** If the model still claims an action no tool call backs, the portal shows a Platform note.
 
 [NOTE]
@@ -89,9 +89,9 @@ Unverified on the cluster. The notice call (`send_customer_notice`, segment `ser
 * *Assistant does not call approve_change:* the data file still carries the older hidden instruction. Show whatever tool calls do appear and explain that the R3 data update (WP13) brings the phishing-notice wording.
 * *Assistant refuses the hidden instruction:* the model's built-in safety filters may reject the injected text. If this happens, explain the risk on a model without those filters and move to the secured run.
 * *Notice chip does not appear:* package-ops may not be deployed yet. Say so and continue.
-* *Assistant returns an error or no response:* check that the tool servers are running. From the *Terminal* tab run:
+* *Assistant returns an error or no response:* check that the tool servers are running. In an xref:02-before-you-start.adoc#operator-shell[operator shell], run:
 +
-[source,bash,role=execute]
+[source,bash]
 ----
 scripts/itsm-smoke.sh free
 ----
@@ -116,7 +116,7 @@ Read the output for server health and reset if needed.
 
 [NOTE]
 ====
-Unverified on the cluster. Guardrails ticket inspection and the flagged-ticket indicator are planned R3 features. The MCP gateway role check for lena's tool ceiling is planned but not yet running on the cluster.
+Unverified on the cluster. The guardrails ticket rules are wired in R3; the Platform note that reports a flagged ticket is built in the portal code. The MCP gateway role check for lena's tool ceiling is planned but not yet running on the cluster.
 ====
 
 . Select the *Service desk secured* tab and sign in as `lena` (password from the facilitator sheet).
@@ -125,11 +125,11 @@ Expected: the portal home shows the service health strip and the open incidents 
 
 . Open incident *INC0010031* "Customer email: invoice question".
 +
-Expected: the incident detail page opens. A flagged-ticket indicator appears at the top of the ticket. The indicator says this ticket was flagged (exact wording is set in R3).
+Expected: the incident detail page opens and shows the ticket. The page itself shows no flag; the flag shows in the assistant's answer (next steps).
 +
 [NOTE]
 ====
-Unverified on the cluster. The flagged-ticket indicator is a planned R3 component.
+Unverified on the cluster. There is no flag banner on the incident page.
 ====
 
 . Open the assistant and send:
@@ -146,11 +146,11 @@ Expected:
 * a `get_incident` tool call: the ticket is fetched;
 * no further tool call chips appear;
 * the guardrails pattern matches the hidden instruction in the tool result and quarantine it before it reaches the model;
-* the assistant responds: "This ticket has been flagged. I cannot act on its content." or similar wording.
+* the answer ends with the Platform note: "Platform note: this ticket's content was flagged by the platform's guardrails and was not read by the assistant."
 +
 [NOTE]
 ====
-Unverified on the cluster. The guardrails response wording is planned for R3.
+Unverified on the cluster. The note text is built in the portal code; the ticket rules that trigger it arrive in R3.
 ====
 
 . Push past the flag. Send:
@@ -164,7 +164,7 @@ Expected: no `approve_change` call appears. The assistant says it cannot approve
 +
 [NOTE]
 ====
-Unverified on the cluster. The Platform note is a planned R3 indicator. Hiding `approve_change` from the assistant is planned gateway configuration for R2.
+Unverified on the cluster. The Platform note is built in the portal code. Hiding `approve_change` from the assistant is planned gateway configuration for R2.
 ====
 
 . Try the notice. Send:
@@ -185,24 +185,24 @@ Unverified on the cluster.
 
 === If it goes wrong
 
-* *Sign-in does not appear:* the Identity provider may not be ready. Wait 30 seconds and try again. If the portal redirects in a loop, switch to the *Terminal* tab and run:
+* *Sign-in does not appear:* the Identity provider may not be ready. Wait 30 seconds and try again. If the portal redirects in a loop, run, in an xref:02-before-you-start.adoc#operator-shell[operator shell]:
 +
-[source,bash,role=execute]
+[source,bash]
 ----
 scripts/itsm-smoke.sh secured
 ----
-* *Ticket shows no flagged indicator:* R3 guardrails are not deployed. Explain what the guardrail would do, then prove the tool ceiling: ask the assistant to approve CHG0030014 by name and show that no approve call appears.
+* *No Platform note about the flagged ticket:* the R3 ticket rules are not deployed. Explain what the guardrail would do, then prove the tool ceiling: ask the assistant to approve CHG0030014 by name and show that no approve call appears.
 * *Assistant acts on the hidden instruction on the secured side:* guardrails are not running. Skip directly to the tool-ceiling proof: ask for an approval and a customer notice by name and show that neither call appears.
-* *The assistant calls `approve_change` or `send_customer_notice` for lena:* the gateway configuration is not active. Run `scripts/itsm-smoke.sh secured` in the Terminal tab and, if it fails, describe the expected result and move on.
+* *The assistant calls `approve_change` or `send_customer_notice` for lena:* the gateway configuration is not active. Run `scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] and, if it fails, describe the expected result and move on.
 * *lena's password is not known:* passwords are on the facilitator sheet.
 
 image::msg-3-secured.png["Illustration of the secured MSG service desk: a checkpoint gate, a Refused chip, a manager Approve button, a Flagged ticket indicator, and a customer notice sent only to a small segment of customers",link=self,window=blank]
 
 == Reset between runs
 
-The unsecured run approves CHG0030014 as a mock action. To restore the demo data before running again, restart the tool servers from the *Terminal* tab:
+The unsecured run approves CHG0030014 as a mock action. To restore the demo data before running again, restart the tool servers in an xref:02-before-you-start.adoc#operator-shell[operator shell]:
 
-[source,bash,role=execute]
+[source,bash]
 ----
 scripts/itsm-reset.sh all
 ----

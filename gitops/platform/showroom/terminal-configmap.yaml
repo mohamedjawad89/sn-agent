@@ -15,13 +15,23 @@ data:
       echo "REPO_URL or REPO_REVISION is not set (ConfigMap showroom-cluster); no repository fetched"
       cd "$HOME"; exec /usr/bin/bash
     fi
-    DIR="$HOME/$(basename "${REPO%.git}")"
+    # One checkout per repository and branch, so a changed REPO_URL or REPO_REVISION never reuses an old one.
+    DIR="$HOME/$(basename "${REPO%.git}")@$(echo "$BRANCH" | tr '/' '-')"
     # Bounded: a slow GitHub must never keep the terminal from opening (the pull keeps the old copy).
     if [ -d "$DIR/.git" ]; then
-      timeout 20 git -C "$DIR" pull -q --ff-only 2>/dev/null || echo "repository not updated (git pull failed or took over 20 s)"
+      have_url="$(git -C "$DIR" remote get-url origin 2>/dev/null)"
+      have_branch="$(git -C "$DIR" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+      if [ "${have_url%.git}" != "${REPO%.git}" ] || [ "$have_branch" != "$BRANCH" ]; then
+        echo "WARNING: $DIR is $have_url ($have_branch), not the configured $REPO ($BRANCH); not updated"
+      else
+        timeout 20 git -C "$DIR" pull -q --ff-only 2>/dev/null || echo "repository not updated (git pull failed or took over 20 s)"
+      fi
     else
       timeout 120 git clone -q --depth 1 --branch "$BRANCH" "$REPO" "$DIR" || { echo "git clone failed or took over 120 s; open a new terminal to retry"; rm -rf "$DIR"; }
     fi
-    cd "$DIR" || cd "$HOME"
-    echo "Demo terminal: repository at $DIR ($BRANCH), oc as $(oc whoami 2>/dev/null)"
+    if cd "$DIR" 2>/dev/null; then
+      echo "Demo terminal: $DIR is $(git remote get-url origin) at branch $(git rev-parse --abbrev-ref HEAD), oc as $(oc whoami 2>/dev/null)"
+    else
+      cd "$HOME"; echo "Demo terminal: no repository checkout, oc as $(oc whoami 2>/dev/null)"
+    fi
     exec /usr/bin/bash
