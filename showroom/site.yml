@@ -1,16 +1,17 @@
 ---
 site:
-  title: 'AI Agents in Production: Taking control of your agents'
+  title: 'AI agents at the MSG service desk'
   start_page: modules::index.adoc
 
 content:
   sources:
     # Point Antora straight at the published repository. This is portable (it does not depend
     # on where the content is checked out in the build container) and reads the committed
-    # content from the main branch.
-    - url: https://github.com/serhat-dirik/parasol-agent-prod
+    # content from the demo branch. A Showroom on a cluster takes the repository and branch from
+    # install.sh (gitops/platform/showroom/sitecfg-configmap.yaml); this file serves local and CI builds.
+    - url: https://github.com/mohamedjawad89/sn-agent.git
       start_path: showroom/content
-      branches: main
+      branches: demo/brightline
 
 ui:
   bundle:

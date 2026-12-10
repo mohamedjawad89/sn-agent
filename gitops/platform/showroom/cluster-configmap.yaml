@@ -1,5 +1,7 @@
-# The cluster's base domain (hosts are <name>.apps.<domain>). Set by the platform-showroom Argo
-# Application from install.sh's CLUSTER_DOMAIN; read by the Showroom init containers.
+# The cluster's base domain (hosts are <name>.apps.<domain>), and the repository and branch the guide is
+# built from. Set by the platform-showroom Argo Application from install.sh's CLUSTER_DOMAIN, REPO_URL and
+# REPO_REVISION; read by the Showroom init containers. The repo/revision values below are only the defaults
+# for a manual apply.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -7,3 +9,5 @@ metadata:
   namespace: parasol-showroom
 data:
   domain: CLUSTER_DOMAIN
+  repo: https://github.com/mohamedjawad89/sn-agent.git
+  revision: demo/brightline

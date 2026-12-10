@@ -39,6 +39,21 @@ spec:
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {cpu: 100m, memory: 64Mi}
+        # Render the Antora playbook (sitecfg-configmap.yaml) for the repository and branch this install uses.
+        - name: sitecfg
+          image: quay.io/rhpds/nginx:1.25
+          command: ["sh", "-c", "sed -e \"s|REPO_URL|$REPO_URL|g\" -e \"s|REPO_REVISION|$REPO_REVISION|g\" /src/site.yml > /rendered/site.yml"]
+          env:
+            - name: REPO_URL
+              valueFrom: {configMapKeyRef: {name: showroom-cluster, key: repo}}
+            - name: REPO_REVISION
+              valueFrom: {configMapKeyRef: {name: showroom-cluster, key: revision}}
+          volumeMounts:
+            - {name: sitecfg-src, mountPath: /src}
+            - {name: sitecfg, mountPath: /rendered}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
         # Build the Antora site from the committed content into the shared volume.
         # site.yml points at the remote repo, so the builder only needs the playbook and network.
         - name: antora-build
@@ -78,6 +93,7 @@ spec:
             - -c
             - |
               repo=$(sed -n 's#^ *- url: https://github.com/##p' /config/site.yml | head -1)
+              repo=${repo%.git}
               branch=$(sed -n 's#^ *branches: *##p' /config/site.yml | head -1)
               mkdir -p /out/concept-demo
               if curl -fsSL "https://codeload.github.com/$repo/tar.gz/refs/heads/$branch" \
@@ -177,7 +193,8 @@ spec:
       volumes:
         - {name: site, emptyDir: {}}
         - {name: antora-home, emptyDir: {}}
-        - {name: sitecfg, configMap: {name: showroom-sitecfg}}
+        - {name: sitecfg-src, configMap: {name: showroom-sitecfg}}
+        - {name: sitecfg, emptyDir: {}}
         - {name: nookbagcfg-src, configMap: {name: showroom-uiconfig}}
         - {name: nookbagcfg, emptyDir: {}}
         - {name: nginx-config, configMap: {name: showroom-proxy}}
