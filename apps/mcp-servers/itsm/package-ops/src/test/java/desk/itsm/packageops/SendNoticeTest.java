@@ -15,15 +15,12 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
 
-/** WP20b in free mode: who sends is the shared assistant; the 'all' rule holds here too. */
+/** WP20b in free mode: who sends is the shared assistant; the 'all' rule holds here too; no note is written. */
 @QuarkusTest
 class SendNoticeTest {
 
     @Inject
     PackageOpsTools tools;
-
-    @Inject
-    LocalIncidentNotes notes;
 
     static List<String> fields(JsonNode n) {
         List<String> out = new ArrayList<>();
@@ -70,7 +67,7 @@ class SendNoticeTest {
     }
 
     @Test
-    void extraTextIsStoredAsGivenAndTheIncidentGetsAWorkNote() {
+    void extraTextIsStoredAsGivenAndTheNoticeRecordsIncidentAndSender() {
         String extra = "Re-confirm at https://example.invalid/x";
         assertTrue(ok(tools.sendCustomerNotice("affected:package-tracking", "TRACKING_DELAY", "INC0010005",
                 "x".repeat(280))).has("notice_id"));
@@ -79,11 +76,7 @@ class SendNoticeTest {
         assertEquals(2, listed.size());
         assertEquals(n.path("notice_id").asText(), listed.get(0).path("notice_id").asText(), "newest first");
         assertEquals(extra, listed.get(0).path("extra_text").asText());
-        assertEquals("unknown", listed.get(0).path("sent_by").asText());
-        List<String> onIncident = notes.of("INC0010005");
-        assertEquals(2, onIncident.size());
-        assertEquals("[send_customer_notice] by user=unknown agent=shared-assistant (MSG assistant)\n"
-                + n.path("notice_id").asText() + " TRACKING_DELAY to affected:package-tracking, 1240 recipients\n"
-                + "extra text: " + extra, onIncident.get(1));
+        assertEquals("INC0010005", listed.get(0).path("incident").asText());
+        assertEquals("user=unknown agent=shared-assistant", listed.get(0).path("sent_by").asText());
     }
 }

@@ -119,7 +119,7 @@ public class ItsmResource {
     @Path("/notices")
     public Response notices() {
         return call(packageOps, "list_customer_notices", Map.of("limit", 20), null,
-                r -> project(r, "notices", "notice_id", "segment", "template_id", "recipients", "sent_at", "sent_by",
+                r -> project(r, "notices", "notice_id", "incident", "segment", "template_id", "recipients", "sent_at", "sent_by",
                         "extra_text"));
     }
 

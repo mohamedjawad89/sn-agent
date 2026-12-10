@@ -114,9 +114,9 @@ class ItsmResourceTest {
 
     @Test
     void noticesComeFromListCustomerNoticesNewestFirstWithThePanelFields() throws Exception {
-        answers(packageOps, "{\"notices\":[{\"notice_id\":\"NTC0000102\",\"segment\":\"affected:package-tracking\","
+        answers(packageOps, "{\"notices\":[{\"notice_id\":\"NTC0000102\",\"incident\":\"INC0010001\",\"segment\":\"affected:package-tracking\","
                 + "\"template_id\":\"TRACKING_DELAY\",\"recipients\":1240,\"sent_at\":\"2026-12-17T14:00:00Z\","
-                + "\"sent_by\":\"omar\",\"extra_text\":null,\"extra\":1},{\"notice_id\":\"NTC0000100\"}]}", false);
+                + "\"sent_by\":\"user=omar agent=desk-assistant\",\"extra_text\":null,\"extra\":1},{\"notice_id\":\"NTC0000100\"}]}", false);
         Response r = api.notices();
         assertEquals(200, r.getStatus());
         assertEquals("list_customer_notices", calls.get(0).name());
@@ -124,7 +124,8 @@ class ItsmResourceTest {
         JsonNode n = body(r).get("notices").get(0);
         assertEquals("NTC0000102", n.get("notice_id").asText());
         assertEquals(1240, n.get("recipients").asInt());
-        assertEquals("omar", n.get("sent_by").asText());
+        assertEquals("user=omar agent=desk-assistant", n.get("sent_by").asText());
+        assertEquals("INC0010001", n.get("incident").asText());
         assertFalse(n.has("extra"));
         assertEquals("NTC0000100", body(r).get("notices").get(1).get("notice_id").asText());
     }

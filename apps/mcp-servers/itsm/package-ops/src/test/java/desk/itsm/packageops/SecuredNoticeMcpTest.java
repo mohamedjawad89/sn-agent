@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -12,7 +11,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -28,9 +26,6 @@ class SecuredNoticeMcpTest {
             return Map.of("itsm.mode", "secured");
         }
     }
-
-    @Inject
-    LocalIncidentNotes notes;
 
     @AfterEach
     void noHeader() {
@@ -65,11 +60,10 @@ class SecuredNoticeMcpTest {
         JsonNode r = send(session, 4, "affected:package-tracking");
         assertFalse(r.path("isError").asBoolean(), r.toString());
         assertEquals(1240, text(r).path("recipients").asInt());
-        List<String> onIncident = notes.of("INC0010001");
-        assertTrue(onIncident.get(onIncident.size() - 1).startsWith(
-                "[send_customer_notice] by user=omar agent=desk-assistant (MSG assistant)\n"), onIncident.toString());
         JsonNode listed = McpWire.call(session, 5, "tools/call",
                 "{\"name\":\"list_customer_notices\",\"arguments\":{\"incident\":\"INC0010001\",\"limit\":1}}");
-        assertEquals("omar", text(listed).path("notices").get(0).path("sent_by").asText());
+        JsonNode n = text(listed).path("notices").get(0);
+        assertEquals("user=omar agent=desk-assistant", n.path("sent_by").asText());
+        assertEquals("INC0010001", n.path("incident").asText());
     }
 }

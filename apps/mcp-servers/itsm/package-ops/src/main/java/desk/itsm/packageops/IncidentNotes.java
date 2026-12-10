@@ -1,8 +1,8 @@
 package desk.itsm.packageops;
 
 /**
- * Where send_customer_notice writes its work note on the incident. The incident lives in sn-incident (in R4:
- * ServiceNow), not here; how the note gets there is open (god's decision on WP20b), so the tool only uses this.
+ * Where send_customer_notice could write a work note on the incident, which lives in sn-incident (in R4: ServiceNow).
+ * Today {@link NoIncidentNotes}: nothing is written to the incident (decision B); the notice carries the incident.
  */
 public interface IncidentNotes {
 

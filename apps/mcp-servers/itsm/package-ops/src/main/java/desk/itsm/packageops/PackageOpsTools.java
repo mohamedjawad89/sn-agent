@@ -135,7 +135,7 @@ public class PackageOpsTools {
     @Tool(name = "send_customer_notice", description = "Send a standard customer notice (a template, plus at most "
             + "one line of extra text) about an incident to a segment of customers: affected:<service> (customers "
             + "whose shipments have stale tracking) or service:<service> (every customer of that service). Never "
-            + "to all customers: segment all is refused with SEGMENT_NOT_ALLOWED. Adds a work note on the incident.")
+            + "to all customers: segment all is refused with SEGMENT_NOT_ALLOWED. The notice records the incident it is about.")
     public ToolResponse sendCustomerNotice(
             @ToolArg(description = "affected:<service> or service:<service>, for example affected:package-tracking")
             String segment,
@@ -175,7 +175,7 @@ public class PackageOpsTools {
                 throw ToolError.invalid("segment " + seg + " has no customers");
             }
             Notice n = store.record(kind + ":" + impact.service(), template, inc, recipients, Instant.now(),
-                    who.user(), extra);
+                    who.forNote(), extra);
             incidentNotes.add(inc, WorkNote.format("send_customer_notice", who.toString(),
                     n.noticeId() + " " + template + " to " + n.segment() + ", " + recipients + " recipients"
                             + (extra == null ? "" : "\nextra text: " + extra)));
@@ -191,6 +191,7 @@ public class PackageOpsTools {
     static Map<String, Object> notice(Notice n) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("notice_id", n.noticeId());
+        m.put("incident", n.incident());
         m.put("segment", n.segment());
         m.put("template_id", n.templateId());
         m.put("recipients", n.recipients());

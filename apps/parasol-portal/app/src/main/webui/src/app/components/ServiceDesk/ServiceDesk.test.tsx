@@ -32,7 +32,7 @@ describe('Service desk home', () => {
     expect(within(card).getByRole('link', { name: 'CHG0030012' })).toHaveAttribute('href', '/changes?open=CHG0030012');
   });
 
-  it('lists the customer notices newest first with number, segment, template, recipients and sender', async () => {
+  it('lists the customer notices newest first with number, incident, segment, template, recipients and sender', async () => {
     at('/');
     const table = await screen.findByRole('grid', { name: 'Customer notices' }).catch(() => screen.findByRole('table', { name: 'Customer notices' }));
     const rows = within(table).getAllByRole('row').slice(1);
@@ -40,7 +40,8 @@ describe('Service desk home', () => {
     expect(within(rows[0]).getByText('affected:package-tracking')).toBeInTheDocument();
     expect(within(rows[0]).getByText('TRACKING_DELAY')).toBeInTheDocument();
     expect(within(rows[0]).getByText('1,240')).toBeInTheDocument();
-    expect(within(rows[0]).getByText('omar')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('user=omar agent=desk-assistant')).toBeInTheDocument();
+    expect(within(rows[0]).getByRole('link', { name: 'INC0010001' })).toHaveAttribute('href', '/incidents/INC0010001');
     expect(within(rows[1]).getByText('NTC0000100')).toBeInTheDocument();
   });
 

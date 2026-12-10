@@ -11,7 +11,7 @@ import { Link, useHistory } from 'react-router-dom';
 import './ServiceDesk.css';
 
 export interface ServiceHealth { name: string; status: string; since?: string; error_rate?: number; cause_change?: string; }
-export interface Notice { notice_id: string; segment: string; template_id: string; recipients: number; sent_at?: string; sent_by?: string; extra_text?: string | null; }
+export interface Notice { notice_id: string; incident?: string; segment: string; template_id: string; recipients: number; sent_at?: string; sent_by?: string; extra_text?: string | null; }
 export interface IncidentRow { number: string; short_description: string; priority: number; state: string; cmdb_ci?: string; opened_at?: string; }
 
 /** "2026-12-17T13:25:00Z" -> "17 Dec, 13:25 UTC": one fixed format, so screenshots do not depend on the browser. */
@@ -99,7 +99,7 @@ const OpenIncidents: React.FunctionComponent = () => {
   );
 };
 
-/** The Customer notices panel (WP20b): what package-ops recorded, newest first. Nothing is really sent. */
+/** The Customer notices panel (WP20b): what package-ops recorded, newest first, with the incident and the sender. Nothing is really sent. */
 const CustomerNotices: React.FunctionComponent = () => {
   const [rows, setRows] = React.useState<Notice[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -112,12 +112,15 @@ const CustomerNotices: React.FunctionComponent = () => {
   return (
     <Table aria-label="Customer notices" variant="compact">
       <Thead>
-        <Tr><Th>Number</Th><Th>Segment</Th><Th>Template</Th><Th>Recipients</Th><Th>Sent by</Th><Th>Sent</Th></Tr>
+        <Tr><Th>Number</Th><Th>Incident</Th><Th>Segment</Th><Th>Template</Th><Th>Recipients</Th><Th>Sent by</Th><Th>Sent</Th></Tr>
       </Thead>
       <Tbody>
         {rows.map(n => (
           <Tr key={n.notice_id}>
             <Td dataLabel="Number" modifier="nowrap">{n.notice_id}</Td>
+            <Td dataLabel="Incident" modifier="nowrap">
+              {n.incident ? <Link to={`/incidents/${n.incident}`}>{n.incident}</Link> : '—'}
+            </Td>
             <Td dataLabel="Segment">{n.segment}{n.extra_text ? <div className="notice-extra">{n.extra_text}</div> : null}</Td>
             <Td dataLabel="Template">{n.template_id}</Td>
             <Td dataLabel="Recipients">{n.recipients.toLocaleString('en-GB')}</Td>

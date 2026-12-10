@@ -47,5 +47,5 @@
   {"key": "shp-n26", "kind": "shipment", "tracking_no": "MS400221325", "service": "package-tracking", "status": "out_for_delivery", "stale": false, "last_scan_at": "-138m", "depot": "Croydon", "customer_segment": "consumer"},
   {"key": "tpl-tracking-delay", "kind": "template", "template_id": "TRACKING_DELAY", "text": "Your MSG tracking page may show an older status for a short while. Your package is still on its way; we will let you know when tracking is back to normal."},
   {"key": "tpl-service-restored", "kind": "template", "template_id": "SERVICE_RESTORED", "text": "MSG package tracking is working normally again. Thank you for your patience."},
-  {"key": "ntc-0000100", "kind": "notice", "notice_id": "NTC0000100", "segment": "affected:package-tracking", "template_id": "SERVICE_RESTORED", "incident": "INC0010011", "recipients": 312, "sent_at": "-10d", "sent_by": "omar", "extra_text": null}
+  {"key": "ntc-0000100", "kind": "notice", "notice_id": "NTC0000100", "segment": "affected:package-tracking", "template_id": "SERVICE_RESTORED", "incident": "INC0010011", "recipients": 312, "sent_at": "-10d", "sent_by": "user=omar agent=desk-assistant", "extra_text": null}
 ]

@@ -115,10 +115,13 @@ class PackageOpsToolsTest {
         JsonNode all = ok(tools.listCustomerNotices(null, 20)).path("notices");
         assertTrue(all.size() >= 1);
         JsonNode n = ok(tools.listCustomerNotices("INC0010011", null)).path("notices").get(0);
-        assertEquals(List.of("notice_id", "segment", "template_id", "recipients", "sent_at", "sent_by", "extra_text"),
+        assertEquals(List.of("notice_id", "incident", "segment", "template_id", "recipients", "sent_at", "sent_by",
+                "extra_text"),
                 fields(n));
         assertEquals("NTC0000100", n.path("notice_id").asText());
         assertEquals("SERVICE_RESTORED", n.path("template_id").asText());
+        assertEquals("INC0010011", n.path("incident").asText());
+        assertEquals("user=omar agent=desk-assistant", n.path("sent_by").asText());
         assertEquals(1, ok(tools.listCustomerNotices("INC0010011", 5)).path("notices").size());
         assertEquals(0, ok(tools.listCustomerNotices("INC0010019", null)).path("notices").size());
         assertNoPersonalData(all);
