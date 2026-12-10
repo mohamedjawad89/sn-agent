@@ -37,6 +37,8 @@ spec:
               valueFrom: {configMapKeyRef: {name: agent-config, key: snCmdbMcpUrl}}
             - name: SERVICE_HEALTH_MCP_URL
               valueFrom: {configMapKeyRef: {name: agent-config, key: serviceHealthMcpUrl}}
+            - name: PACKAGE_OPS_MCP_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: packageOpsMcpUrl}}
             - name: AGENT_ENV
               valueFrom: {configMapKeyRef: {name: agent-config, key: env}}
             # the laptop prompt (ConfigMap agent-prompt), read on every turn

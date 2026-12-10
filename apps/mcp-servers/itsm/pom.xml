@@ -20,6 +20,7 @@
     <module>sn-knowledge</module>
     <module>sn-cmdb</module>
     <module>service-health</module>
+    <module>package-ops</module>
   </modules>
 
   <properties>

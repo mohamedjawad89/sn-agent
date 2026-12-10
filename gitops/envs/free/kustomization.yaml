@@ -15,12 +15,13 @@ configMapGenerator:
       # read by the base parasol-agent Deployment (envs/base/parasol-agent.yaml), not by the portal
       - claimsDbMcpUrl=http://claims-db:8080/mcp
       - policyDocsMcpUrl=http://policy-docs:8080/mcp
-      # Service-desk tools: the five ITSM servers in itsm-free, straight (no gateway, nobody asks who calls)
+      # Service-desk tools: the six ITSM servers in itsm-free, straight (no gateway, nobody asks who calls)
       - snIncidentMcpUrl=http://sn-incident.itsm-free.svc:8080/mcp
       - snChangeMcpUrl=http://sn-change.itsm-free.svc:8080/mcp
       - snKnowledgeMcpUrl=http://sn-knowledge.itsm-free.svc:8080/mcp
       - snCmdbMcpUrl=http://sn-cmdb.itsm-free.svc:8080/mcp
       - serviceHealthMcpUrl=http://service-health.itsm-free.svc:8080/mcp
+      - packageOpsMcpUrl=http://package-ops.itsm-free.svc:8080/mcp
       - env=free   # environment label on metrics and traces
       # no safetyRules: the prompt exactly as it was written on the laptop
   # the laptop prompt, read by the portal on every turn (no registry, no release, anyone with edit can change it)

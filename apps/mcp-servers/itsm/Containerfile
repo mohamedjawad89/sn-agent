@@ -1,6 +1,6 @@
-# Service-desk tool servers (Quarkus MCP, JVM fast-jar). One file for all five servers:
+# Service-desk tool servers (Quarkus MCP, JVM fast-jar). One file for all six servers:
 #   podman build --build-arg MODULE=sn-incident -f Containerfile .
-# MODULE is one of sn-incident, sn-change, sn-knowledge, sn-cmdb, service-health. The build context is
+# MODULE is one of sn-incident, sn-change, sn-knowledge, sn-cmdb, service-health, package-ops. The build context is
 # apps/mcp-servers/itsm (the parent POM, sn-common and the servers). Same pattern as claims-db: UBI9
 # openjdk-21 1.23 in both stages, runtime as numeric non-root UID 185 (restricted-v2: arbitrary UID, GID 0).
 

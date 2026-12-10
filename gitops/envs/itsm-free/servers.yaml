@@ -223,3 +223,48 @@ spec:
   selector: {app: service-health}
   ports:
     - {name: http, port: 8080, targetPort: 8080}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: package-ops
+  labels: {app: package-ops, app.kubernetes.io/part-of: desk-itsm}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: package-ops}
+  template:
+    metadata:
+      labels: {app: package-ops, app.kubernetes.io/part-of: desk-itsm}
+    spec:
+      containers:
+        - name: package-ops
+          image: image-registry.openshift-image-registry.svc:5000/parasol-build/package-ops:latest
+          imagePullPolicy: Always
+          env:
+            - {name: ITSM_MODE, value: free}
+            - {name: ITSM_BACKEND, value: memory}
+            - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics -XX:MaxRAMPercentage=70"}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /q/health/ready, port: 8080}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /q/health/live, port: 8080}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 320Mi}
+            limits: {memory: 512Mi}   # request as contracted (50m / 320Mi); headroom above it for JVM spikes
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: package-ops
+  labels: {app: package-ops}
+spec:
+  selector: {app: package-ops}
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}

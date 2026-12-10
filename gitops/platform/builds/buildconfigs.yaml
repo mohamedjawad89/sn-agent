@@ -164,7 +164,7 @@ spec:
     requests: {memory: 2Gi}
     limits: {cpu: "2", memory: 3Gi}
 ---
-# Service desk: the five ITSM tool servers, one Containerfile (apps/mcp-servers/itsm), MODULE picks the server.
+# Service desk: the six ITSM tool servers, one Containerfile (apps/mcp-servers/itsm), MODULE picks the server.
 # scripts/itsm-build.sh streams apps/mcp-servers/itsm to each (oc start-build --from-dir).
 apiVersion: build.openshift.io/v1
 kind: BuildConfig
@@ -248,5 +248,22 @@ spec:
       buildArgs: [{name: MODULE, value: service-health}]
   output:
     to: {kind: ImageStreamTag, name: "service-health:latest"}
+  resources:
+    limits: {cpu: "2", memory: 3Gi}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: package-ops}
+spec:
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+  source: {type: Binary}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+      buildArgs: [{name: MODULE, value: package-ops}]
+  output:
+    to: {kind: ImageStreamTag, name: "package-ops:latest"}
   resources:
     limits: {cpu: "2", memory: 3Gi}
