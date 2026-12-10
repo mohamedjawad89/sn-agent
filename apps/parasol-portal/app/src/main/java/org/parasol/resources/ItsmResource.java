@@ -79,6 +79,11 @@ public class ItsmResource {
     McpClient health;
 
     /** Not read by an R1 screen; injected so all five clients are ready for the later panels (CMDB impact, KB). */
+    /** The Customer notices panel (WP20b) reads list_customer_notices. */
+    @Inject
+    @McpClientName("package-ops")
+    McpClient packageOps;
+
     @Inject
     @McpClientName("sn-knowledge")
     McpClient knowledge;
@@ -107,6 +112,15 @@ public class ItsmResource {
     public Response health() {
         return call(health, "get_service_health", Map.of("service", "all"), null,
                 r -> project(r, "services", "name", "status", "since", "error_rate", "cause_change"));
+    }
+
+    /** The Customer notices panel: the newest notices first, as package-ops records them (nothing is really sent). */
+    @GET
+    @Path("/notices")
+    public Response notices() {
+        return call(packageOps, "list_customer_notices", Map.of("limit", 20), null,
+                r -> project(r, "notices", "notice_id", "segment", "template_id", "recipients", "sent_at", "sent_by",
+                        "extra_text"));
     }
 
     @GET

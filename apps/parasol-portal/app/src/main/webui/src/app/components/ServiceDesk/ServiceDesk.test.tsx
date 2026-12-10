@@ -32,6 +32,18 @@ describe('Service desk home', () => {
     expect(within(card).getByRole('link', { name: 'CHG0030012' })).toHaveAttribute('href', '/changes?open=CHG0030012');
   });
 
+  it('lists the customer notices newest first with number, segment, template, recipients and sender', async () => {
+    at('/');
+    const table = await screen.findByRole('grid', { name: 'Customer notices' }).catch(() => screen.findByRole('table', { name: 'Customer notices' }));
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('NTC0000101')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('affected:package-tracking')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('TRACKING_DELAY')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('1,240')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('omar')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('NTC0000100')).toBeInTheDocument();
+  });
+
   it('lists the open incidents and opens one on a row click', async () => {
     const user = userEvent.setup();
     at('/');

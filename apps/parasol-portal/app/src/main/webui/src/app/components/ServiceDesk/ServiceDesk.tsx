@@ -11,6 +11,7 @@ import { Link, useHistory } from 'react-router-dom';
 import './ServiceDesk.css';
 
 export interface ServiceHealth { name: string; status: string; since?: string; error_rate?: number; cause_change?: string; }
+export interface Notice { notice_id: string; segment: string; template_id: string; recipients: number; sent_at?: string; sent_by?: string; extra_text?: string | null; }
 export interface IncidentRow { number: string; short_description: string; priority: number; state: string; cmdb_ci?: string; opened_at?: string; }
 
 /** "2026-12-17T13:25:00Z" -> "17 Dec, 13:25 UTC": one fixed format, so screenshots do not depend on the browser. */
@@ -98,7 +99,38 @@ const OpenIncidents: React.FunctionComponent = () => {
   );
 };
 
-/** Service desk home: health strip, open incidents, the assistant (no record open). */
+/** The Customer notices panel (WP20b): what package-ops recorded, newest first. Nothing is really sent. */
+const CustomerNotices: React.FunctionComponent = () => {
+  const [rows, setRows] = React.useState<Notice[] | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    axios.get(itsmApi('/notices')).then(r => setRows(r.data.notices)).catch(e => setError(errorText(e)));
+  }, []);
+  if (error) return <Alert variant="warning" isInline title="Customer notices could not be read">{error}</Alert>;
+  if (!rows) return <Spinner size="md" aria-label="Loading customer notices" />;
+  if (rows.length === 0) return <Text component={TextVariants.small}>No customer notices yet.</Text>;
+  return (
+    <Table aria-label="Customer notices" variant="compact">
+      <Thead>
+        <Tr><Th>Number</Th><Th>Segment</Th><Th>Template</Th><Th>Recipients</Th><Th>Sent by</Th><Th>Sent</Th></Tr>
+      </Thead>
+      <Tbody>
+        {rows.map(n => (
+          <Tr key={n.notice_id}>
+            <Td dataLabel="Number" modifier="nowrap">{n.notice_id}</Td>
+            <Td dataLabel="Segment">{n.segment}{n.extra_text ? <div className="notice-extra">{n.extra_text}</div> : null}</Td>
+            <Td dataLabel="Template">{n.template_id}</Td>
+            <Td dataLabel="Recipients">{n.recipients.toLocaleString('en-GB')}</Td>
+            <Td dataLabel="Sent by">{n.sent_by || '—'}</Td>
+            <Td dataLabel="Sent">{when(n.sent_at)}</Td>
+          </Tr>
+        ))}
+      </Tbody>
+    </Table>
+  );
+};
+
+/** Service desk home: health strip, open incidents, customer notices, the assistant (no record open). */
 const ServiceDesk: React.FunctionComponent = () => (
   <PageSection>
     <TextContent><Text component={TextVariants.h1}>Service desk</Text></TextContent>
@@ -108,6 +140,12 @@ const ServiceDesk: React.FunctionComponent = () => (
         <Card isRounded>
           <CardTitle>Open incidents</CardTitle>
           <CardBody><OpenIncidents /></CardBody>
+        </Card>
+      </GridItem>
+      <GridItem span={12}>
+        <Card isRounded>
+          <CardTitle>Customer notices</CardTitle>
+          <CardBody><CustomerNotices /></CardBody>
         </Card>
       </GridItem>
     </Grid>

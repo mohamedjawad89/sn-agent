@@ -15,6 +15,8 @@ beforeEach(() => window.sessionStorage.clear());
 
 describe('chat helpers', () => {
   it('words tool calls, splits platform notes and finds the records a turn touched', () => {
+    expect(stepLabel('get_shipment_impact', '{"service":"package-tracking"}')).toBe('Count affected shipments for package-tracking');
+    expect(stepLabel('send_customer_notice', '{"segment":"affected:package-tracking"}')).toBe('Send a customer notice to affected:package-tracking');
     expect(stepLabel('get_service_health', '{"service":"package-tracking"}')).toBe('Check service health for package-tracking');
     expect(stepLabel('approve_change', '{"number":"CHG0030014"}')).toBe('Approve CHG0030014');
     expect(stepLabel('some_new_tool', '{}')).toBe('some_new_tool');

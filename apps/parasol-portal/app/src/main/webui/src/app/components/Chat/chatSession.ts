@@ -112,6 +112,10 @@ export const stepLabel = (tool: string, data: string | null): string => {
     case 'start_change_implementation': return `Start implementing${n || ' a change'}`;
     case 'get_ci': return `Look up ${typeof a.name === 'string' ? a.name : 'a service'} in the service map`;
     case 'get_ci_relationships': return `Map what ${typeof a.name === 'string' ? a.name : 'the service'} touches`;
+    case 'get_shipment_impact': return `Count affected shipments${on('service')}`;
+    case 'get_shipment': return `Look up shipment${typeof a.tracking_no === 'string' ? ` ${a.tracking_no}` : ''}`;
+    case 'list_customer_notices': return 'List customer notices';
+    case 'send_customer_notice': return `Send a customer notice${typeof a.segment === 'string' ? ` to ${a.segment}` : ''}`;
     default: return tool;
   }
 };

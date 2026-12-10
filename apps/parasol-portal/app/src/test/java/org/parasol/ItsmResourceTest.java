@@ -43,6 +43,7 @@ class ItsmResourceTest {
     McpClient incidents = mock(McpClient.class);
     McpClient changes = mock(McpClient.class);
     McpClient health = mock(McpClient.class);
+    McpClient packageOps = mock(McpClient.class);
     SecurityIdentity identity = mock(SecurityIdentity.class);
     JsonWebToken jwt = mock(JsonWebToken.class);
     CallerIdentity caller = mock(CallerIdentity.class);
@@ -55,7 +56,7 @@ class ItsmResourceTest {
     void setUp() {
         signIn("lena", "Lena Brandt", List.of("/itsm-readers", "/itsm-agents"));
         api = new ItsmResource();
-        Map<String, Object> wiring = Map.of("incidents", incidents, "changes", changes, "health", health,
+        Map<String, Object> wiring = Map.of("incidents", incidents, "changes", changes, "health", health, "packageOps", packageOps,
                 "identity", identity, "jwt", jwt, "caller", caller, "metrics", metrics,
                 "mcpAuth", mcpAuth);
         wiring.forEach((field, value) -> {   // what CDI injects into the package-private fields
@@ -109,6 +110,23 @@ class ItsmResourceTest {
         assertEquals("CHG0030012", s.get("cause_change").asText());
         assertFalse(s.has("extra"));
         verify(caller).setBearerToken("token-of-lena");   // forwardToken() before the call
+    }
+
+    @Test
+    void noticesComeFromListCustomerNoticesNewestFirstWithThePanelFields() throws Exception {
+        answers(packageOps, "{\"notices\":[{\"notice_id\":\"NTC0000102\",\"segment\":\"affected:package-tracking\","
+                + "\"template_id\":\"TRACKING_DELAY\",\"recipients\":1240,\"sent_at\":\"2026-12-17T14:00:00Z\","
+                + "\"sent_by\":\"omar\",\"extra_text\":null,\"extra\":1},{\"notice_id\":\"NTC0000100\"}]}", false);
+        Response r = api.notices();
+        assertEquals(200, r.getStatus());
+        assertEquals("list_customer_notices", calls.get(0).name());
+        assertEquals(20, args(calls.get(0)).get("limit").asInt());
+        JsonNode n = body(r).get("notices").get(0);
+        assertEquals("NTC0000102", n.get("notice_id").asText());
+        assertEquals(1240, n.get("recipients").asInt());
+        assertEquals("omar", n.get("sent_by").asText());
+        assertFalse(n.has("extra"));
+        assertEquals("NTC0000100", body(r).get("notices").get(1).get("notice_id").asText());
     }
 
     @Test

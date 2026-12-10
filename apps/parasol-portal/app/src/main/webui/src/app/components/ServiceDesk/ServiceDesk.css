@@ -6,3 +6,4 @@
 .plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .work-notes { list-style: none; padding: 0; margin: 0; }
 .work-notes li + li { margin-top: var(--pf-v5-global--spacer--md); }
+.notice-extra { font-size: 12px; color: #6a6e73; overflow-wrap: anywhere; }

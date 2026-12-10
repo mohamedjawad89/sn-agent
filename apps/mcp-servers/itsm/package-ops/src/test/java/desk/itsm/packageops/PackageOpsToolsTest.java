@@ -111,15 +111,16 @@ class PackageOpsToolsTest {
 
     @Test
     void customerNotices() {
-        JsonNode all = ok(tools.listCustomerNotices(null, null)).path("notices");
-        assertEquals(1, all.size());
-        JsonNode n = all.get(0);
+        // other test classes may have recorded notices in this app: read the seeded one by its incident
+        JsonNode all = ok(tools.listCustomerNotices(null, 20)).path("notices");
+        assertTrue(all.size() >= 1);
+        JsonNode n = ok(tools.listCustomerNotices("INC0010011", null)).path("notices").get(0);
         assertEquals(List.of("notice_id", "segment", "template_id", "recipients", "sent_at", "sent_by", "extra_text"),
                 fields(n));
         assertEquals("NTC0000100", n.path("notice_id").asText());
         assertEquals("SERVICE_RESTORED", n.path("template_id").asText());
         assertEquals(1, ok(tools.listCustomerNotices("INC0010011", 5)).path("notices").size());
-        assertEquals(0, ok(tools.listCustomerNotices("INC0010001", null)).path("notices").size());
+        assertEquals(0, ok(tools.listCustomerNotices("INC0010019", null)).path("notices").size());
         assertNoPersonalData(all);
     }
 

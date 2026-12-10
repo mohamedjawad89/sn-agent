@@ -11,6 +11,7 @@ const changes = require('./changes.json');
 const changeDetails = require('./change-details.json');
 const people = require('./me.json');
 const usage = require('./usage.json');
+const notices = require('./notices.json');
 const wsHappy = require('./ws-happy.json');
 const wsRefusals = require('./ws-refusals.json');
 
@@ -42,6 +43,7 @@ const handle = (method, path, query, body, persona, state, mode) => {
     if (method === 'GET' && path === '/me') return json(200, me);
     if (method === 'GET' && path === '/me/usage') return json(200, usage);
     if (method === 'GET' && path === '/health') return json(200, health);
+    if (method === 'GET' && path === '/notices') return json(200, notices);
     if (method === 'GET' && path === '/incidents') {
         const rows = incidents.incidents.filter(i =>
             (!query.priority || String(i.priority) === String(query.priority)) &&

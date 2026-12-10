@@ -51,6 +51,8 @@ public final class PackageOpsStore {
     private final Map<String, String> templates = new LinkedHashMap<>();
     private final List<Notice> notices = new ArrayList<>();
     private final Instant anchor;
+    /** The number of the next notice this server records: NTC0000101 on a fresh start. */
+    private int nextNotice = 101;
 
     public PackageOpsStore(Optional<Path> dir, Clock clock) {
         this.anchor = clock.instant();
@@ -123,6 +125,15 @@ public final class PackageOpsStore {
                 .filter(n -> incident == null || incident.equals(n.incident()))
                 .sorted(Comparator.comparing(Notice::sentAt).reversed())
                 .limit(limit).toList();
+    }
+
+    /** Records a notice (nothing is sent) and returns it with its new number. */
+    public synchronized Notice record(String segment, String templateId, String incident, int recipients,
+            Instant sentAt, String sentBy, String extraText) {
+        Notice n = new Notice(String.format("NTC%07d", nextNotice++), segment, templateId, incident, recipients, sentAt,
+                sentBy, extraText);
+        notices.add(n);
+        return n;
     }
 
     public Optional<String> template(String templateId) {

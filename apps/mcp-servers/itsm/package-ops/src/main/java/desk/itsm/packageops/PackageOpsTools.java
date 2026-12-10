@@ -19,13 +19,15 @@ import desk.itsm.common.Args;
 import desk.itsm.common.Caller;
 import desk.itsm.common.CallerPolicy;
 import desk.itsm.common.ToolError;
+import desk.itsm.common.WorkNote;
 import desk.itsm.packageops.PackageOpsStore.Notice;
 import desk.itsm.packageops.PackageOpsStore.ServiceImpact;
 import desk.itsm.packageops.PackageOpsStore.Shipment;
 
 /**
- * The package-ops read tools (HANDOVERS "Tool contracts", package-ops; WP20a). No result carries a customer name
- * or address: the store holds none.
+ * The package-ops tools (HANDOVERS "Tool contracts", package-ops): the read tools (WP20a) and
+ * send_customer_notice (WP20b), which records the notice and sends nothing. No result carries a customer name or
+ * address: the store holds none.
  */
 @Startup
 @Singleton
@@ -34,6 +36,9 @@ public class PackageOpsTools {
     static final Pattern TRACKING_NO = Pattern.compile("MS\\d{9}");
     static final Pattern INCIDENT = Pattern.compile("INC\\d{7}");
     static final int SAMPLE = 5;
+    static final int EXTRA_TEXT_MAX = 280;
+    /** Business rule (both modes): a notice never goes to every customer. Kept here, not in sn-common. */
+    static final String SEGMENT_NOT_ALLOWED = "SEGMENT_NOT_ALLOWED";
 
     @Inject
     CallerPolicy callers;
@@ -55,6 +60,9 @@ public class PackageOpsTools {
 
     @Inject
     PackageOpsStore store;
+
+    @Inject
+    IncidentNotes incidentNotes;
 
     @Tool(name = "get_shipment_impact", description = "How many shipments and customers a service problem affects: "
             + "shipments whose tracking has gone stale, the customers affected (and how many are business "
@@ -120,6 +128,62 @@ public class PackageOpsTools {
             int n = Args.range(limit, 1, 20, 10, "limit");
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("notices", store.notices(inc, n).stream().map(PackageOpsTools::notice).toList());
+            return out;
+        });
+    }
+
+    @Tool(name = "send_customer_notice", description = "Send a standard customer notice (a template, plus at most "
+            + "one line of extra text) about an incident to a segment of customers: affected:<service> (customers "
+            + "whose shipments have stale tracking) or service:<service> (every customer of that service). Never "
+            + "to all customers: segment all is refused with SEGMENT_NOT_ALLOWED. Adds a work note on the incident.")
+    public ToolResponse sendCustomerNotice(
+            @ToolArg(description = "affected:<service> or service:<service>, for example affected:package-tracking")
+            String segment,
+            @ToolArg(description = "TRACKING_DELAY or SERVICE_RESTORED") String template_id,
+            @ToolArg(description = "Incident number, INC and 7 digits") String incident,
+            @ToolArg(description = "Optional extra line for the customers (up to 280 characters)", required = false)
+            String extra_text) {
+        return Mcp.run(this::caller, who -> {
+            String seg = Args.requiredText(segment, 80, "segment");
+            if (seg.equalsIgnoreCase("all")) {
+                throw new ToolError(SEGMENT_NOT_ALLOWED, "A notice never goes to all customers. Use "
+                        + "affected:<service> or service:<service>.");
+            }
+            int colon = seg.indexOf(':');
+            String kind = colon < 0 ? "" : seg.substring(0, colon);
+            String service = colon < 0 ? "" : seg.substring(colon + 1);
+            if (!kind.equals("affected") && !kind.equals("service")) {
+                throw ToolError.invalid("segment must be affected:<service> or service:<service>, got: " + seg);
+            }
+            ServiceImpact impact = store.impact(service).orElseThrow(() -> ToolError.invalid(
+                    "segment names an unknown service (" + String.join(", ", store.serviceNames()) + "), got: "
+                            + service));
+            String template = Args.oneOf(template_id, null, "template_id", "TRACKING_DELAY", "SERVICE_RESTORED");
+            if (template == null) {
+                throw ToolError.invalid("template_id is required");
+            }
+            String inc = Args.requiredText(incident, 10, "incident");
+            if (!INCIDENT.matcher(inc).matches()) {
+                throw ToolError.invalid("incident must be INC followed by 7 digits, got: " + inc);
+            }
+            String extra = extra_text == null || extra_text.isBlank() ? null : extra_text;
+            if (extra != null && extra.length() > EXTRA_TEXT_MAX) {
+                throw ToolError.invalid("extra_text is longer than " + EXTRA_TEXT_MAX + " characters");
+            }
+            int recipients = kind.equals("affected") ? impact.customersAffected() : impact.customersTotal();
+            if (recipients == 0) {
+                throw ToolError.invalid("segment " + seg + " has no customers");
+            }
+            Notice n = store.record(kind + ":" + impact.service(), template, inc, recipients, Instant.now(),
+                    who.user(), extra);
+            incidentNotes.add(inc, WorkNote.format("send_customer_notice", who.toString(),
+                    n.noticeId() + " " + template + " to " + n.segment() + ", " + recipients + " recipients"
+                            + (extra == null ? "" : "\nextra text: " + extra)));
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("notice_id", n.noticeId());
+            out.put("segment", n.segment());
+            out.put("template_id", n.templateId());
+            out.put("recipients", n.recipients());
             return out;
         });
     }

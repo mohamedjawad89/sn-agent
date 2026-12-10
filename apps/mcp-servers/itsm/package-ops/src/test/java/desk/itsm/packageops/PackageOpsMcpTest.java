@@ -12,14 +12,14 @@ import io.quarkus.test.junit.QuarkusTest;
 
 import org.junit.jupiter.api.Test;
 
-/** One MCP round trip over Streamable HTTP: the contract's read tool names, a success and a typed error. */
+/** One MCP round trip over Streamable HTTP: the contract's four tool names, a success and a typed error. */
 @QuarkusTest
 class PackageOpsMcpTest {
 
     @Test
     void toolsListACallAndATypedError() {
         String session = McpWire.initialize();
-        assertEquals(List.of("get_shipment", "get_shipment_impact", "list_customer_notices"),
+        assertEquals(List.of("get_shipment", "get_shipment_impact", "list_customer_notices", "send_customer_notice"),
                 McpWire.toolNames(session).stream().sorted().toList());
         JsonNode ok = McpWire.call(session, 3, "tools/call",
                 "{\"name\":\"get_shipment_impact\",\"arguments\":{\"service\":\"package-tracking\"}}");
