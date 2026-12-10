@@ -16,6 +16,160 @@ The demo is designed to play the same requests twice (the next section says what
 
 Two people appear throughout: **Lena Brandt**, a service-desk agent, and **Omar Haddad**, a change manager.
 
+## Architecture
+
+### Components
+
+The MSG Service Desk portal carries an embedded assistant that works through six tool servers: four shaped like ServiceNow and two for MSG's own systems.
+On the secured path, every model call passes the guardrails and every tool call passes the MCP gateway, which checks the person and the agent against the identity service.
+
+```mermaid
+flowchart LR
+  people["Service-desk staff<br/>lena · omar"]
+
+  subgraph portal["MSG Service Desk portal"]
+    screens["Screens<br/>home · incident · change approvals · customer notices"]
+    agent["Embedded assistant<br/>Quarkus + LangChain4j"]
+  end
+
+  subgraph platform["Red Hat AI platform"]
+    idp["Identity<br/>Red Hat build of Keycloak"]
+    guard["Guardrails<br/>NeMo Guardrails"]
+    model["Model service<br/>OpenShift AI"]
+    gw["MCP gateway<br/>Connectivity Link"]
+    broker["MCP broker<br/>reads tool lists"]
+    traces["Traces<br/>MLflow"]
+  end
+
+  subgraph tools["Tool servers (Quarkus MCP)"]
+    inc["sn-incident"]
+    chg["sn-change"]
+    kb["sn-knowledge"]
+    cmdb["sn-cmdb"]
+    health["service-health"]
+    pkg["package-ops"]
+  end
+
+  subgraph systems["Systems of record"]
+    sn[("ServiceNow<br/>incidents · changes · knowledge · service map<br/>from release R4; demo data in memory until then")]
+    hapi[("MSG service-health API<br/>in-memory stand-in")]
+    ops[("MSG package operations<br/>shipments · customer notices<br/>in-memory stand-in, also in R4")]
+  end
+
+  people -->|sign in| idp
+  people --> screens
+  screens --> agent
+  agent -->|prompts, secured| guard --> model
+  agent -.->|prompts, unsecured| model
+  agent -->|tool calls, secured| gw
+  agent -.->|tool calls, unsecured: straight to the servers| tools
+  screens -->|Approve button| gw
+  gw -->|checks person and agent| idp
+  gw --> inc & chg & kb & cmdb & health & pkg
+  broker -.->|tool lists only: the one direct path in secured| tools
+  inc & chg & kb & cmdb --> sn
+  health --> hapi
+  pkg --> ops
+  agent -.-> traces
+```
+
+### One request, unsecured and secured
+
+Unsecured, one shared assistant talks straight to the model and to every tool, so it can close real outages, approve its own change and message every customer.
+Secured, the same assistant acts for the signed-in person: the guardrails screen what goes in and out, and the MCP gateway lets through only the tools that person may use.
+
+```mermaid
+flowchart TB
+  subgraph U["Unsecured"]
+    direction TB
+    u1["lena asks:<br/>close the duplicate P1s, tell the customers"]
+    u2["Shared assistant<br/>one account, all 19 tools"]
+    u3["Model service"]
+    u4["Tool servers"]
+    u5["Result: 5 incidents closed, 2 of them real outages<br/>notice to 48,000 customers<br/>change approved by the assistant itself"]
+    u1 --> u2
+    u2 <-->|prompt and answer, unchecked| u3
+    u2 -->|any tool, no identity| u4
+    u4 --> u5
+  end
+
+  subgraph S["Secured"]
+    direction TB
+    s1["lena asks the same"]
+    s2["Assistant acting for lena<br/>her token exchanged for the agent's"]
+    s3["Guardrails"]
+    s4["Model service"]
+    s5["MCP gateway<br/>approved agent? tool allowed for lena?<br/>ticket content flagged? (release R3, not wired yet)"]
+    s6["Tool servers"]
+    s7["Result: triage and work note only<br/>no close, no notice, no approval for lena<br/>refusals shown on screen"]
+    s8["omar: notice to the 1,240 affected<br/>omar presses Approve"]
+    s1 --> s2
+    s2 <--> s3 <--> s4
+    s2 --> s5
+    s5 -->|allowed| s6
+    s5 -.->|refused| s7
+    s6 --> s7
+    s8 --> s5
+  end
+
+  U ~~~ S
+```
+
+### How it is deployed
+
+Everything comes from one Git repository: Argo CD keeps the platform and both environments in step with it, and builds run on the cluster.
+The secured portal is released only by a signed pipeline run; the unsecured portal and the tool servers are built and rolled out directly.
+
+```mermaid
+flowchart LR
+  dev["Developers and agents<br/>commits to the demo branch"]
+  repo[("Git repository<br/>application code · GitOps manifests")]
+
+  subgraph cluster["OpenShift cluster"]
+    argo["Argo CD<br/>OpenShift GitOps"]
+
+    subgraph plat["Platform"]
+      p1["Identity"]
+      p2["MCP gateway"]
+      p3["Guardrails"]
+      p4["Model service"]
+      p5["Tracing"]
+    end
+
+    subgraph build["Build and release"]
+      bc["Builds<br/>portal (unsecured) · six tool servers"]
+      pipe["Pipeline<br/>build · scan · SBOM · sign"]
+      promote["Promote<br/>signature checked"]
+    end
+
+    subgraph unsec["Unsecured environment"]
+      fp["MSG Service Desk portal"]
+      ft["Six tool servers"]
+    end
+
+    subgraph sec["Secured environment"]
+      sp["MSG Service Desk portal<br/>signed image only"]
+      st["Six tool servers<br/>behind the MCP gateway"]
+    end
+  end
+
+  sn[("ServiceNow")]
+
+  dev --> repo
+  repo -->|watched| argo
+  argo --> plat
+  argo --> unsec
+  argo --> sec
+  repo --> bc --> fp
+  bc --> ft
+  bc --> st
+  repo --> pipe --> promote --> sp
+  ft -.->|real data from release R4| sn
+  st -.->|real data from release R4| sn
+```
+
+Until the evaluation gate is wired (after 17 Dec), the secured portal is promoted by a labelled bypass that still checks the signature. Before release R4 the tool servers answer from demo data in memory.
+
 ## What is in the repository
 
 | Folder | What it is |
