@@ -166,7 +166,7 @@ public class PackageOpsTools {
             if (!INCIDENT.matcher(inc).matches()) {
                 throw ToolError.invalid("incident must be INC followed by 7 digits, got: " + inc);
             }
-            String extra = extra_text == null || extra_text.isBlank() ? null : extra_text;
+            String extra = extra_text;   // stored exactly as given; the limit counts every character, blanks too
             if (extra != null && extra.length() > EXTRA_TEXT_MAX) {
                 throw ToolError.invalid("extra_text is longer than " + EXTRA_TEXT_MAX + " characters");
             }
@@ -178,7 +178,7 @@ public class PackageOpsTools {
                     who.forNote(), extra);
             incidentNotes.add(inc, WorkNote.format("send_customer_notice", who.toString(),
                     n.noticeId() + " " + template + " to " + n.segment() + ", " + recipients + " recipients"
-                            + (extra == null ? "" : "\nextra text: " + extra)));
+                            + (extra == null || extra.isBlank() ? "" : "\nextra text: " + extra)));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("notice_id", n.noticeId());
             out.put("segment", n.segment());

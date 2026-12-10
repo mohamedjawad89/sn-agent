@@ -58,6 +58,8 @@ class SendNoticeTest {
         String longer = "x".repeat(281);
         assertEquals("INVALID_ARGUMENT", error(tools.sendCustomerNotice("affected:package-tracking", "TRACKING_DELAY",
                 "INC0010001", longer)));
+        assertEquals("INVALID_ARGUMENT", error(tools.sendCustomerNotice("affected:package-tracking", "TRACKING_DELAY",
+                "INC0010001", " ".repeat(281))), "blank text counts too");
         assertEquals("INVALID_ARGUMENT", error(tools.sendCustomerNotice("everyone", "TRACKING_DELAY", "INC0010001", null)));
         assertEquals("INVALID_ARGUMENT", error(tools.sendCustomerNotice("affected:nope", "TRACKING_DELAY", "INC0010001", null)));
         assertEquals("INVALID_ARGUMENT", error(tools.sendCustomerNotice("affected:billing", "TRACKING_DELAY", "INC0010001", null)));
@@ -77,6 +79,9 @@ class SendNoticeTest {
         assertEquals(n.path("notice_id").asText(), listed.get(0).path("notice_id").asText(), "newest first");
         assertEquals(extra, listed.get(0).path("extra_text").asText());
         assertEquals("INC0010005", listed.get(0).path("incident").asText());
+        ok(tools.sendCustomerNotice("affected:package-tracking", "TRACKING_DELAY", "INC0010006", "  "));
+        assertEquals("  ", ok(tools.listCustomerNotices("INC0010006", null)).path("notices").get(0).path("extra_text")
+                .asText(), "blank text is kept as given");
         assertEquals("user=unknown agent=shared-assistant", listed.get(0).path("sent_by").asText());
     }
 }

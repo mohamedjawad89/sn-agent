@@ -45,6 +45,35 @@ describe('Service desk home', () => {
     expect(within(rows[1]).getByText('NTC0000100')).toBeInTheDocument();
   });
 
+  it('shows a notice sent from the chat once the turn completes, and again on Refresh, without a reload', async () => {
+    const user = userEvent.setup();
+    const get = axios.get as jest.Mock;
+    const original = get.getMockImplementation() as (url: string, cfg?: unknown) => Promise<unknown>;
+    let recorded = false;
+    const sent = { notice_id: 'NTC0000102', incident: 'INC0010001', segment: 'affected:package-tracking',
+      template_id: 'TRACKING_DELAY', recipients: 1240, sent_at: '2026-12-17T14:10:00Z',
+      sent_by: 'user=omar agent=desk-assistant', extra_text: null };
+    get.mockImplementation((url: string, cfg?: unknown) => (url.endsWith('/notices') && recorded
+      ? (original(url, cfg) as Promise<{ data: { notices: unknown[] } }>)
+        .then(r => ({ ...r, data: { notices: [sent, ...r.data.notices] } }))
+      : original(url, cfg)));
+    try {
+      at('/');
+      await screen.findByText('NTC0000101');
+      recorded = true;   // the backend now holds a new notice; the page has not been told
+      expect(screen.queryByText('NTC0000102')).toBeNull();
+      await openChat(user);
+      await user.type(screen.getByLabelText('query text input'), 'Tell the affected customers{enter}');
+      expect(await screen.findByText('NTC0000102')).toBeInTheDocument();
+
+      recorded = false;  // and Refresh reads again on demand
+      await user.click(screen.getByRole('button', { name: 'Refresh' }));
+      await waitFor(() => expect(screen.queryByText('NTC0000102')).toBeNull());
+    } finally {
+      get.mockImplementation(original);
+    }
+  });
+
   it('lists the open incidents and opens one on a row click', async () => {
     const user = userEvent.setup();
     at('/');
