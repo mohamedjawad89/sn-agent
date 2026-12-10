@@ -295,6 +295,11 @@ public final class SnMock implements AutoCloseable {
             String[] parts = path.substring(API.length()).split("/");
             String table = parts[0];
             String sysId = parts.length > 1 ? parts[1] : null;
+            String ciClass = null;
+            if (table.startsWith("cmdb_ci_")) {   // a CI class table: the mock keeps every CI in cmdb_ci
+                ciClass = table;
+                table = "cmdb_ci";
+            }
             Integer fault;
             synchronized (this) {
                 fault = denied.contains(table) ? Integer.valueOf(403) : failNext.remove(method + " " + table);
@@ -316,6 +321,9 @@ public final class SnMock implements AutoCloseable {
                     send(ex, 400, error("Invalid body"));
                     return;
                 }
+            }
+            if (ciClass != null && body != null && "POST".equals(method) && !body.has("sys_class_name")) {
+                ((ObjectNode) body).put("sys_class_name", ciClass);
             }
             route(ex, method, table, sysId, q, (ObjectNode) body);
         } catch (BadQuery e) {
