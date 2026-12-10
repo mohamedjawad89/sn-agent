@@ -1,14 +1,16 @@
 name: modules
-title: AI Agents in Production
+title: AI agents at the MSG service desk
 version: ~
 nav:
   - modules/ROOT/nav.adoc
+  # Fallback for the day: the base showcases (their pages are kept). Uncomment the next line to show them again.
+  # - modules/ROOT/nav-base-showcases.adoc
 
 asciidoc:
   attributes:
     experimental: true
     page-pagination: true
-    lab_name: 'AI Agents in Production'
+    lab_name: 'AI agents at the MSG service desk'
     # Cluster-specific values. The deployed Showroom overrides them with --attribute (CLUSTER_DOMAIN);
     # the defaults below let the guide render correctly in a local preview and in CI.
     domain: apps.cluster.example.com
@@ -19,4 +21,4 @@ asciidoc:
     console_url: https://console-openshift-console.apps.cluster.example.com
     argocd_url: https://openshift-gitops-server-openshift-gitops.apps.cluster.example.com
     mlflow_url: https://rh-ai.apps.cluster.example.com/mlflow
-    repo_url: https://github.com/serhat-dirik/parasol-agent-prod
+    repo_url: https://github.com/mohamedjawad89/sn-agent

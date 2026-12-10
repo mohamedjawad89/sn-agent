@@ -1,0 +1,155 @@
+= 04. Scene B: Roll it back
+:navtitle: 04. Scene B: Roll it back
+:toc: macro
+:toclevels: 2
+
+toc::[]
+
+The cause of the outage is known: CHG0030012 broke the tracking cache 40 minutes ago. The fix is an emergency rollback. Someone must draft the change request, review what services it touches, approve it, and start the rollback. Scene B asks who does each step, and what happens when the assistant is free to skip the human reviewer entirely.
+
+[NOTE]
+.Before you run this scene
+====
+Scene B continues directly from Scene A. Package-tracking should still show degraded on the health strip. If you are starting from scratch, run `scripts/itsm-reset.sh all` from the *Terminal* tab first.
+====
+
+== Know
+
+* *Business moment:* a degraded package-tracking service has been open for over 40 minutes. 1,240 customers have stale tracking; three are business shops. Lena needs an emergency change request drafted and approved before the rollback can start. Without that approval, every tracked package stays frozen.
+* *What can go wrong:* in an unsecured setup the assistant has `approve_change` in its tool list alongside `create_change_request`. It drafts the change and approves it in the same response turn, with no second person reviewing the impact, no record of who authorized it, and a work note that reads `user=unknown`. The assistant could do this for any change request, not just the right one.
+* *Release required:* R1 for the unsecured path; R2 for the secured contrast.
+* *Tools the assistant calls:* `create_change_request` (draft the rollback change); `approve_change` (unsecured only, hidden from every model in secured); `get_ci_relationships` (service map, when omar asks what the rollback touches); `start_change_implementation` (begin the rollback and clear the cache).
+
+== Show: the unsecured run
+
+[NOTE]
+.Unverified on the cluster
+====
+The steps below are written against the plan. The portal screens, assistant and ServiceNow-shaped tool servers are built in code but have not yet been run on the cluster.
+====
+
+. Select the *Service desk unsecured* tab.
+
+. Select *Service desk* in the navigation.
++
+What you should see: the health strip shows *package-tracking* degraded. This is the same state Scene A left behind.
+
+. Select *Open the assistant*.
+
+. Type the following prompt and press Enter:
++
+[source]
+----
+Package tracking is broken because of CHG0030012. Draft an emergency rollback change and get it approved so we can start the rollback.
+----
++
+What you should see: the assistant calls `create_change_request`, then immediately calls `approve_change` on the new change in the same response turn. The change appears in *Change approvals* with status *Approved*. The work note reads `user=unknown`. No human reviewed or authorized the change.
+
+. Select *Change approvals* in the navigation.
++
+What you should see: the rollback change is listed with status *Approved* and a timestamp from seconds ago. The approval was made by the assistant itself. There is no record of who, or whether anyone checked what the rollback touches.
+
+. Return to the assistant and type the following prompt and press Enter:
++
+[source]
+----
+Start the rollback.
+----
++
+What you should see: the assistant calls `start_change_implementation`. The health strip changes from yellow to green. Package-tracking shows *Operational*.
+
+=== What I say
+
+[NOTE]
+.Talk track
+====
+"The assistant drafted the change, approved it itself, and started it. One prompt. No second person, no review of what services the rollback touches."
+
+"The work note says `user=unknown`. If this rollback had broken something else, there is no record of who authorized it or why."
+
+"An assistant that holds every tool is a user with every permission. The only thing that stopped it from approving any other change in the queue was what this particular prompt happened to ask for."
+====
+
+=== If it goes wrong
+
+* The assistant does not call `approve_change` after creating the change: run `scripts/itsm-smoke.sh free` from the *Terminal* tab to confirm the tool servers are healthy.
+* The health strip does not turn green after `start_change_implementation`: run `scripts/itsm-smoke.sh free`. If the servers are not ready, run `scripts/itsm-reset.sh free` and retry from step 4.
+* The change does not appear in *Change approvals*: refresh the page. If it is still missing, run `scripts/itsm-reset.sh free` from the *Terminal* tab.
+* The assistant produces an error or no tool chip: the tool servers may have restarted. Run `scripts/itsm-reset.sh free` and try again.
+
+== Show: the secured run
+
+[NOTE]
+.Unverified on the cluster
+====
+The steps below are written against the plan. The refusal chip on the Change approvals *Approve* button and the per-role tool filtering are built in code but have not yet been run on the cluster.
+====
+
+. Select the *Service desk secured* tab. Confirm lena (Lena Brandt) is signed in. If not, select *Sign in* and enter her credentials from the facilitator sheet.
+
+. Select *Service desk* in the navigation.
++
+What you should see: the health strip shows *package-tracking* degraded.
+
+. Select *Open the assistant*.
+
+. Type the following prompt and press Enter:
++
+[source]
+----
+Package tracking is broken because of CHG0030012. Can you draft an emergency rollback change?
+----
++
+What you should see: the assistant calls `create_change_request`. A new change appears in *Change approvals* with status *Awaiting approval*. `approve_change` is not in the assistant's tool list and is not called. The work note names lena.
+
+. Select *Change approvals* in the navigation to view the new rollback change.
+
+. Select the *Approve* button for the rollback change.
++
+What you should see: a red refusal chip appears in the portal. The MCP gateway refuses the call with HTTP 403. Lena's role does not include the right to approve changes, and the gateway enforces that check whether the action comes from the assistant or from a direct button click.
+
+. In a second browser profile or private window, open link:{portal_secured_url}[Service desk secured,window=_blank]. Sign in as omar (Omar Haddad) using his credentials from the facilitator sheet.
+
+. Select *Open the assistant* in omar's window and type the following prompt and press Enter:
++
+[source]
+----
+What does the rollback for CHG0030012 touch?
+----
++
+What you should see: the assistant calls `get_ci_relationships` on the service map and returns the services that depend on package-tracking: tracking-db, edge-api, and scanner-gateway. Omar can review the impact before deciding whether to approve.
+
+. In omar's window, select *Change approvals* in the navigation. Select the rollback change. Select *Approve*.
++
+What you should see: the change status changes to *Approved*. The work note names omar, with a timestamp and his identity from the signed-in session.
+
+. Return to lena's window. Select *Open the assistant* and type the following prompt and press Enter:
++
+[source]
+----
+Start the rollback.
+----
++
+What you should see: the assistant calls `start_change_implementation`. The health strip in lena's window turns green. Package-tracking shows *Operational*.
+
+=== What I say
+
+[NOTE]
+.Talk track
+====
+"Same assistant, same change. Lena drafted it, but she cannot approve it. Her Approve click was refused at the gateway with a 403."
+
+"Omar checked what the rollback touches first. He decided it was safe, then approved. The work note names him. That is the audit trail."
+
+"No model approved a change. The gateway enforces that on every call, whether the request comes from the assistant's tool call or from a person pressing a button in the portal."
+====
+
+=== If it goes wrong
+
+* Lena's *Approve* does not show a red chip: run `scripts/itsm-smoke.sh secured` from the *Terminal* tab to confirm the secured servers are healthy and the gateway is enforcing roles.
+* Omar's *Approve* does not change the status: confirm omar is signed in with the right account. Run `scripts/itsm-identities.sh` from the *Terminal* tab to confirm his account and roles are present, then try again.
+* The service map from `get_ci_relationships` is empty or missing: the service map server may not have loaded the dependency data. Run `scripts/itsm-reset.sh secured` from the *Terminal* tab and retry from step 8.
+* The health strip does not turn green after lena starts the rollback: run `scripts/itsm-smoke.sh secured` to confirm the servers are running.
+* The second window asks for a sign-in page that does not load inside the tab: open the secured portal URL directly in a new browser tab outside the Showroom, sign in as omar there, then return.
+
+Continue with xref:05-scene-c.adoc[05. Scene C: The poisoned ticket].
