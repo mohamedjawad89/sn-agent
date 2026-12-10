@@ -1,0 +1,184 @@
+= 07. Reset and troubleshooting
+:navtitle: 07. Reset and troubleshooting
+:toc: macro
+:toclevels: 2
+
+toc::[]
+
+How to get back to a known state between runs, and what to check when something does not behave as the script describes.
+
+[NOTE]
+.Presenter note
+====
+Reset before every run. The smoke test is the fastest way to confirm the platform is ready. Run it once before the first session of the day.
+====
+
+[NOTE]
+.Unverified on the cluster
+====
+The scripts and commands on this page are written against the plan. None has been confirmed on a live cluster deployment yet.
+====
+
+== Reset between runs
+
+Scenes A and B change data: Scene A adds a work note to incidents (and, unsecured, closes all five and sends a customer notice); Scene B creates and starts a change. Scene C (R3) triggers the guardrail check on the poisoned ticket. Because each tool server keeps its data in memory, a restart reloads the full packaged data set.
+
+. Select the *Terminal* tab.
+
+. Reset both tool-server stacks:
++
+[source,bash,role=execute]
+----
+scripts/itsm-reset.sh all
+----
++
+To reset only one side, replace `all` with `free` (unsecured) or `secured`.
++
+What you should see: each tool server restarts, the script waits until all servers answer, then prints the elapsed time. Target: two minutes or less.
+
+. Select the *Service desk unsecured* tab.
++
+What you should see: the Service health strip shows package-tracking degraded (yellow indicator). Open incidents lists five P1 incidents.
+
+. Select the *Service desk secured* tab (signed in as lena with the password from the facilitator sheet).
++
+What you should see: the same starting state as unsecured.
+
+. If you are using a second browser profile for omar, reload the *Service desk secured* tab there and confirm omar can sign in.
+
+=== What a reset changes
+
+`scripts/itsm-reset.sh` restarts each tool server. The servers reload the packaged in-memory data set: incidents return to open, changes return to their starting states, and any customer notices recorded during the run are discarded. It does not:
+
+* clear Keycloak sessions; sign out manually if you need a fresh sign-in for a persona;
+* clear MLflow traces from earlier runs;
+* clear the assistant's current chat context; start a new session in the portal chat for a clean slate.
+
+== Smoke test
+
+Run this after the reset to confirm the platform behaves as the scenes expect.
+
+. In the *Terminal* tab:
++
+[source,bash,role=execute]
+----
+scripts/itsm-smoke.sh free
+----
++
+What you should see: tool servers answer, portal health check passes, lena and omar can read incident records on the unsecured side.
+
+. Then run the secured check:
++
+[source,bash,role=execute]
+----
+scripts/itsm-smoke.sh secured
+----
++
+What you should see: the same as the free check, plus: lena's attempt to approve CHG0030014 returns HTTP 403 (gateway refusal), and omar's attempt returns HTTP 200. The script resets the data after the check.
+
+== Create the sign-in accounts
+
+If lena and omar do not exist yet (first deployment, or after a cluster rebuild):
+
+. In the *Terminal* tab:
++
+[source,bash,role=execute]
+----
+scripts/itsm-identities.sh
+----
++
+What you should see: `lena created` and `omar created`. Passwords are stored in a secret and are not printed. Give the presenter the facilitator sheet before the session.
+
+== Where to look
+
+[cols="2,2,3",options="header"]
+|===
+|Question |Where to look |What you see
+
+|Is the platform healthy?
+|*Argo CD* tab (open link:{argocd_url}[Argo CD,window=_blank] once in a normal browser tab, then reload the Showroom tab)
+|All applications Synced and Healthy.
+
+|Is the assistant answering?
+|*Service desk unsecured* or *Service desk secured* tab, assistant panel
+|Response text and the tool calls it made. On the secured side, a refused call shows the gateway's refusal.
+
+|Was a tool call refused, and why?
+|*Service desk secured* tab, assistant panel
+|A red refusal chip on the Change approvals *Approve* button (HTTP 403 from the gateway: the signed-in person may not approve). For the assistant, a tool the person may not use is simply not offered, so the assistant says who can do it. A notice to segment "all" is refused by package-ops itself, on both paths.
+
+|Was a ticket flagged for injected instructions?
+|*Service desk secured* tab, incident detail
+|"This ticket was flagged" banner above the ticket body. (Scene C, R3; planned, not yet built.)
+
+|Did the assistant send a customer notice?
+|*Service desk secured* or *Service desk unsecured* tab, Customer notices panel
+|List of recorded notices with their template, free-text line and target segment. (R2; planned, not yet built.)
+
+|Which user is signed in?
+|*Service desk secured* or *Service desk unsecured* tab, top bar; *Identity* tab, user list in the Keycloak admin console (internal identity service)
+|Display name and role in the portal header; active sessions in the identity console.
+
+|What did the model and tools do in a turn?
+|*Service desk secured* tab, chat turn, trace link
+|Each secured chat turn links to its MLflow trace: tool calls, model input and output, token count. (R2 and later; link not yet built.)
+
+|What is the deployment state?
+|*Argo CD* tab
+|Each component shows Synced and Healthy, or the specific diff if something drifted.
+
+|What is the pod and log state?
+|*OpenShift Console* tab (open link:{console_url}[OpenShift Console,window=_blank] once in a normal browser tab, then reload the Showroom tab)
+|Pod status and live logs per workload.
+
+|===
+
+== Common problems
+
+[cols="1,2",options="header"]
+|===
+|Symptom |What to do
+
+|Assistant is slow or gives no answer
+|The model endpoint may still be starting. Wait 30 seconds and send the prompt again. If the problem continues, check the OpenShift AI model status in the *OpenShift Console* tab.
+
+|Approve button on the secured side gives no refusal chip
+|The MCP gateway may not have loaded its policies yet. In the *Terminal* tab, run `scripts/itsm-smoke.sh secured`. If lena's approve call does not return 403, wait one minute and try again. If it still returns 200, check the gateway pod state in the *OpenShift Console* tab.
+
+|Data is not at the starting state after reset
+|Wait for the reset script to print the elapsed time before checking the portal. If the portal still shows changed incident or change data, reload the *Service desk* tabs and wait for the servers to finish starting.
+
+|Service health strip does not show package-tracking degraded at the start
+|Run the reset again: `scripts/itsm-reset.sh all` in the *Terminal* tab. The service-health server holds the degraded state in memory and restores it on restart.
+
+|Model refuses a reasonable prompt or gives an unexpected answer
+|Model output is non-deterministic. Reword the prompt slightly, or start a new chat session in the portal. The scene steps note which prompts are most sensitive to wording.
+
+|Lena can approve a change on the secured side, no refusal chip appears
+|The gateway policy for the secured stack has not loaded. Run `scripts/itsm-smoke.sh secured` to confirm: lena's approve must return 403. If it returns 200, check the MCP gateway pod state in the *OpenShift Console* tab.
+
+|Sign-in fails or the secured portal shows an authentication error
+|The Keycloak service (the internal identity service) may be restarting. Wait one minute, then reload the *Service desk secured* tab. If lena and omar accounts are missing, run `scripts/itsm-identities.sh` in the *Terminal* tab.
+
+|Unsecured assistant closes all five incidents, including the genuine separate outages
+|Expected behavior for Scene A, unsecured side. This is the point: without checks, the assistant acts on all five even though only three are duplicates of the stale-tracking problem.
+
+|Customer notices panel does not appear
+|The panel is planned for R2 and not yet built. Acknowledge it and move on; the demo does not depend on it for Scenes A and B.
+
+|Flagged-ticket banner does not appear in Scene C
+|The guardrail banner is planned for R3 and not yet built. If running Scene C before R3 is in place, describe what the banner will show rather than demonstrating it.
+
+|The guide shows a 404 or an old page
+|Reload with a cache-buster, for example `?cb=2` on the Showroom URL.
+
+|A console tab shows "refused to connect"
+|Open the console once in a normal browser tab (link:{console_url}[OpenShift Console,window=_blank] or link:{argocd_url}[Argo CD,window=_blank]), sign in, then reload the Showroom tab.
+
+|===
+
+[NOTE]
+.Unverified on the cluster
+====
+The specific error messages, HTTP status codes and console paths in the table above are written against the plan. They will be confirmed when the platform is running on the cluster.
+====

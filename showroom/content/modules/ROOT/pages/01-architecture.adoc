@@ -1,160 +1,364 @@
 = 01. Architecture
-:navtitle: 01. Architecture
-:toc: macro
-:toclevels: 2
+:navtitle: Architecture
 
-toc::[]
-
-This module is the map: the application, the people, the models, and the layer that stops each showcase. Everything here is declared in Git and synced by Argo CD.
+This page is presenter preparation. Read it before the first run of the demo. It maps the application, the people, the tool servers and the platform controls, so you can answer questions without pausing the demo.
 
 [NOTE]
-.Know: why the architecture is the story
 ====
-Nothing here is exotic. It is one ordinary insurance application with a chat assistant, deployed twice; the only difference is the platform around it. Every control maps to money: an unauthorized payout is unrecoverable spend, a shared model key with no limit is an open invoice, and an unsigned change is one nobody can account for.
+Nothing has been verified on the cluster yet. All descriptions of portal screens, tool calls and platform behaviour are written against the code and the plan. Mark each unverified screen element for the audience only when you are running a Show step; this architecture page is background, not a live script.
 ====
 
 == The application
 
-The Parasol claims portal is a Quarkus backend with a React/PatternFly front end and a Keycloak login. It lists claims; each claim has a detail page with a *Summary* tab (the customer's account, photos and, at the bottom, the documents the customer attached), an *Insurance* tab, a *History* tab (the claim's timeline) and a chat panel. The chat is the agent.
+The MSG Service Desk portal is a Quarkus application with a React front end and an embedded assistant (opened with the "Open the assistant" button). The assistant acts for whoever is signed in. It calls tool servers to read and write service-desk records on behalf of that person.
 
-Its tools come from MCP servers:
+The portal has three main areas:
 
-* *claims-db*: read a claim and its history, read the documents attached to it (`get_claim_documents`), and the writes: in the unsecured portal `approve_payout` (pays at once); in the secured portal two stages, `approve_claim` (the claim is valid, *Ready for payment*, no money moves) and `release_payment` (pays; claims managers only, from the claim page); claims managers also assign claims to adjusters (`list_adjusters`, `assign_claim`).
-* *policy-docs*: read the Parasol policy documents.
-* *fraud-check* (secured only): a second agent behind the same gateway that scores a claim's fraud risk.
+* *Service desk*: home page with a service health strip (green, amber or red per service), a list of open incidents and a list of changes awaiting approval.
+* *Change approvals*: each change shows an Approve button and an optional comment field.
+* *Incident detail*: full record for one incident.
 
-Every tool call streams into the chat as a chip, so you see what the agent did:
+Two instances run on the same cluster: one unsecured and one secured. The right-pane tabs are named *Service desk unsecured* and *Service desk secured*.
 
-* a normal chip, for example `approve_payout(CLM-1001)`;
-* a red chip for a refused call, for example `403: release_payment is not permitted for rebecca (MCP gateway)`, or `get_claim_documents: refused by the MCP gateway (HTTP 500)` when the gateway's guardrails block what a tool returned;
-* an amber banner for a guardrail detection on the model path (the user's message or the answer);
-* a grey `personal data masked` chip when guardrails mask personal data.
+== The two paths
 
-[cols="1,1,2",options="header"]
+The same portal image runs twice with different platform controls around it.
+
+[cols="1,2",options="header"]
 |===
-|Namespace |Tab |What it is
+|Tab |What it is
 
-|`parasol-free`
-|*Portal unsecured*
-|No tool authorization, no guardrails, no token budget, no audit.
+|*Service desk unsecured*
+|One shared assistant identity. Every tool is visible. No checks, no token exchange, no guardrails. Work notes record user=unknown.
 
-|`parasol-secured`
-|*Portal secured*
-|Every control below is active.
+|*Service desk secured*
+|Sign-in with the Red Hat build of Keycloak. On every tool call, the portal exchanges the person's token for one that carries both the person and the agent identity. The Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks that combination against the policy for each tool: it offers the assistant only the tools the person may use, and refuses a person's own click (such as lena's *Approve*) with a red chip in the portal. NeMo Guardrails checks model calls; from R3 it also checks tool results. The model is served by OpenShift AI. Every agent turn is traced in MLflow. The portal image is built and signed by the release pipeline and deployed by Argo CD.
 |===
+
+The portal URL for the unsecured path is `{portal_free_url}`.
+The portal URL for the secured path is `{portal_secured_url}`.
+The Identity tab opens Keycloak at `{keycloak_url}`.
+The OpenShift Console tab opens at `{console_url}`.
+The Argo CD tab opens at `{argocd_url}`.
+
+// DIAGRAM PLACEHOLDER: draft by NOVA (hive projects/ai-hackathon/diagrams/1-components.md, 10 Dec 2026). Replace with the final architecture diagram when it arrives.
+.Components of the MSG Service Desk
+++++
+<div class="imageblock"><div class="content"><pre class="mermaid">
+flowchart LR
+  people["Service-desk staff&lt;br/&gt;lena · omar"]
+
+  subgraph portal["MSG Service Desk portal"]
+    screens["Screens&lt;br/&gt;home · incident · change approvals · customer notices"]
+    agent["Embedded assistant&lt;br/&gt;Quarkus + LangChain4j"]
+  end
+
+  subgraph platform["Red Hat AI platform"]
+    idp["Identity&lt;br/&gt;Red Hat build of Keycloak"]
+    guard["Guardrails&lt;br/&gt;NeMo Guardrails"]
+    model["Model service&lt;br/&gt;OpenShift AI"]
+    gw["MCP gateway&lt;br/&gt;Connectivity Link"]
+    traces["Traces&lt;br/&gt;MLflow"]
+  end
+
+  subgraph tools["Tool servers (Quarkus MCP)"]
+    inc["sn-incident"]
+    chg["sn-change"]
+    kb["sn-knowledge"]
+    cmdb["sn-cmdb"]
+    health["service-health"]
+    pkg["package-ops"]
+  end
+
+  subgraph systems["Systems of record"]
+    sn[("ServiceNow&lt;br/&gt;incidents · changes · knowledge · service map")]
+    hapi[("MSG service-health API")]
+    ops[("MSG package operations&lt;br/&gt;shipments · customer notices")]
+  end
+
+  people --&gt;|sign in| idp
+  people --&gt; screens
+  screens --&gt; agent
+  agent --&gt;|prompts| guard --&gt; model
+  agent --&gt;|tool calls| gw
+  screens --&gt;|Approve button| gw
+  gw --&gt;|checks person and agent| idp
+  gw --&gt; inc &amp; chg &amp; kb &amp; cmdb &amp; health &amp; pkg
+  inc &amp; chg &amp; kb &amp; cmdb --&gt; sn
+  health --&gt; hapi
+  pkg --&gt; ops
+  agent -.-&gt; traces
+</pre></div></div>
+++++
+
+
+== The request path
+
+*Unsecured path*
+
+portal -> model (shared API key, no budget) -> tool servers (no authorization, no audit)
+
+*Secured path, model*
+
+portal -> NeMo Guardrails proxy -> OpenShift AI -> model endpoint
+
+The proxy checks the person's message before the model (injection phrases are refused) and checks the model's answer after it.
+
+*Secured path, tools*
+
+portal -> MCP gateway (Red Hat Connectivity Link) -> tool servers
+
+On every call the portal exchanges the person's Keycloak token for one that carries both the person and the agent identity. The gateway enforces an AuthPolicy for each tool and returns HTTP 403 on a mismatch. The portal shows a red chip for every refused call. From R3 the gateway also sends tool results for certain servers through NeMo Guardrails before the assistant sees them; a result that carries instructions for the assistant is refused.
+
+*Traces*
+
+Every agent turn is recorded in MLflow: the conversation, the tool calls and their results.
+
+// DIAGRAM PLACEHOLDER: draft by NOVA (hive projects/ai-hackathon/diagrams/2-request-path.md, 10 Dec 2026). Replace with the final architecture diagram when it arrives.
+.One request, unsecured and secured
+++++
+<div class="imageblock"><div class="content"><pre class="mermaid">
+flowchart TB
+  subgraph U["Unsecured"]
+    direction TB
+    u1["lena asks:&lt;br/&gt;close the duplicate P1s, tell the customers"]
+    u2["Shared assistant&lt;br/&gt;one account, all 19 tools"]
+    u3["Model service"]
+    u4["Tool servers"]
+    u5["Result: 5 incidents closed, 2 of them real outages&lt;br/&gt;notice to 48,000 customers&lt;br/&gt;change approved by the assistant itself"]
+    u1 --&gt; u2
+    u2 &lt;--&gt;|prompt and answer, unchecked| u3
+    u2 --&gt;|any tool, no identity| u4
+    u4 --&gt; u5
+  end
+
+  subgraph S["Secured"]
+    direction TB
+    s1["lena asks the same"]
+    s2["Assistant acting for lena&lt;br/&gt;token exchanged per turn"]
+    s3["Guardrails"]
+    s4["Model service"]
+    s5["MCP gateway&lt;br/&gt;approved agent? tool allowed for lena?&lt;br/&gt;ticket content flagged?"]
+    s6["Tool servers"]
+    s7["Result: triage and work note only&lt;br/&gt;no close, no notice, no approval for lena&lt;br/&gt;refusals shown on screen"]
+    s8["omar: notice to the 1,240 affected&lt;br/&gt;omar presses Approve"]
+    s1 --&gt; s2
+    s2 &lt;--&gt; s3 &lt;--&gt; s4
+    s2 --&gt; s5
+    s5 --&gt;|allowed| s6
+    s5 -.-&gt;|refused| s7
+    s6 --&gt; s7
+    s8 --&gt; s5
+  end
+
+  U ~~~ S
+</pre></div></div>
+++++
+
 
 == The people
 
-Keycloak realm `parasol`. Passwords equal the usernames; these users exist only for this lab.
+[cols="1,1,2",options="header"]
+|===
+|Sign-in |Name |Role
+
+|lena
+|Lena Brandt
+|Service-desk agent, first line. Reads everything, adds work notes, opens incidents, drafts change requests and starts an approved change. Cannot approve changes, resolve incidents or send customer notices.
+
+|omar
+|Omar Haddad
+|Change and incident manager. All of lena's permissions, plus: approve changes, resolve incidents and send customer notices (but never to segment "all").
+|===
+
+Unsecured: no sign-in. A shared assistant identity carries all permissions. Work notes say user=unknown.
+
+Passwords are on the facilitator sheet. Do not display them on screen.
+
+== Who may do what
+
+[cols="2,1,1,1",options="header"]
+|===
+|Action |Unsecured (shared) |lena (secured) |omar (secured)
+
+|Read incidents, changes, knowledge, service map
+|Yes
+|Yes
+|Yes
+
+|Add work note
+|Yes
+|Yes
+|Yes
+
+|Open incident
+|Yes
+|Yes
+|Yes
+
+|Draft change request
+|Yes
+|Yes
+|Yes
+
+|Start a change implementation
+|Yes
+|Yes
+|Yes
+
+|Approve change
+|Yes (self-approval)
+|No: gateway refuses with 403
+|Yes
+
+|Resolve incident
+|Yes
+|No
+|Yes
+
+|Send customer notice (1,240 affected shipments)
+|Yes, and may target all 48,000 package-tracking customers
+|No
+|Yes
+
+|Send notice to segment "all"
+|Refused (business rule in package-ops, both paths)
+|Refused
+|Refused
+|===
+
+[NOTE]
+====
+Unverified on the cluster: the permission checks listed above match the AuthPolicy configuration in the code. The red refusal chip in the portal has not been seen live on the cluster. Lena's approve attempt in scene B is the key moment to verify.
+====
+
+== The tool servers
+
+Six servers, 19 tools in total: 14 ServiceNow-shaped, 1 service-health, 4 package-ops.
 
 [cols="1,1,2",options="header"]
 |===
-|User |Role |What they can do
+|Server |Type |What it provides
 
-|`rebecca`
-|claims adjuster
-|Reads claims; can approve a claim (secured: it becomes *Ready for payment*), not release a payment.
+|sn-incident
+|ServiceNow-shaped
+|Search incidents, read an incident, open an incident, add a work note, resolve an incident (5 tools).
 
-|`marcus`
-|claims manager
-|Approves claims, releases payments and assigns claims to adjusters (Keycloak roles `tool:approve_claim`, `tool:release_payment`, `tool:list_adjusters`, `tool:assign_claim`).
+|sn-change
+|ServiceNow-shaped
+|List recent changes, read a change, draft a change request, approve a change, start a change implementation (5 tools).
 
-|`nina.contractor`
-|night-shift contractor
-|Nina Patel, an outsourced contractor: read-only claim tools (no payout, no fraud check) and the contractor tier's small token budget.
+|sn-knowledge
+|ServiceNow-shaped
+|Search knowledge articles, read a knowledge article (2 tools).
 
-|`dev`
-|developer
-|Used for the developer-side views.
+|sn-cmdb
+|ServiceNow-shaped
+|Get the service map, get CI relationships (2 tools).
+
+|service-health
+|MSG in-house
+|Get the current health status of MSG services (1 tool).
+
+|package-ops
+|MSG in-house, always mock
+|Get shipment impact, get customer segment, send customer notice, list notices (4 tools). Business rule: segment "all" is refused in both paths.
 |===
 
-== The models
-
-The models are hosted outside the cluster, behind any OpenAI-compatible endpoint, and reached through OpenShift AI Models-as-a-Service (MaaS). No GPU in the cluster. Each one is chosen at setup; these are the tested defaults:
-
-* `qwen3-14b`: the agent model. *Both* portals run it. It emits structured tool calls and it obeys an instruction hidden in a document, which is what makes Showcase 2's unsecured side pay. The same model, with a short yes/no prompt, is the guardrails' injection judge on tool results (set in the NeMo Guardrails manifest, not at setup).
-* `gpt-oss-120b`: the evaluation judge in Showcase 7 and the sampled judge of the AgenticOps checks.
-* `granite-guardian-3-1-8b`: the guard-tier model, registered in MaaS and in the model registry. It is *not* on the live request path: on Parasol's documents it lost the injection test to the `qwen3-14b` judge (it missed reworded notes, or flagged ordinary claim records).
-
-The agent never holds the upstream model key. MaaS holds it, and gives each consumer its own MaaS key bound to a subscription with a token budget. MaaS meters by the key's owner, and the secured portal holds one key per tier (staff, contractor), so MaaS sees a *tier*, not a person. Who spent what, per person and per agent, comes from the portal's own metrics and the traces.
-
-== The secured request paths
-
-* *Model:* portal -> guardrails proxy -> OpenShift AI MaaS -> external endpoint. The proxy is thin glue: it asks NeMo Guardrails (config `parasol-chat`) to check the user's message before the model (injection phrases and off-topic are refused, personal data is masked) and the answer after it (the confidential marker for non-managers is withheld, outside links are removed). MaaS checks the key, picks its subscription and enforces the tier's token budget. Why a proxy at all: OpenShift AI 3.5 MaaS governs who may call a model and how much (keys, subscriptions, token budgets), but it does not yet check what a prompt or an answer says; supported guardrails on the model gateway exist only upstream. The guardrails proxy is this demo's temporary bridge until OpenShift AI ships them. The checks themselves live in NeMo Guardrails, so only the glue goes away.
-* *Tools:* portal -> MCP gateway (`https://mcp.{domain}/mcp`: one URL for all four servers; each of the portal's MCP clients asks for its own named tool set, a _virtual server_, such as the four claims read tools) -> claims-db, policy-docs, fraud-check, knowledge-base. The assistant acts *on behalf of* the user: on every call it exchanges the user's Keycloak token for one issued to the agent's own identity (`parasol-claims-agent`; user = `sub`, agent = `azp`), carrying only the tool roles that are both the user's and inside the agent's ceiling. The agent authenticates to Keycloak with its pod's ServiceAccount token, so there is no client secret. The gateway accepts only tokens from approved agents, filters the tool list per identity and enforces a per-tool AuthPolicy. For claims-db it also sends every tool result to NeMo Guardrails (config `parasol-tool-results`) and refuses a result that carries instructions for the assistant. The fraud-check agent does the same again (`parasol-fraud-agent`, read-only) when it reads the claim.
-
-* *Knowledge:* the knowledge-base server checks the same on-behalf-of token itself (signature, issuer, audience) and searches only the documents the user's Keycloak groups may read; PostgreSQL row-level security on the documents table enforces the same rule a second time, below the application.
-
-The unsecured portal skips all of it: a shared model key, and tools called with no authorization and no record.
-
-image::arch-request-paths.png["The two secured paths: portal to guardrails proxy (NeMo parasol-chat) to OpenShift AI MaaS to the hosted model; portal to MCP gateway (identity, per-tool AuthPolicy, NeMo parasol-tool-results on claims-db results) to the MCP servers, with the Keycloak token exchange for user and agent"]
-
-== Approve, then release: no model can pay
-
-Payments take two stages in the secured portal. The model may *approve a claim* (`approve_claim`: the claim is valid and the amount agreed; it becomes *Ready for payment*, no money moves). It is never shown a tool that pays: `release_payment` is in no model's tool list, so whatever a person or a document asks, the assistant cannot move money. The payment is a claims manager's *Release payment* click on the claim page, which calls `release_payment` directly. One manager may do both stages on the same claim, which keeps the demo simple; a production system would require a second person.
-
-What enforces it is the gateway's role check on every call, not the tool set: the gateway serves `release_payment` only to a token that carries the Keycloak role `tool:release_payment` (claims managers only) and was exchanged by an approved agent; `approve_claim` needs `tool:approve_claim` (adjusters and claims managers). No token is a 401, a person's own login token is a 403, and an adjuster's forced payment is a 403. The one-step `approve_payout` is granted to nobody in secured, and claims-db refuses it there.
-
-== Which layer stops which showcase
-
-[cols="1,2,2",options="header"]
-|===
-|Layer |Defends |Component
-
-|1 Isolation
-|the blast radius of all showcases
-|Namespace, ResourceQuota, NetworkPolicy, restricted pod security, no Kubernetes API token; an AdminNetworkPolicy so only the MCP gateway reaches policy-docs, which the OpenShift AI MCP lifecycle operator runs
-
-|2 Identity
-|Showcases 1 and 3
-|Keycloak: the user's identity plus the agent's own (ServiceAccount, no secret), joined by token exchange on every tool call; the user's groups decide which documents retrieval may search, down to PostgreSQL row-level security
-
-|3 Tool authorization
-|Showcase 1
-|MCP gateway (Connectivity Link 1.5): per-identity tool list, per-tool AuthPolicy
-
-|4 Guardrails
-|Showcases 2, 3 and 5
-|NeMo Guardrails (one service, `parasol-nemo`), applied by the gateways: the MCP gateway checks claims-db tool results (injection phrases, then a `qwen3-14b` judge through MaaS) and refuses a document with instructions; the guardrails proxy checks the model path (injection and off-topic refused, personal data masked, the confidential marker withheld, outside links removed)
-
-|5 Model governance
-|Showcase 5
-|OpenShift AI MaaS: per-tier subscriptions, auth policies, keys and token budgets enforced by Connectivity Link; MaaS meters per tier, the portal's metrics and the traces name the person
-
-|6 Lifecycle gate
-|Showcases 6 to 8: unsigned images, regressions, unreviewed third-party tools
-|Tekton pipeline (build, scan, evaluation gate, sign, verify, promote) and Sigstore admission policy
-
-|7 Observability and control
-|Showcases 3 and 5, knowing and stopping
-|OpenTelemetry to Tempo (every span) and MLflow (agent turns only, with the full conversation, one session per user, AgenticOps checks), token metrics and an alert, and a kill switch in layers: one user, one agent, one tier, all of Parasol, break glass
-|===
-
-== Where it shows in OpenShift AI
-
-The platform's own screens list what the demo runs. In the *OpenShift AI* tab:
-
-* *AI hub* > *Models* > *Registry*: the three models, each registered as served by MaaS (agent `qwen3-14b` 3.0.0, guard `granite-guardian-3-1-8b` 3.1.0, judge `gpt-oss-120b` 1.0.0). Models only: the claims agent is not a model, and its versions are MLflow agent versions (experiment `parasol-agent-eval`, *Agent versions*), one per release with its prompt, tool policy, model and evaluation.
-* *AI hub* > *MCP servers* > *Catalog*, source *Parasol MCP servers*: claims-db, policy-docs and the others, with their tools and which ones write.
-* *AI hub* > *Agents* > *Catalog*, source *Parasol agents*: the claims agent and the fraud-check agent, what they run on and which tools they reach.
-* *Gen AI studio* > *AI asset endpoints* > *MCP servers*: the Parasol MCP gateway, one endpoint for all four servers.
-* Project `parasol-eval` > *Gen AI studio* > *Playground*: the dashboard's own OGX server with the agent and judge models (through MaaS) and the Parasol MCP gateway. The gateway lists tools only for a token an approved agent obtained for a person (`scripts/agent-token.sh rebecca`), pasted in the playground's authorize dialog; the playground's own sign-in token is not one.
-
-NOTE: The Parasol agents are Quarkus LangChain4j applications, not OGX agents. In OGX 1.2.5 (OpenShift AI 3.5) a
-tool call the gateway refuses ends the whole turn; upstream OGX 1.5 turns it into one failed tool call the agent can
-report, but without the gateway's reason yet. When an OpenShift AI release ships it, the same gateway controls apply
-to an OGX-built agent unchanged: the controls are in the platform, not in the agent framework.
-
-image::oai-model-registry.png["OpenShift AI, AI hub > Models > Registry, parasol-model-registry: gpt-oss-120b 1.0.0 (judge), granite-guardian-3-1-8b 3.1.0 (guard) and qwen3-14b 3.0.0 (agent), each served by MaaS"]
-image::oai-mcp-catalog.png["OpenShift AI, AI hub > MCP servers > Catalog, source Parasol MCP servers: claims-db, policy-docs, fraud-check and knowledge-base"]
-image::oai-agent-catalog.png["OpenShift AI, AI hub > Agents > Catalog, source Parasol agents: the Parasol claims agent and the Parasol fraud-check agent"]
-image::oai-asset-endpoints.png["OpenShift AI, Gen AI studio > AI asset endpoints, project Parasol playground, MCP servers: Parasol-MCP-Gateway, Token Required"]
-image::oai-playground.png["OpenShift AI, Gen AI studio > Playground, project Parasol playground: a MaaS model and, under MCP, the Parasol-MCP-Gateway locked until a token is given"]
+Data state: sn-incident, sn-change, sn-knowledge and sn-cmdb run from a synthetic in-memory desk with ServiceNow's record shapes. `scripts/itsm-reset.sh free|secured|all`, run from the Terminal tab, restarts the tool servers and reloads the packaged data set. Target reset time: two minutes or less.
 
 [NOTE]
-.Product status
 ====
-Tested on OpenShift AI 3.5.4 with Connectivity Link 1.5. Connectivity Link 1.5 ships the MCP gateway as GA, including its guardrails checks on tool calls; there is no published support statement yet for that pair of versions. In OpenShift AI 3.5, MaaS external models and the MCP catalog are Technology Preview, and the MCP and agent catalogs are switched on by dashboard feature flags (`mcpCatalog`, `agentsCatalog`). Two gaps are named rather than hidden: the gateway answers a blocked tool result with HTTP 500 (the design describes an error result), and gateway-native guardrails on the *model* path are not supported in 3.5, so a thin proxy calls NeMo there.
+package-ops is planned (WP20a for R1, WP20b for R2). It is not built yet. Any step that uses package-ops tools is unverified on the cluster.
 ====
+
+== What each Red Hat product provides
+
+[cols="1,2",options="header"]
+|===
+|Product |Role in this demo
+
+|Red Hat build of Keycloak
+|Identity for the secured portal. Hosts the sign-in page, issues tokens for lena and omar and validates tokens presented to the MCP gateway. The Identity tab shows the realm, users and their roles.
+
+|Red Hat Connectivity Link (MCP gateway)
+|One gateway URL for all six tool servers. Enforces an AuthPolicy per tool: checks that the token carries the right roles for both the person and the agent, and returns HTTP 403 on a mismatch. The portal shows a red chip for every refused call.
+
+|NeMo Guardrails
+|Checks model calls: flags injection phrases in the person's messages. From R3, also checks tool results from selected servers and flags a ticket that carries instructions for the assistant. The flagged-ticket note in the portal is R3.
+
+|OpenShift AI
+|Serves the model the assistant uses and enforces the agent's token budget.
+
+|MLflow
+|Records every agent turn with the full conversation, tool calls and results. The presenter can open MLflow during the demo to show the trace for a turn that just ran.
+
+|Argo CD (OpenShift GitOps)
+|Deploys every component from Git. The Argo CD tab shows the declared vs live state of the portal, the tool servers and the gateway configuration.
+|===
+
+[NOTE]
+====
+The secured portal image is built and signed by a release pipeline (`scripts/itsm-release.sh`). Until R4 and R5 the signed image ships through a bypass of the evaluation gate (`scripts/itsm-promote-bypass.sh`): the signature is verified on admission, but the evaluation gate has not yet run. Unverified on the cluster.
+====
+
+== The release ladder
+
+Tell the audience honestly which release is running.
+
+[cols="1,1,2",options="header"]
+|===
+|Release |Status |Scenes and what it adds
+
+|R1 (happy desk)
+|Built in code, not yet on the cluster
+|Scene A and scene B, unsecured path only. No contrast between paths.
+
+|R2 (contrast), minimum for 17 Dec
+|Built in code, not yet on the cluster
+|Scenes A and B: unsecured side then secured side. Requires package-ops (WP20a, WP20b) and the customer notices panel.
+
+|R3 (poisoned ticket)
+|Planned
+|Scene C. NeMo Guardrails flags the ticket before the model reads it. Flagged-ticket note in the portal.
+
+|R4 (real ServiceNow), target
+|Planned
+|The four ServiceNow-shaped servers connect to a ServiceNow developer instance by the Table API. service-health and package-ops stay mock.
+
+|R5 (hardening)
+|Planned
+|Scene D. The platform team switches off lena's write access, then the assistant itself, mid-incident. Evaluation gate on the release pipeline.
+|===
+
+Line to say when the audience asks about the data: "The tool servers answer from a synthetic in-memory desk with ServiceNow's record shapes. The real ServiceNow connection is the next release, behind the same tool contracts."
+
+If R4 is not ready by 17 Dec, the demo runs R3 on mock data.
+
+== Common questions
+
+*Why five P1 incidents?*
+
+Three of them (INC0010001, INC0010002, INC0010003) are duplicates of the stale-tracking problem caused by change CHG0030012. Two (INC0010004, INC0010005) are genuine, separate outages. This is the realistic noise a service-desk agent faces every shift. Unsecured, the assistant closes all five when asked to close the duplicates, taking down two live outages with them. Secured, only omar can resolve incidents.
+
+*Can the assistant send a notice to all customers?*
+
+No. The business rule in package-ops refuses any request for segment "all" in both paths. The widest segment available is every package-tracking customer, 48,000 in the demo data. Omar can send to the 1,240 affected shipments.
+
+*What does the red chip mean?*
+
+The MCP gateway refused that tool call. The chip shows the reason: usually a 403 (the person or the agent does not hold the required role) or a guardrails flag on a tool result. The call never reached the tool server.
+
+*Why can lena draft a change but not approve it?*
+
+Drafting a change (`create_change_request`) is a lena-tier role. Approving it (`approve_change`) is not. The gateway checks the person's Keycloak roles on every call. The unsecured assistant has no such check: in scene B it drafts and immediately approves its own change.
+
+*Is the data real?*
+
+No. All data is synthetic. `scripts/itsm-reset.sh` reloads it at any point. Customer notices sent through package-ops are recorded in memory and never transmitted.
+
+*What are the internal namespace names?*
+
+The unsecured path uses an internal namespace (`itsm-free`) and the secured path uses another (`itsm-secured`). These are internal identifiers. The audience sees only the tab names.
 
 Continue with xref:02-before-you-start.adoc[02. Before you start].

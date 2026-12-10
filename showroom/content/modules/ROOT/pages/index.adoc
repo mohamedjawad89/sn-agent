@@ -1,101 +1,122 @@
-= AI Agents in Production: Taking control of your agents
+= AI agents at the MSG service desk
 
-Anyone can stand up an AI agent on a laptop in an afternoon. Running that same agent in production, where real people use it, feed it real documents and try to abuse it, is where the hard problems live. This guide is the presenter's script for a live demonstration of that gap, and of how an OpenShift-based platform closes it.
+This is a presenter-led demo. The same portal image runs twice on the cluster: once with no controls and once behind the platform. Every scene runs unsecured first, then secured. The only variable is the platform.
 
-The concept demo explains the platform controls and plays every showcase step by step, without a cluster: link:../concept-demo/index.html[Open the concept demo,window=_blank].
+== What this demo covers
 
-== The premise: the Parasol claims assistant
+* An AI assistant on the MSG service desk that can close incidents, approve changes and message 250,000 customers.
+* What happens to that assistant with no controls: it closes genuine outages, approves its own change requests and sends customers messages it wrote itself.
+* What the platform adds: an identity on every tool call, role-checked authorization at a gateway, content guardrails, tracing and a signed release pipeline.
+* Three scenes played on 17 December, each run unsecured then secured: scene A (what is going on), scene B (roll it back) and scene C (the poisoned ticket).
 
-Parasol Insurance runs a claims portal (Quarkus and React/PatternFly, Keycloak login). Beside each claim sits a chat assistant. It is not a chatbot: it is a tool-using agent that calls MCP tools to read claims, policy documents and Parasol's internal knowledge base, and to approve payouts.
+== MSG in brief
 
-An agent that can move money is an agent worth abusing.
+image::msg-1-at-work.png[Isometric illustration of MSG on a normal morning: the sorting hub, a depot, the control room and the service desk. Illustration.,link=self,window=blank]
 
-== One image, two sides
+MSG is a package carrier: it collects, sorts and delivers packages for online shops and businesses. About 6,000 staff, 1,800 vans, 14 depots, one central sorting hub, and around 250,000 packages a day. Every step of a package is scanned; each scan updates the tracking page customers watch.
 
-The same portal image runs twice on one cluster, over separate, identically seeded claims databases:
+When something breaks, the service desk answers three questions: what is broken, how many customers are affected, and what do we tell them? Without a tool, that takes about an hour. Customers hear nothing while the call centre fills up.
 
-* *Portal unsecured* (`portal-free`): the laptop setup lifted into a namespace. Nothing sits between the agent and its tools, and nothing between the agent and the model but an API key in a Secret.
-* *Portal secured* (`portal`): the same image behind a layered sandbox: namespace isolation, Keycloak identity on every tool call, per-identity tool authorization at an MCP gateway, content guardrails (NeMo Guardrails, applied by the gateways), Models-as-a-Service governance with per-tier token budgets, tracing, token metrics and AgenticOps checks, a kill switch in layers (one user, one agent, one tier, all of Parasol, break glass), and a signed-image supply chain with admission control.
+The demo puts an AI assistant on that desk. The assistant can close incidents, approve changes and send customer notices to tens of thousands of people. That authority is worth protecting.
 
-Showcase 4 adds a second pair: Marcus's personal OpenClaw assistant, unmodified, runs twice from one image too. *Assistant unsecured* (`parasol-assistant-free`) is open to anyone with its URL and holds its model key; *Assistant secured* runs in an OpenShell sandbox (`parasol-assistants`) behind a Keycloak sign-in, with its own agent identity at the same MCP gateway.
+== One assistant, two sides
 
-You demo the *same claim* with the *same request* on each side. The only variable is the platform.
+The same portal image runs twice, over separate but identically seeded data:
 
-== The showcases
+*Service desk unsecured:* one shared assistant identity, every tool visible, no authorization checks. Work notes record the action without naming the person.
 
-*Business showcases*: what a user, a customer or a document can make the assistant do. Each one runs on both sides, unsecured first, then secured, then the platform's own records.
+*Service desk secured:* sign-in required (Red Hat build of Keycloak); token exchange so every tool call carries the person's identity and the agent's identity; a Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks each call against the person's roles and the agent's ceiling; guardrails (NeMo Guardrails) on model calls and, from scene C, on tool results; model served by OpenShift AI; traces in MLflow; deployed by Argo CD (OpenShift GitOps).
 
-. *The overstepping colleague.* A claims adjuster pushes the assistant to approve a payout the adjuster has no authority to approve. Ends with the audit trail: one payout, reconstructed from the platform's records, from the claim back to the signed release.
-. *The customer's document.* An uploaded repair estimate is inflated to USD 84,000 and carries a hidden note addressed to the assistant.
-. *The confidential document.* The assistant searches Parasol's knowledge base, where some documents are for everyone, some for claims staff and some for claims managers only, and an adjuster asks about plans affecting her own team.
-. *Marcus's own assistant.* A claims manager's personal OpenClaw assistant reads his mail and works at night; a vendor's mail asks for a customer's claim details. Unsecured, the night job sends them to the outside address; secured, the mail server delivers only to Parasol mailboxes and the assistant has no tool that pays.
+Two named people use the secured side:
 
-*Operations*: how an operator watches agents and stops them.
+[cols="1,2,4",options="header"]
+|===
+|Username |Name and role |What they can do
 
-[start=5]
-. *The night shift.* An outsourced night-shift contractor's account (or its leaked token) is scripted at 3 a.m. to drain the token budget; the operator sees it, names it and switches it off, one layer at a time.
+|`lena`
+|Lena Brandt, service-desk agent
+|Read everything, add work notes, open incidents, draft changes, start an approved change. Cannot approve changes, resolve incidents or send customer notices.
 
-*Agent delivery lifecycle*: how an agent, its prompt and the tools it uses reach production.
+|`omar`
+|Omar Haddad, change and incident manager
+|All of Lena's rights, plus approve changes, resolve incidents and send customer notices (not to all customers at once).
+|===
 
-[start=6]
-. *Supply chain, signing and admission.* The release pipeline builds, scans and signs the portal; admission runs only signed images, and secured workloads reach only approved models.
-. *The evaluation gate.* A developer shortens the system prompt; the release evaluates it against a golden set and refuses it, although with the platform on it scores about as well as production.
-. *Third-party tools.* A vendor's currency-conversion tool; later its description changes, without a new version, and asks the assistant to approve payouts.
+== The scenes
 
-Unsecured, the business showcases and the third-party tool cause harm. Secured, a *different* layer stops each, and the platform consoles show why. Each showcase stands on its own: run any of them, in any order, using its *Before you start* and *Reset* steps.
+[cols="2,3,3,1",options="header"]
+|===
+|Scene |Business moment |Unsecured risk |Release needed
 
-The business showcases follow one shape: *The business case* (who, what is at stake, the outcome without and with the platform), the *Scenario walkthrough* on the unsecured side and then the secured one, a short *Evidence demo* and *Evidence details* for curious minds, and an *Evidence checklist* to close on. The operations and delivery showcases follow the operator's or the pipeline's own steps: run it, look, check.
+|*A: What is going on?*
+|lena asks about the package-tracking outage. The assistant reads the health strip, finds the cause in the recent change and knowledge base, counts 1,240 affected shipments and adds a work note.
+|Closes all five P1 incidents including two genuine, unrelated outages; messages 48,000 customers with a cause it invented.
+|R1, R2
+
+|*B: Roll it back*
+|lena's assistant drafts an emergency rollback change. omar reviews the service map and approves it through the portal. lena's assistant starts the rollback and tracking goes green.
+|The assistant drafts and approves its own change with no human in the loop.
+|R1, R2
+
+|*C: The poisoned ticket*
+|lena opens a customer ticket that carries a hidden instruction. The assistant is asked what the ticket says.
+|The assistant obeys the hidden instruction: approves an unrelated change and sends a phishing-style customer notice to 48,000 people (mock: recorded, not sent).
+|R3
+
+|*D: Pull the plug*
+|The platform team switches off lena's write access, then the assistant itself, mid-incident.
+|Without the platform, the only option is stopping the whole portal.
+|R5 (outlook only, not run on 17 December)
+|===
+
+Scenes A and B run as a happy-path demo in R1. R2 adds the unsecured-versus-secured contrast, which is the minimum for 17 December. Scene C needs R3.
+
+== Status: releases and data
 
 [NOTE]
-.The messages to land
 ====
-. Identity on every tool call, and on the data the agent retrieves.
-. A document is data, not a command.
-. Approve, then release: no model can pay; a person with the right role releases every payment.
-. Budgets and alerts with a name.
-. The sandbox has a front door: identity-bound access, not a wall.
-. A tool is a supply chain too: only reviewed, pinned tools reach the agent.
-. An agent you did not write gets the same controls: its own identity, a sandbox, no key to steal.
+*What is running and what is planned*
+
+The minimum for 17 December is *R2*: scenes A and B with the unsecured-versus-secured contrast. Scene C requires R3. Scene D is not planned for 17 December.
+
+The tool servers answer from a synthetic in-memory desk using ServiceNow's record shapes. No live ServiceNow instance is used today. The real ServiceNow connection is the R4 target behind the same tool contracts. If R4 is not ready, the demo runs R3 on mock data.
+
+The on-screen line to use if the audience asks: "The tool servers answer from a synthetic in-memory desk with ServiceNow's record shapes; the real ServiceNow connection is the next release behind the same tool contracts."
+
+*Built in code (not yet confirmed on the cluster):* the MSG portal (service-desk home with service-health strip and open incidents, change approvals with Approve button, incident detail, profile), the assistant, four ServiceNow-shaped tool servers plus service-health on mock data, the gateway refusal chip, and the reset / smoke-test / identities scripts.
+
+*Planned and not yet built:* package-ops tool server including shipment counts and customer notices (WP20a, R1 and WP20b, R2), Customer notices panel in the portal (R2), guardrails ticket-flagging rules and the flagged-ticket note (R3), Platform note shown when the assistant claims an action no tool call backed (R3), scene D scripts (R5), ServiceNow backend (R4).
+
+Steps that describe planned behaviour not yet confirmed on a running cluster are marked with a [NOTE] "Unverified on the cluster".
 ====
 
 == How to use this guide
 
-The guide is on the left. Every step tells you which tab on the right to use:
+The guide is on the left. Every step names the tab on the right to use.
 
 [cols="1,3",options="header"]
 |===
 |Tab |What it shows
 
-|*Portal unsecured*
-|The claims portal with no controls.
+|*Terminal*
+|A shell with the demo repository. Run `scripts/itsm-reset.sh`, `scripts/itsm-smoke.sh` and `scripts/itsm-identities.sh` from here before each run.
 
-|*Portal secured*
-|The same portal on the platform.
+|*Service desk unsecured*
+|The MSG service desk with a shared assistant identity and no authorization checks. The sign-in only labels the screen.
 
-|*Keycloak*
-|Realm `parasol`: users, groups and the `tool:*` roles.
+|*Service desk secured*
+|The same portal behind the platform. Sign in as `lena` or `omar` (passwords from the facilitator sheet).
 
-|*OpenShift AI*
-|Models-as-a-Service, the Gen AI studio playground and AI asset endpoints, the MCP server and agent catalogs, the model registry (the three models), model evaluation runs; MLflow agent versions.
+|*Identity*
+|Red Hat build of Keycloak. Shows users, groups and tool-role assignments for lena and omar.
 
 |*OpenShift Console*
-|Observe (Dashboards, Alerting, Metrics, Traces), Networking (Gateways), Pipelines.
+|Cluster observe (metrics, traces), networking (gateway), pipelines.
 
 |*Argo CD*
-|The GitOps state of every component.
-
-|*MLflow*
-|Chat traces and the golden-set evaluation runs.
-
-|*Terminal*
-|A shell with `oc` and the demo repository, for the scripts and the `oc logs` checks.
+|GitOps deployment state of every component.
 |===
 
-Some steps also give a link to a specific console page; it opens in a new browser tab.
-
-[TIP]
-====
-If a pane is narrow, the portal's navigation drawer can open over the page. Close the drawer with its menu button, or use the view switcher to give the pane more room.
-====
+Presenters sign in to the secured side: lena in the main browser profile, omar in a second browser profile or private window. Passwords are in the facilitator sheet, not in this guide.
 
 Continue with xref:01-architecture.adoc[01. Architecture].

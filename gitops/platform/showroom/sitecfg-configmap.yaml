@@ -4,18 +4,19 @@ metadata:
   name: showroom-sitecfg
   namespace: parasol-showroom
 # Antora playbook for the build initContainer. Mirror of showroom/site.yml.
-# Keep in sync with showroom/site.yml.
+# Keep in sync with showroom/site.yml, except the content source: REPO_URL and REPO_REVISION here are
+# placeholders that the sitecfg init container (deployment.yaml) replaces from ConfigMap showroom-cluster.
 data:
   site.yml: |
     ---
     site:
-      title: 'AI Agents: From localhost to Production'
+      title: 'AI agents at the MSG service desk'
       start_page: modules::index.adoc
     content:
       sources:
-        - url: https://github.com/serhat-dirik/parasol-agent-prod
+        - url: REPO_URL
           start_path: showroom/content
-          branches: main
+          branches: REPO_REVISION
     ui:
       bundle:
         url: https://github.com/rhpds/rhdp_showroom_theme/releases/download/latest/ui-bundle.zip
@@ -31,6 +32,8 @@ data:
             <script defer src="{{{uiRootPath}}}/js/site.js"></script>
             <script defer src="{{{uiRootPath}}}/js/vendor/highlight.js"></script>
             <script defer src="{{{uiRootPath}}}/js/lightbox.js"></script>
+            <!-- Mermaid diagrams on the guide pages (passthrough <pre class="mermaid"> blocks), drawn in the browser. -->
+            <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"; mermaid.initialize({startOnLoad: true, theme: "neutral"});</script>
         - path: js/lightbox.js
           contents: |
             /*

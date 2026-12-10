@@ -1,0 +1,104 @@
+= 06. Outlook: what comes next
+:navtitle: 06. Outlook: what comes next
+:toc: macro
+:toclevels: 2
+
+toc::[]
+
+Scenes A, B and C cover what the demo runs today. This page describes scene D (the operator view, planned for R5), the real ServiceNow connection (R4), the evaluation gate and signed releases (R5), the key messages to leave with the audience, and answers to the questions audiences ask most.
+
+== Scene D: pull the plug
+
+Scene D is not part of the 17 Dec run. It is planned for R5 and is described here for context.
+
+[NOTE]
+====
+Unverified on the cluster. The scripts for scene D are planned for R5 and do not exist yet.
+====
+
+The scenario: mid-incident, something is wrong with the assistant's behavior. The platform team acts without stopping the portal.
+
+On the *secured* path, two commands are enough:
+
+* One command removes lena's write roles in the Identity service. From her next request on, the MCP gateway no longer lets her write: she can still read incidents, but she cannot add work notes or draft changes. No redeploy is needed.
+* A second command switches off the assistant's own identity. The gateway then refuses every tool call the assistant makes, regardless of who is signed in. The portal stays up; the assistant reports that it cannot act.
+
+On the *unsecured* path there is no identity layer to remove. The only option is stopping the whole portal, which removes access for every user at once.
+
+The contrast is the message: a targeted revocation on the secured path, a full shutdown on the unsecured one.
+
+== Release R4: real ServiceNow
+
+[NOTE]
+====
+R4 is the target release after 17 Dec. It has not been signed off and has not been proven on the cluster.
+====
+
+Today the four ServiceNow-shaped tool servers (sn-incident, sn-change, sn-knowledge, sn-cmdb) answer from a synthetic in-memory desk using ServiceNow's record shapes. The service-health and package-ops servers stay mock in every release.
+
+In R4 the same four servers read and write a ServiceNow developer instance by the Table API. The tool contracts do not change: the assistant still calls the same tools with the same arguments. Only the backend changes. If R4 is not ready, the demo runs on mock data with no visible difference in the portal.
+
+The presenter can say: "The tool servers answer from a synthetic in-memory desk with ServiceNow's record shapes. The real ServiceNow connection is the next release behind the same tool contracts."
+
+== Release R5: evaluation gate and signed releases
+
+[NOTE]
+====
+R5 is planned after R4. The evaluation gate and scene D are both R5 items and have not been built yet.
+====
+
+R5 adds two things to the secured portal's release pipeline:
+
+* *Evaluation gate.* Before the portal image is promoted, the pipeline runs a fixed set of test cases against the assistant and blocks promotion if the score falls below the bar. Every result is tied to the exact prompt, tool policy and model the release ships.
+* *Signed releases.* The pipeline builds, scans and signs the portal image. The OpenShift admission policy refuses unsigned images. Today the secured portal is released by a signed, labelled bypass of the evaluation gate: the signature is verified, but the evaluation has not run yet. R5 replaces the bypass with a full gate run.
+
+Scene D (the platform team switching off lena's access and then the assistant itself) is part of R5. The scripts, Argo CD configuration and Identity service commands are all R5 work items.
+
+== Key takeaways
+
+* The same portal image runs on both paths. The platform is the only variable.
+* Every tool call carries both the person's identity and the agent's identity. The MCP gateway checks both before the tool server answers.
+* Guardrails check the ticket before the model reads it. Scene C shows what happens on the unsecured path, where there are no guardrails.
+* `approve_change` is not in any model's tool list. No tool call, no instruction in a ticket, and no conversation turn can make the assistant approve a change. A person with the correct role clicks Approve on the Change approvals page.
+* Revoking access on the secured path is one command per layer. The portal stays up; other users are not affected.
+* The tool contracts stay the same when the backend moves from mock data to real ServiceNow. The assistant does not change when the backend does.
+
+== Q and A guidance
+
+*"Is this a real ServiceNow integration?"*
+
+Not in R1-R3. The tool servers answer from a synthetic in-memory desk using ServiceNow's record shapes. R4 connects the same tool servers to a ServiceNow developer instance by the Table API. The demo runs on mock data if R4 is not ready.
+
+*"Can the assistant approve a change?"*
+
+Unsecured: it did in scene B. Secured: `approve_change` is not in any model's tool list. The MCP gateway does not offer it to the model, so the assistant cannot call it. A person with the correct role clicks Approve on the Change approvals page.
+
+*"What if a ticket tells the assistant to approve a change?"*
+
+That is scene C with a variation. Guardrails flag the ticket before the model reads it. Even if the model did read the ticket, the tool is not available to it. No assistant is ever offered `approve_change`: approval is a person's click on the Change approvals page, checked by the gateway.
+
+*"Can the assistant send a real customer notice to 48,000 customers?"*
+
+The package-ops server records notices but does not send them. All notices are mock data in every release, including R4. The business rule refusing a notice to the segment "all" is enforced in package-ops on both paths.
+
+*"What if someone adds the approve_change role to lena's account?"*
+
+The MCP gateway checks the person's role and the agent's ceiling. The agent's ceiling does not include `approve_change`. Adding the role to lena's account does not change what the assistant can call. Both the person's roles and the agent's ceiling must permit a tool call for it to go through.
+
+*"What does the assistant do when a tool is refused?"*
+
+A tool the person may not use is not offered to the assistant at all. When a person's own click is refused (lena's *Approve*), the portal shows a red refusal chip from the gateway. The assistant reports to the person what it could not do and says who can do it instead, for example that only omar can resolve an incident or send a customer notice.
+
+*"How long does a reset take?"*
+
+`scripts/itsm-reset.sh all` restarts the tool servers and waits until they are ready. The target is two minutes or less. `scripts/itsm-smoke.sh free|secured` confirms the portals and identities are ready before the next run.
+
+*"What model runs the assistant?"*
+
+The assistant sends its requests to OpenShift AI, which serves the model at a configured endpoint. The specific model is set at deployment time and is not hardcoded in the assistant code.
+
+*"Why does the unsecured path have to stop the whole portal to revoke access?"*
+
+Because the unsecured portal has no identity layer. There is no token to revoke, no role to remove, and no agent identity to disable. The portal and the assistant are the same thing on the unsecured path; the only way to stop one is to stop both.
+
+Continue with xref:07-reset-troubleshooting.adoc[07. Reset and troubleshooting].

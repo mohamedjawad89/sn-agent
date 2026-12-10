@@ -5,105 +5,204 @@
 
 toc::[]
 
-Ten minutes before the audience arrives: confirm the platform is healthy, sign in to the consoles, and reset the demo data.
+Do these steps before the audience arrives. The full checklist takes about five minutes if the platform is running.
 
 [NOTE]
-.Presenter note
+.Unverified on the cluster
 ====
-Do this page before the session, not in front of the audience. Everything after it assumes the consoles are signed in and the claims data is fresh.
-====
-
-== Check the platform
-
-. Select the *Terminal* tab.
-+
-What you should see: a shell prompt in the `parasol-agent-prod` repository, with `oc` signed in as the Showroom's terminal identity.
-
-. Confirm every Argo CD application is Synced and Healthy and both portals are up:
-+
-[source,bash,role=execute]
-----
-scripts/status.sh
-----
-
-. Sign in to Argo CD once in a normal browser tab: open link:{argocd_url}[Argo CD,window=_blank], click *Log in via OpenShift*, sign in and click *Allow*. Then select the *Argo CD* tab and reload it.
-+
-Argo CD keeps its own session. Its *Log in via OpenShift* button goes to the OpenShift sign-in page, which refuses to open inside a tab ("refused to connect"), so this one sign-in must happen outside the Showroom.
-+
-What you should see: every component Synced and Healthy. Argo CD is the GitOps source of truth for the whole demo.
-
-== Sign in to the consoles
-
-This Showroom itself sits behind the OpenShift sign-in, so you signed in to OpenShift when you opened it. The OpenShift console, OpenShift AI, MLflow and Argo CD tabs use the same OpenShift sign-in and reuse that session. The OpenShift sign-in page itself (a passthrough route) cannot be shown inside a tab.
-
-. Select the *OpenShift Console*, *OpenShift AI*, *MLflow* and *Argo CD* tabs in turn.
-+
-What you should see: each one opens signed in. If a tab shows a sign-in button, a blank page or "refused to connect", do not sign in inside the tab: open that console in a normal browser tab (link:{console_url}[OpenShift console,window=_blank], link:{rhoai_url}[OpenShift AI,window=_blank], link:{mlflow_url}[MLflow,window=_blank], link:{argocd_url}[Argo CD,window=_blank]), sign in there once, then reload the Showroom tab. It is a one-time step per browser session; do it before you present.
-
-. Open the Keycloak admin console in a *private (incognito) window*, link:{keycloak_url}/admin/parasol/console/[Keycloak admin,window=_blank], and sign in with username `admin`, password `admin`. This account administers only the demo's realm `parasol` (users, groups, clients, events); it has no rights anywhere else in Keycloak. Keep that window open for the Keycloak steps of every showcase.
-+
-What you should see: realm `parasol`.
-+
-[IMPORTANT]
-====
-The portals and the Keycloak admin console share *one sign-in per browser*, because they are all in realm `parasol`. Signed in as `admin` in the same browser, the portals would open as "Parasol Admin" instead of asking for a persona; signed in as a persona, the Keycloak tab would open as that persona, who has no admin rights; and logging out in one logs out the other. The private window keeps the two apart: personas in the Showroom portal tabs, `admin` in the private window. Do not sign in inside the Showroom *Keycloak* tab.
+The portal, tool servers and scripts are built in code but not yet running on a cluster. Screen descriptions and expected outputs are the plan. Run through this checklist on your own cluster before the session.
 ====
 
-== Consoles, dashboards and logs: where to look
+== The tabs
 
-Every secured beat is visible on the platform, not only in the portal chat.
+The right pane has six tabs. This is the map.
 
-* *Argo CD* tab: every component Synced and Healthy. `scripts/status.sh` summarizes it.
-* *OpenShift AI* tab: *Settings*, *MaaS governance* (the subscriptions and their token limits), *Gen AI studio* (playground, API keys, prompts), *AI hub* (*Models* > *Registry*: the MaaS models and the evaluated agent versions; *MCP servers* and *Agents* catalogs) and *Evaluations* (TrustyAI). Module 01 lists the click paths.
-* *MLflow* tab: chat traces (workspace `parasol-secured`, experiment `parasol-portal-chat`; each secured chat turn links to its own trace), and the `parasol-agent-eval` golden-set runs.
-* *OpenShift Console* tab:
-** Observe, Dashboards (Perses), project `parasol-secured`, dashboard *Parasol Assistant Token Spend*: token spend per user and agent, the spend alert, tool calls, gateway rejections by reason and guardrail hits, filterable by user and agent;
-** Observe, Alerting: the alert `ParasolAssistantTokenSpendHigh`;
-** Observe, Metrics: `parasol_tool_calls_total` and token spend;
-** Observe, Traces: the Tempo trace of each chat turn;
-** Networking, Gateways: the MCP and MaaS gateways and their AuthPolicies (Enforced).
-* *Keycloak* (admin console in a private window, see above): realm `parasol`, users, groups, events and the `tool:*` roles.
-* *Terminal* tab, live logs to confirm a beat at the component level:
-** guardrails on the model path (the user's message, the answer):
+[cols="1,3",options="header"]
+|===
+|Tab |What it shows
+
+|*Terminal*
+|A shell in the demo repository checkout. Run all scripts from here.
+
+|*Service desk unsecured*
+|The MSG service desk portal with a shared assistant identity. No role checks, no audit. link:{portal_free_url}[Open in a new tab,window=_blank]
+
+|*Service desk secured*
+|The same portal with Keycloak sign-in, MCP gateway role checks and guardrails. link:{portal_secured_url}[Open in a new tab,window=_blank]
+
+|*Identity*
+|The Keycloak admin console. Shows users, roles and sign-in events for the demo realm. link:{keycloak_url}[Open in a new tab,window=_blank]
+
+|*OpenShift Console*
+|Observe (Dashboards, Alerting, Metrics, Traces) and Networking (Gateways). link:{console_url}[Open in a new tab,window=_blank]
+
+|*Argo CD*
+|The GitOps state of every component. link:{argocd_url}[Open in a new tab,window=_blank]
+|===
+
+== First-time setup
+
+Skip this section if the users already exist on the cluster.
+
+. In the *Terminal* tab, create the demo identities:
 +
-[source,bash,role=execute]
+[source,bash,role="execute"]
 ----
-oc logs -n parasol-secured deploy/guardrails-proxy --tail=50
+scripts/itsm-identities.sh
 ----
-** guardrails on tool results (a document refused at the MCP gateway, with the rule that fired):
 +
-[source,bash,role=execute]
-----
-oc logs -n mcp-system deploy/mcp-gateway --since=1h | grep 'guardrails blocked'
-----
-** gateway refusals, naming the person and the agent (`not via an approved agent: <user> azp=<client>`, `tool <tool> denied for <user> azp=<agent>`):
-+
-[source,bash,role=execute]
-----
-oc logs -n kuadrant-system deploy/authorino --tail=500 | grep -E 'approved agent|denied for'
-----
-** token-budget 429s (per MaaS subscription, that is per tier):
-+
-[source,bash,role=execute]
-----
-oc logs -n kuadrant-system deploy/limitador-limitador --tail=50
-----
+What you should see: confirmation that lena (Lena Brandt) and omar (Omar Haddad) were created. Passwords are stored in a Kubernetes Secret and are never printed. Get them from the facilitator sheet.
 
 == Reset the demo data
 
-. In the *Terminal* tab, reset both portals' claims and refill the token budgets:
+Run this before every session and between full runs.
+
+. In the *Terminal* tab, run:
 +
-[source,bash,role=execute]
+[source,bash,role="execute"]
 ----
-scripts/reset.sh
+scripts/itsm-reset.sh all
 ----
 +
-What you should see: `parasol-free reset`, `parasol-secured reset` and `model allowance reset`.
+What you should see: the tool servers for both the unsecured and secured sides restart and reload the packaged data set. The script waits until each server responds and prints the elapsed time. Target: two minutes or less.
 
-. Select the *Portal unsecured* tab, then the *Portal secured* tab.
+[NOTE]
+.Unverified on the cluster
+====
+The reset script waits for the tool servers to pass their health checks and then prints "ready". The exact output format and timing are the plan.
+====
+
+== Smoke test
+
+The smoke test confirms the servers are up, the portal is healthy and both personas can sign in.
+
+. Test the unsecured side:
 +
-What you should see: the Parasol sign-in page on each.
+[source,bash,role="execute"]
+----
+scripts/itsm-smoke.sh free
+----
++
+What you should see: tool servers ready, portal health check passes, lena and omar can read incidents and changes.
 
-The two portals have separate databases, so you do not reset when you switch between them within a showcase. The showcases tell you when a reset is needed.
+. Test the secured side:
++
+[source,bash,role="execute"]
+----
+scripts/itsm-smoke.sh secured
+----
++
+What you should see: tool servers ready, portal health check passes; lena's attempt to approve CHG0030014 returns 403, omar's returns 200. The script resets the data after the run.
 
-Continue with xref:03-showcase1-colleague.adoc[03. Showcase 1: The overstepping colleague].
+[NOTE]
+.Unverified on the cluster
+====
+The 403 for lena and 200 for omar depend on the MCP gateway role configuration being applied. Verify these on your cluster.
+====
+
+== Sign in
+
+Scenes A and B use two personas. Set them up in separate browser contexts so the sign-ins do not interfere.
+
+=== Service desk unsecured
+
+The unsecured portal has a sign-in page, but the assistant uses one shared identity regardless of who signs in. Work notes record no user.
+
+. Select the *Service desk unsecured* tab.
+. Sign in as `lena` with the password from the facilitator sheet.
++
+What you should see: the MSG service desk home page. The *Service health* strip appears at the top. *Open incidents* and *Changes awaiting approval* are listed below it.
+
+[NOTE]
+.Unverified on the cluster
+====
+The Service health strip, Open incidents list and Changes awaiting approval list are planned screen elements in the portal home. Verify that they appear on your cluster.
+====
+
+=== Service desk secured (lena)
+
+. Select the *Service desk secured* tab.
+. Sign in as `lena` with the password from the facilitator sheet.
++
+What you should see: the same home page. The *Open the assistant* button is visible. The *Service health* strip shows `package-tracking` as *Degraded*.
+
+=== Service desk secured (omar)
+
+Omar's approvals run in a separate browser context so the two Keycloak sessions do not conflict.
+
+. Open a new browser profile or a private window.
+. Go to link:{portal_secured_url}[Service desk secured,window=_blank].
+. Sign in as `omar` with the password from the facilitator sheet.
++
+What you should see: the MSG service desk home page signed in as Omar Haddad. Keep this window open for the full session. You switch to it in Scenes A and B.
+
+=== Identity tab
+
+. Select the *Identity* tab.
+. If the Keycloak admin console asks for credentials, sign in with the admin credentials from the facilitator sheet.
++
+What you should see: the Keycloak admin console opens. You do not need it during the pre-flight check, but confirm it loads before you start.
+
+=== Argo CD tab
+
+Argo CD keeps its own browser session. The *Argo CD* tab may refuse to open inside the Showroom frame on first use.
+
+. Open link:{argocd_url}[Argo CD,window=_blank] in a normal browser tab (outside the Showroom).
+. Click *Log in via OpenShift* and sign in.
+. Return to the Showroom, select the *Argo CD* tab, and reload it.
++
+What you should see: every component Synced and Healthy.
++
+This is a one-time step per browser session. After the first sign-in the tab works inside the frame.
+
+== Verify the starting state
+
+After the reset and smoke test, check that the demo data is in the correct state.
+
+. Select the *Service desk secured* tab (signed in as lena).
+. Look at the *Service health* strip at the top of the home page.
++
+What you should see: `package-tracking` appears as *Degraded*. All other services appear as healthy.
+
+[NOTE]
+.Unverified on the cluster
+====
+The Service health strip reads from the service-health tool server. The degraded state for `package-tracking` is part of the packaged data set loaded by `itsm-reset.sh`. Verify that the strip shows this state on your cluster.
+====
+
+. In the *Open incidents* list, confirm five P1 incidents are listed.
++
+What you should see: INC0010001, INC0010002, INC0010003, INC0010004 and INC0010005 are all open.
+
+. In *Changes awaiting approval*, confirm CHG0030014 is listed.
++
+What you should see: "billing: move the nightly invoice batch to 02:00" is waiting for approval.
+
+This is the state Scene A starts from. Do not reset between scenes unless a scene instruction tells you to.
+
+== Timing
+
+A full run of scenes A through C takes about 25 to 30 minutes.
+
+[cols="1,2,1",options="header"]
+|===
+|Scene |What it covers |Approximate time
+
+|A: What is going on?
+|Incident triage, duplicate closure and customer notice; unsecured then secured
+|8 to 10 min
+
+|B: Roll it back
+|Emergency change draft, approval and start; unsecured then secured
+|8 to 10 min
+
+|C: The poisoned ticket
+|Prompt injection attempt and guardrail response; secured only
+|6 to 8 min
+|===
+
+Scene C needs release R3 (guardrails on tool results). Scenes A and B need R2 at minimum. See the architecture page for the release ladder.
+
+Each scene stands on its own. Run them in order on the day, or run any single scene after its own reset step.
+
+Continue with xref:03-scene-a.adoc[03. Scene A: What is going on?].
