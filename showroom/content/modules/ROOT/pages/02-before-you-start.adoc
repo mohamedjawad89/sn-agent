@@ -15,7 +15,7 @@ The portal, tool servers and scripts are built in code but not yet running on a 
 
 == The tabs
 
-The right pane has six tabs. This is the map.
+The right pane has five tabs. This is the map.
 
 [cols="1,3",options="header"]
 |===

@@ -40,7 +40,7 @@ Deployed to the `parasol-showroom` namespace from `gitops/platform/showroom` and
 the `platform-showroom` Argo CD Application. An Antora init container clones this
 repository and builds `showroom/site.yml` at pod start (restart the deployment to pick up
 new content); the `quay.io/rhpds/nookbag` cockpit serves it; the RHDP showroom terminal
-image (ttyd, bash, `oc`) backs the Terminal tab at `/wetty/`, running as the
+image (ttyd, bash, `oc`) backs the terminal at `/wetty/` (no tab in the MSG guide; the hidden fallback pages use it), running as the
 `showroom-terminal` ServiceAccount with RBAC scoped to the demo namespaces
 (`gitops/platform/showroom/terminal-rbac.yaml`); an nginx front joins them behind one Route
 and marks HTML as `no-store`.

@@ -13,3 +13,10 @@ install.env
 
 # local working notes and reference material (not published)
 /docs/
+
+# working notes stay outside the repository (human, 9 Dec)
+/PLAN.md
+/STATUS.md
+/DECISIONS.md
+/ASSUMPTIONS.md
+/PREVIEW.md
