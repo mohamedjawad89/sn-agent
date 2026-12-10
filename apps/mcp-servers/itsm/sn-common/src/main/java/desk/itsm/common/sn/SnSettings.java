@@ -34,6 +34,9 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
         URI base = URI.create(url.endsWith("/") ? url.substring(0, url.length() - 1) : url);
         URI token = c.getOptionalValue("sn.token-url", String.class).filter(s -> !s.isBlank()).map(URI::create)
                 .orElse(URI.create(base + "/oauth_token.do"));
+        boolean allowHttp = c.getOptionalValue("sn.allow-http", Boolean.class).orElse(false);
+        requireHttps(base, "SN_URL", allowHttp);
+        requireHttps(token, "SN_TOKEN_URL", allowHttp);
         Auth auth = switch (c.getOptionalValue("sn.auth", String.class).orElse("oauth").trim().toLowerCase(Locale.ROOT)) {
             case "", "oauth" -> Auth.OAUTH;
             case "basic" -> Auth.BASIC;
@@ -57,6 +60,18 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
                 Optional.ofNullable(text(c, "sn.scope")), Duration.ofMillis(timeout), rows,
                 c.getOptionalValue("itsm.tag", String.class).filter(s -> !s.isBlank()).orElse(DEFAULT_TAG),
                 Optional.ofNullable(text(c, "sn.caller-id")), maps);
+    }
+
+    /**
+     * Credentials and tokens travel only over https. {@code SN_ALLOW_HTTP=true} lifts this for the local Table API
+     * mock in tests; never set it for an instance.
+     */
+    static void requireHttps(URI uri, String name, boolean allowHttp) {
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (scheme.equals("https") || (allowHttp && scheme.equals("http"))) {
+            return;
+        }
+        throw new IllegalStateException(name + " must be an https URL (SN_ALLOW_HTTP=true only for the local mock)");
     }
 
     private static String text(Config c, String name) {

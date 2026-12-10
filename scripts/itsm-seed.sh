@@ -6,7 +6,7 @@
 #        scripts/itsm-seed.sh --plan     print the records it would create (no network, no credentials)
 #
 # Environment (never echoed; nothing here is written to the repository):
-#   SN_URL                     instance base URL
+#   SN_URL                     instance base URL (https; SN_ALLOW_HTTP=true lifts that for the local mock only)
 #   SN_AUTH                    oauth (default) or basic (the stated fallback)
 #   SN_CLIENT_ID, SN_CLIENT_SECRET, SN_TOKEN_URL (default $SN_URL/oauth_token.do), SN_SCOPE (optional)
 #   SN_USER, SN_PASSWORD       only with SN_AUTH=basic
@@ -16,6 +16,8 @@
 #   SN_MAP_FILE                optional JSON overriding the value maps (same sections as the store's SnMaps)
 #   SN_KB_BASE                 optional sys_id of the demo knowledge base for the articles
 #
+# The manifest is written after every record (complete:false until the end), so a run that stops part way
+# leaves a manifest of what it did create: itsm-cleanup.sh --yes removes it, then seed again.
 # Order: CIs, relations, changes (and their approval rows), incidents, change parents, articles. One token is
 # fetched per run and sent as "Authorization: Bearer"; it lives in a private temp file removed on exit.
 # Incidents are written with impact and urgency (the instance derives priority) and a caller; changes with
@@ -110,6 +112,14 @@ sn_init() {
   [ -n "${SN_URL:-}" ] || die "SN_URL is not set"
   command -v jq >/dev/null || die "jq is required"
   SN_BASE="${SN_URL%/}"
+  local u
+  for u in "$SN_BASE" "${SN_TOKEN_URL:-$SN_BASE/oauth_token.do}"; do
+    case "$u" in
+      https://*) ;;
+      http://*) [ "${SN_ALLOW_HTTP:-}" = true ] || die "SN_URL and SN_TOKEN_URL must be https (SN_ALLOW_HTTP=true only for the local mock)" ;;
+      *) die "SN_URL and SN_TOKEN_URL must be https URLs" ;;
+    esac
+  done
   SN_WORK="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/itsm-sn.XXXXXX")"
   trap sn_cleanup EXIT
   case "${SN_AUTH:-oauth}" in
@@ -187,6 +197,12 @@ sn_lookup_fixed() {
   [ -n "$id" ] && sn_ref "reltype:Depends on::Used by" "$id" || warn "relationship type 'Depends on::Used by' not found"
 }
 
+# Writes $MANIFEST from the records so far; complete is true only at the end of a full run.
+seed_manifest() {
+  jq -s --arg tag "$TAG" --arg at "$SEEDED_AT" --argjson done "$1" '{tag:$tag, seeded_at:$at, complete:$done, records:.}' \
+    "$SN_WORK/manifest.jsonl" > "$MANIFEST.tmp" && mv "$MANIFEST.tmp" "$MANIFEST"
+}
+
 sn_ref() {
   jq -c --arg k "$1" --arg v "$2" '. + {($k): $v}' "$SN_WORK/refs.json" > "$SN_WORK/refs.tmp"
   mv "$SN_WORK/refs.tmp" "$SN_WORK/refs.json"
@@ -194,10 +210,12 @@ sn_ref() {
 
 seed_main() {
   if [ "${1:-}" = "--plan" ]; then sn_plan; return; fi
-  [ ! -e "$MANIFEST" ] || die "$MANIFEST exists: the data set is already seeded (run itsm-cleanup.sh --yes first)"
+  [ ! -e "$MANIFEST" ] || die "$MANIFEST exists: the data set is already seeded, or a seed stopped part way (run itsm-cleanup.sh --yes first)"
   sn_init
   sn_lookup_fixed
   : > "$SN_WORK/manifest.jsonl"
+  SEEDED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  seed_manifest false
   local line op table key body status id missing
   sn_plan > "$SN_WORK/plan.jsonl"
   while IFS= read -r line; do
@@ -213,6 +231,7 @@ seed_main() {
       jq -c --arg k "$key" --slurpfile b "$SN_WORK/body.json" \
         'if .key == $k then .seed += $b[0] else . end' "$SN_WORK/manifest.jsonl" > "$SN_WORK/m.tmp"
       mv "$SN_WORK/m.tmp" "$SN_WORK/manifest.jsonl"
+      seed_manifest false
       continue
     fi
     status="$(sn POST "$table" "$SN_WORK/body.json")"
@@ -222,10 +241,10 @@ seed_main() {
     jq -c --arg t "$table" --arg k "$key" --arg id "$id" --argjson tagged "$(jq .tagged <<<"$line")" \
       --slurpfile b "$SN_WORK/body.json" '{table:$t, key:$k, sys_id:$id, tagged:$tagged, seed:$b[0]}' -n \
       >> "$SN_WORK/manifest.jsonl"
+    seed_manifest false
     jq -r '.notes[]' <<<"$line" | while IFS= read -r note; do sn_note "$table" "$id" "$note"; done
   done < "$SN_WORK/plan.jsonl"
-  jq -s --arg tag "$TAG" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{tag:$tag, seeded_at:$at, records:.}' \
-    "$SN_WORK/manifest.jsonl" > "$MANIFEST"
+  seed_manifest true
   echo "seeded (manifest: $MANIFEST):"
   jq -r '.records | group_by(.table)[] | "  \(.[0].table): \(length)"' "$MANIFEST"
 }

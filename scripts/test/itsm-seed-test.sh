@@ -30,7 +30,7 @@ MOCK_PID=$!
 for _ in $(seq 1 60); do grep -q listening "$W/mock.log" && break; sleep 0.5; done
 grep -q listening "$W/mock.log" || { cat "$W/mock.log" >&2; exit 1; }
 
-export SN_URL="http://127.0.0.1:$PORT" SN_AUTH=oauth SN_CLIENT_ID=mock SN_CLIENT_SECRET=mock
+export SN_URL="http://127.0.0.1:$PORT" SN_ALLOW_HTTP=true SN_AUTH=oauth SN_CLIENT_ID=mock SN_CLIENT_SECRET=mock
 export ITSM_MANIFEST="$W/manifest.json" ITSM_TAG=DEMO-ITSM
 unset SN_SCOPE SN_TOKEN_URL SN_MAP_FILE ITSM_DATA_DIR SN_USER SN_PASSWORD
 ctl() { curl -sS -X POST "$SN_URL/mock/$1"; }
@@ -54,6 +54,19 @@ seedstate() { # the seeded records' non-time fields, by number
 
 foreign_before="$(foreign)"
 
+echo "--- refusals and a seed that stops part way"
+check "a plain-http SN_URL is refused without SN_ALLOW_HTTP" bash -c \
+  "SN_ALLOW_HTTP= '$ROOT/scripts/itsm-seed.sh' 2>&1 >/dev/null | grep -q 'must be https' && [ ! -e '$ITSM_MANIFEST' ]"
+ctl "fail?method=POST&table=change_request&status=500" >/dev/null
+check "the seed stops at the first change" bash -c "! '$ROOT/scripts/itsm-seed.sh' > '$W/partial.out' 2>&1"
+check "the partial manifest lists what was created: 6 CIs + 10 relations, complete false" eq \
+  "$(jq -r '"\(.records | length) \(.complete)"' "$ITSM_MANIFEST")" "16 false"
+check "a seed is refused while the partial manifest exists" bash -c "! '$ROOT/scripts/itsm-seed.sh' >/dev/null 2>&1"
+"$ROOT/scripts/itsm-cleanup.sh" --yes > "$W/partial-clean.out"
+check "cleanup removes the partial records and the manifest" eq \
+  "$(count cmdb_ci):$(count cmdb_rel_ci):$([ -e "$ITSM_MANIFEST" ] && echo present || echo gone)" "0:0:gone"
+check "foreign records unchanged by the partial run" eq "$(foreign)" "$foreign_before"
+
 echo "--- seed"
 "$ROOT/scripts/itsm-seed.sh" > "$W/seed.out"
 cat "$W/seed.out"
@@ -63,7 +76,7 @@ check "approval rows: 7" eq "$(count sysapproval_approver)" 7
 check "articles: 10" eq "$(count kb_knowledge)" 10
 check "relations: 10" eq "$(count cmdb_rel_ci)" 10
 check "CIs: 6" eq "$(count cmdb_ci)" 6
-check "manifest: 63 records" eq "$(jq '.records | length' "$ITSM_MANIFEST")" 63
+check "manifest: 63 records, complete" eq "$(jq -r '"\(.records | length) \(.complete)"' "$ITSM_MANIFEST")" "63 true"
 check "seeded work notes are journal rows" eq "$(count sys_journal_field)" \
   "$(jq '[.[] | (.work_notes // []) | length] | add' "$ITSM/sn-common/src/main/resources/itsm-data/incidents.json" \
      "$ITSM/sn-common/src/main/resources/itsm-data/changes.json" | jq -s add)"
@@ -98,6 +111,18 @@ check "times re-anchored: CHG0030012 started within the last hour" eq \
   "$(snap change_request | jq -r --arg h "$(date -u -v-1H +'%Y-%m-%d %H:%M:%S' 2>/dev/null || date -u -d '-1 hour' +'%Y-%m-%d %H:%M:%S')" \
      '.[] | select(.number == "CHG0030012") | .start_date > $h')" true
 check "foreign records unchanged by reset" eq "$(foreign)" "$foreign_before"
+
+echo "--- reset leaves an untagged change's approval rows alone"
+appr="$(jq -r '[.records[] | select(.table == "sysapproval_approver")][0] | "\(.key) \(.sys_id)"' "$ITSM_MANIFEST")"
+akey="${appr% *}"; aid="${appr#* }"; chg="$(echo "$akey" | cut -d: -f2)"
+check "$chg taken over by someone (untagged)" eq "$(api PATCH "change_request/$(sysid change_request "$chg")" '{"correlation_id":"TAKEN-OVER"}')" 200
+check "they decide its approval row $akey" eq "$(api PATCH "sysapproval_approver/$aid" '{"state":"rejected"}')" 200
+"$ROOT/scripts/itsm-reset.sh" --servicenow > "$W/reset2.out" 2>&1
+check "the row keeps their decision" eq "$(snap sysapproval_approver | jq -r --arg a "$aid" '.[] | select(.sys_id == $a) | .state')" rejected
+api PATCH "change_request/$(sysid change_request "$chg")" '{"correlation_id":"DEMO-ITSM"}' >/dev/null
+"$ROOT/scripts/itsm-reset.sh" --servicenow > "$W/reset3.out" 2>&1
+check "re-tagged, the next reset restores the row" eq "$(snap sysapproval_approver | jq -r --arg a "$aid" '.[] | select(.sys_id == $a) | .state')" \
+  "$(jq -r --arg k "$akey" '.records[] | select(.key == $k) | .seed.state' "$ITSM_MANIFEST")"
 
 echo "--- cleanup"
 "$ROOT/scripts/itsm-cleanup.sh" > "$W/dry.out"

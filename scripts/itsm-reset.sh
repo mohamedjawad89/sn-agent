@@ -4,7 +4,8 @@
 # Usage: scripts/itsm-reset.sh free|secured|all
 #        scripts/itsm-reset.sh --servicenow   (R4) PATCH the seeded incidents, changes and approval rows back to
 #        their seed values by the manifest of itsm-seed.sh, times re-anchored at now, a "reset" work note on each.
-#        Deletes nothing; a record no longer tagged ITSM_TAG is left alone. Same environment as itsm-seed.sh.
+#        Deletes nothing; a record no longer tagged ITSM_TAG is left alone, and so are the approval rows of
+#        such a change. Same environment as itsm-seed.sh.
 set -euo pipefail
 
 reset_servicenow() {
@@ -18,6 +19,7 @@ reset_servicenow() {
   mv "$SN_WORK/refs.tmp" "$SN_WORK/refs.json"
   sn_plan > "$SN_WORK/plan.jsonl"
   local rec table key id status line patched=0 skipped=0 approvals=0 extra=0
+  : > "$SN_WORK/checked"   # keys of the changes that passed the tag check; only their approval rows are reset
   while IFS= read -r rec; do
     table="$(jq -r .table <<<"$rec")"; key="$(jq -r .key <<<"$rec")"; id="$(jq -r .sys_id <<<"$rec")"
     status="$(sn GET "$table/$id?sysparm_fields=correlation_id")"
@@ -38,6 +40,7 @@ reset_servicenow() {
     sn_note "$table" "$id" "reset to the seed state by itsm-reset.sh"
     patched=$((patched + 1))
     if [ "$table" = change_request ]; then
+      echo "$key" >> "$SN_WORK/checked"
       # approval rows added during a run (not in the manifest) are cancelled, not deleted
       status="$(sn GET "sysapproval_approver?sysparm_fields=sys_id&sysparm_query=$(uri "sysapproval=$id")")"
       [ "$status" = 200 ] || die "$key: approvals read failed (status $status)"
@@ -53,6 +56,10 @@ reset_servicenow() {
   done < <(jq -c '.records[] | select(.tagged)' "$MANIFEST")
   while IFS= read -r rec; do
     id="$(jq -r .sys_id <<<"$rec")"
+    # appr:<change number>:<n> belongs to chg:<change number>; a change skipped above keeps its approvals as they are
+    if ! grep -qxF "chg:$(jq -r '.key | split(":")[1]' <<<"$rec")" "$SN_WORK/checked"; then
+      warn "$(jq -r .key <<<"$rec"): its change was skipped, left alone"; skipped=$((skipped + 1)); continue
+    fi
     jq -c '.seed | {state}' <<<"$rec" > "$SN_WORK/appr.json"
     status="$(sn PATCH "sysapproval_approver/$id" "$SN_WORK/appr.json")"
     if [ "$status" = 200 ]; then approvals=$((approvals + 1)); else warn "$(jq -r .key <<<"$rec"): status $status"; fi
