@@ -1,0 +1,231 @@
+package desk.itsm.common.sn;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import desk.itsm.common.ToolError;
+import desk.itsm.common.model.Approval;
+import desk.itsm.common.model.Change;
+import desk.itsm.common.model.Note;
+import desk.itsm.common.store.ChangeStore;
+
+/**
+ * Changes in ServiceNow through the Table API with choice values (never labels; KB0816149). Field mapping
+ * [UNVERIFIED until the instance confirms]: {@code cmdb_ci} the service, {@code parent} the related incident
+ * (number shown), {@code requested_by_date} is {@code requested_at}, {@code backout_plan} "Rollback of CHG…" records
+ * {@code rollback_of}. Approvals are rows of {@code sysapproval_approver} ({@code sysapproval=<sys_id>}).
+ * If the instance's state model refuses a Table API state PATCH the write fails with SN_ERROR (or
+ * WRITE_NOT_CONFIRMED) and the stated fallback is the Change Management API (ASSUMPTIONS.md).
+ */
+public final class SnChangeStore implements ChangeStore {
+
+    static final String TABLE = "change_request";
+    static final String APPROVALS = "sysapproval_approver";
+    static final String FIELDS = "sys_id,number,short_description,description,type,state,approval,cmdb_ci,start_date,"
+            + "end_date,requested_by_date,sys_created_on,parent,backout_plan,correlation_id";
+    private static final Pattern ROLLBACK = Pattern.compile("^" + SnSeedNames.ROLLBACK_PREFIX + "(CHG\\d{7})");
+
+    private final SnClient client;
+    private final SnMaps maps;
+    private final Clock clock;
+
+    public SnChangeStore(SnClient client, Clock clock) {
+        this.client = client;
+        this.maps = client.settings().maps();
+        this.clock = clock;
+    }
+
+    @Override
+    public List<Change> list(Query q) {
+        String from = SnRow.format(clock.instant().minus(q.window()));
+        Optional<String> ci = Optional.empty();
+        if (q.service() != null) {
+            ci = SnRefs.ciSysId(client, q.service());
+            if (ci.isEmpty()) {
+                return List.of();
+            }
+        }
+        // start_date in the window, or no start_date and requested in the window: two queries, merged (no OR).
+        QueryEncoder started = base(q, ci).gte("start_date", from);
+        QueryEncoder requested = base(q, ci).isEmpty("start_date").gte("requested_by_date", from);
+        Map<String, Change> merged = new LinkedHashMap<>();
+        for (QueryEncoder query : List.of(started, requested)) {
+            client.listAll(TABLE, query, FIELDS, SnRefs.SCAN_ROWS).rows()
+                    .forEach(r -> merged.putIfAbsent(r.value("sys_id"), map(r, List.of(), List.of())));
+        }
+        List<Change> hits = new ArrayList<>(merged.values());
+        hits.removeIf(c -> c.recentAt() == null);
+        hits.sort(Comparator.comparing(Change::recentAt).reversed().thenComparing(Change::number));
+        return List.copyOf(hits.subList(0, Math.min(q.limit(), hits.size())));
+    }
+
+    private QueryEncoder base(Query q, Optional<String> ci) {
+        QueryEncoder query = QueryEncoder.query();
+        if ("requested".equals(q.approval())) {
+            query.eq("approval", maps.toInstance(SnMaps.APPROVAL_STATE, "requested"));
+        }
+        ci.ifPresent(id -> query.eq("cmdb_ci", id));
+        return query;
+    }
+
+    @Override
+    public Optional<Change> get(String number) {
+        return SnRefs.byNumber(client, TABLE, number, FIELDS).map(r -> {
+            String sysId = r.value("sys_id");
+            List<Note> notes = SnRefs.workNotes(client, sysId);
+            return map(r, approvals(sysId), notes == null ? List.of() : notes);
+        });
+    }
+
+    @Override
+    public Change create(NewChange n) {
+        var body = client.body();
+        body.put("short_description", n.shortDescription());
+        body.put("description", n.description());
+        body.put("type", n.type());
+        body.put("state", state("new"));
+        body.put("approval", approval("requested"));
+        body.put("requested_by_date", SnRow.format(clock.instant()));
+        body.put("correlation_id", client.settings().tag());
+        SnRefs.ciSysId(client, n.service()).ifPresent(ci -> body.put("cmdb_ci", ci));
+        if (n.relatedIncident() != null) {
+            SnRefs.byNumber(client, SnIncidentStore.TABLE, n.relatedIncident(), "sys_id")
+                    .ifPresent(i -> body.put("parent", i.value("sys_id")));
+        }
+        if (n.rollbackOf() != null) {
+            body.put("backout_plan", SnSeedNames.ROLLBACK_PREFIX + n.rollbackOf());
+        }
+        SnRow created = client.create(TABLE, body);
+        SnRow back = client.get(TABLE, created.value("sys_id"), FIELDS)
+                .orElseThrow(() -> new ToolError(ToolError.WRITE_NOT_CONFIRMED, "The new change could not be read back"));
+        if (!client.settings().tag().equals(back.value("correlation_id")) || !state("new").equals(back.value("state"))
+                || !approval("requested").equals(back.value("approval"))) {
+            throw new ToolError(ToolError.WRITE_NOT_CONFIRMED, "Change " + back.value("number")
+                    + " was created but its state, approval or tag did not read back as written");
+        }
+        return map(back, List.of(), List.of());
+    }
+
+    @Override
+    public Optional<Change> updateState(String number, String state, String approval) {
+        Optional<SnRow> row = SnRefs.byNumber(client, TABLE, number, "sys_id,correlation_id,approval");
+        if (row.isEmpty()) {
+            return Optional.empty();
+        }
+        String sysId = guard(row.get(), number);
+        var body = client.body();
+        body.put("state", state(state));
+        if (!approval(approval).equals(row.get().value("approval"))) {
+            body.put("approval", approval(approval));
+        }
+        client.patch(TABLE, sysId, body).orElseThrow(() -> ToolError.notFound("Change " + number));
+        SnRow back = client.get(TABLE, sysId, FIELDS).orElseThrow(() -> ToolError.notFound("Change " + number));
+        if (!state(state).equals(back.value("state")) || !approval(approval).equals(back.value("approval"))) {
+            throw new ToolError(ToolError.WRITE_NOT_CONFIRMED, "Change " + number + " did not read back as state "
+                    + state + ", approval " + approval);
+        }
+        return Optional.of(map(back, List.of(), List.of()));
+    }
+
+    @Override
+    public Optional<Change> appendWorkNote(String number, String text) {
+        Optional<SnRow> row = SnRefs.byNumber(client, TABLE, number, FIELDS);
+        if (row.isEmpty()) {
+            return Optional.empty();
+        }
+        String sysId = guard(row.get(), number);
+        var body = client.body();
+        body.put("work_notes", text);
+        client.patch(TABLE, sysId, body).orElseThrow(() -> ToolError.notFound("Change " + number));
+        return Optional.of(map(row.get(), List.of(), List.of()));
+    }
+
+    @Override
+    public Optional<List<Approval>> listApprovals(String number) {
+        return SnRefs.byNumber(client, TABLE, number, "sys_id").map(r -> approvals(r.value("sys_id")));
+    }
+
+    /**
+     * Records an approval as the approval test is expected to show [ASSUMED until the human's test]: a waiting
+     * row of the change is set to approved; with no waiting row (no approval engine ran) a row is added for the
+     * approver's user, if the instance has one.
+     */
+    @Override
+    public Optional<Change> addApproval(String number, Approval approval) {
+        Optional<SnRow> row = SnRefs.byNumber(client, TABLE, number, "sys_id,correlation_id");
+        if (row.isEmpty()) {
+            return Optional.empty();
+        }
+        String sysId = guard(row.get(), number);
+        String target = approval(approval.state());
+        List<SnRow> waiting = client.list(APPROVALS, QueryEncoder.query().eq("sysapproval", sysId)
+                .eq("state", approval("requested")).orderBy("sys_created_on"), "sys_id", 1, 0).rows();
+        String approvalId;
+        if (!waiting.isEmpty()) {
+            approvalId = waiting.get(0).value("sys_id");
+            var body = client.body();
+            body.put("state", target);
+            client.patch(APPROVALS, approvalId, body).orElseThrow(() -> ToolError.notFound("Approval of " + number));
+        } else {
+            var body = client.body();
+            body.put("sysapproval", sysId);
+            body.put("state", target);
+            SnRefs.userSysId(client, approval.approver()).ifPresent(u -> body.put("approver", u));
+            approvalId = client.create(APPROVALS, body).value("sys_id");
+        }
+        SnRow back = client.get(APPROVALS, approvalId, "sys_id,state")
+                .orElseThrow(() -> new ToolError(ToolError.WRITE_NOT_CONFIRMED, "The approval of " + number
+                        + " could not be read back"));
+        if (!target.equals(back.value("state"))) {
+            throw new ToolError(ToolError.WRITE_NOT_CONFIRMED, "The approval of " + number + " did not read back as "
+                    + approval.state());
+        }
+        return get(number);
+    }
+
+    private List<Approval> approvals(String sysId) {
+        List<Approval> out = new ArrayList<>();
+        client.listAll(APPROVALS, QueryEncoder.query().eq("sysapproval", sysId).orderBy("sys_created_on"),
+                "approver,state", SnSettings.MAX_PAGE).rows().forEach(a -> {
+                    String who = a.display("approver");
+                    out.add(new Approval(who == null ? "unknown" : who,
+                            maps.toContract(SnMaps.APPROVAL_STATE, a.value("state"))));
+                });
+        return out;
+    }
+
+    private String guard(SnRow row, String number) {
+        TagGuard.check(row, client.settings().tag(), "Change " + number);
+        return row.value("sys_id");
+    }
+
+    private String state(String word) {
+        return maps.toInstance(SnMaps.CHANGE_STATE, word);
+    }
+
+    private String approval(String word) {
+        return maps.toInstance(SnMaps.APPROVAL_STATE, word);
+    }
+
+    private Change map(SnRow r, List<Approval> approvals, List<Note> notes) {
+        Instant requested = r.time("requested_by_date");
+        if (requested == null) {
+            requested = r.time("sys_created_on");
+        }
+        String backout = r.value("backout_plan");
+        Matcher m = backout == null ? null : ROLLBACK.matcher(backout);
+        return new Change(r.value("number"), r.value("number"), r.value("sys_id"), r.value("short_description"),
+                r.value("description"), r.value("type"), maps.toContract(SnMaps.CHANGE_STATE, r.value("state")),
+                maps.toContract(SnMaps.APPROVAL_STATE, r.value("approval")), r.display("cmdb_ci"),
+                r.time("start_date"), r.time("end_date"), requested, r.display("parent"),
+                m != null && m.find() ? m.group(1) : null, approvals, notes);
+    }
+}

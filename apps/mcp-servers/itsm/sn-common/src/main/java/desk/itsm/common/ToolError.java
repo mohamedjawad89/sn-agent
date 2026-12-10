@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * A typed tool failure. Its message is the error text the tool returns with {@code isError: true}:
- * {@code {"code":"<CODE>","message":"<short, for the model>"}}. R1 codes, plus CALLER_MISSING (R2); later releases add theirs.
+ * {@code {"code":"<CODE>","message":"<short, for the model>"}}. R1 codes, CALLER_MISSING (R2) and the ServiceNow store codes (R4).
  */
 public final class ToolError extends RuntimeException {
 
@@ -15,6 +15,18 @@ public final class ToolError extends RuntimeException {
     public static final String ALREADY_APPROVED = "ALREADY_APPROVED";
     /** R2 (WP9): secured mode and no valid caller header. */
     public static final String CALLER_MISSING = "CALLER_MISSING";
+    /** R4 (WP14), ServiceNow store only: the target record is not tagged as a demo record; nothing was written. */
+    public static final String NOT_DEMO_RECORD = "NOT_DEMO_RECORD";
+    /** R4: the write was sent but reading it back did not show the expected values. */
+    public static final String WRITE_NOT_CONFIRMED = "WRITE_NOT_CONFIRMED";
+    /** R4: ServiceNow refused the integration's credentials or access (401 after one token refresh, 403). */
+    public static final String SN_FORBIDDEN = "SN_FORBIDDEN";
+    /** R4: ServiceNow answered 429. */
+    public static final String SN_RATE_LIMITED = "SN_RATE_LIMITED";
+    /** R4: ServiceNow did not answer within SN_TIMEOUT_MS. */
+    public static final String SN_TIMEOUT = "SN_TIMEOUT";
+    /** R4: any other ServiceNow failure (5xx, bad request, unreadable answer). */
+    public static final String SN_ERROR = "SN_ERROR";
 
     private final String code;
     private final String detail;

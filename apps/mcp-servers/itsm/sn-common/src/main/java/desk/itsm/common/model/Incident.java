@@ -18,7 +18,7 @@ public record Incident(String key, String number, String sysId, String shortDesc
     public static final Set<String> STATES = Set.of("new", "in_progress", "on_hold", "resolved", "closed", "cancelled");
 
     public Incident {
-        workNotes = List.copyOf(workNotes == null ? List.of() : workNotes);
+        workNotes = workNotes == null ? null : List.copyOf(workNotes);   // null: the store could not read the notes (R4)
     }
 
     /** Open = state not resolved, closed or cancelled. */
@@ -32,7 +32,7 @@ public record Incident(String key, String number, String sysId, String shortDesc
     }
 
     public Incident withNote(Note note) {
-        List<Note> notes = new java.util.ArrayList<>(workNotes);
+        List<Note> notes = new java.util.ArrayList<>(workNotes == null ? List.of() : workNotes);
         notes.add(note);
         return new Incident(key, number, sysId, shortDescription, description, priority, state, cmdbCi, openedAt,
                 relatedChange, closeCode, closeNotes, notes);

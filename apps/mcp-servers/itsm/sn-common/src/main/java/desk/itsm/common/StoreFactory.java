@@ -9,6 +9,7 @@ import java.util.Optional;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
 
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import desk.itsm.common.data.DataLoader;
 import desk.itsm.common.memory.MemoryChangeStore;
@@ -16,6 +17,12 @@ import desk.itsm.common.memory.MemoryCmdbStore;
 import desk.itsm.common.memory.MemoryHealthStore;
 import desk.itsm.common.memory.MemoryIncidentStore;
 import desk.itsm.common.memory.MemoryKnowledgeStore;
+import desk.itsm.common.sn.SnChangeStore;
+import desk.itsm.common.sn.SnClient;
+import desk.itsm.common.sn.SnCmdbStore;
+import desk.itsm.common.sn.SnIncidentStore;
+import desk.itsm.common.sn.SnKnowledgeStore;
+import desk.itsm.common.sn.SnSettings;
 import desk.itsm.common.store.ChangeStore;
 import desk.itsm.common.store.CmdbStore;
 import desk.itsm.common.store.HealthStore;
@@ -24,7 +31,8 @@ import desk.itsm.common.store.KnowledgeStore;
 
 /**
  * Picks the store behind the tools by {@code ITSM_BACKEND}: {@code memory} (default) loads the synthetic
- * data set (or {@code ITSM_DATA_DIR}); {@code servicenow} fails fast until the ServiceNow store exists (WP14).
+ * data set (or {@code ITSM_DATA_DIR}); {@code servicenow} (R4) puts the ServiceNow Table API behind the incident,
+ * change, knowledge and CMDB stores. Service health always stays in memory (it stands for the company's own API).
  * Producers are lazy per type, so each server loads only the files its own store needs.
  */
 @Singleton
@@ -49,11 +57,9 @@ public class StoreFactory {
     @ConfigProperty(name = "itsm.data-dir")
     Optional<String> dataDir;
 
-    /** The loader for the configured backend; fails fast on anything but memory. */
+    /** The data-set loader of the in-memory stores (the backend is checked, but health uses memory on both). */
     public static DataLoader memoryLoader(String backend, Optional<String> dataDir, Clock clock) {
-        if (Backend.parse(backend) == Backend.SERVICENOW) {
-            throw new IllegalStateException("ITSM_BACKEND=servicenow is not built yet (WP14); use memory");
-        }
+        Backend.parse(backend);
         Optional<Path> dir = dataDir.filter(d -> !d.isBlank()).map(Path::of);
         dir.ifPresent(d -> {
             if (!Files.isDirectory(d)) {
@@ -67,28 +73,42 @@ public class StoreFactory {
         return memoryLoader(backend, dataDir, Clock.systemUTC());
     }
 
+    private SnClient client;
+
+    private boolean serviceNow() {
+        return Backend.parse(backend) == Backend.SERVICENOW;
+    }
+
+    /** One Table API client per server (one token cache), built on first use from SN_* settings. */
+    private synchronized SnClient client() {
+        if (client == null) {
+            client = new SnClient(SnSettings.from(ConfigProvider.getConfig()));
+        }
+        return client;
+    }
+
     @Produces
     @Singleton
     IncidentStore incidentStore() {
-        return new MemoryIncidentStore(loader());
+        return serviceNow() ? new SnIncidentStore(client()) : new MemoryIncidentStore(loader());
     }
 
     @Produces
     @Singleton
     ChangeStore changeStore() {
-        return new MemoryChangeStore(loader());
+        return serviceNow() ? new SnChangeStore(client(), Clock.systemUTC()) : new MemoryChangeStore(loader());
     }
 
     @Produces
     @Singleton
     KnowledgeStore knowledgeStore() {
-        return new MemoryKnowledgeStore(loader());
+        return serviceNow() ? new SnKnowledgeStore(client()) : new MemoryKnowledgeStore(loader());
     }
 
     @Produces
     @Singleton
     CmdbStore cmdbStore() {
-        return new MemoryCmdbStore(loader());
+        return serviceNow() ? new SnCmdbStore(client()) : new MemoryCmdbStore(loader());
     }
 
     @Produces

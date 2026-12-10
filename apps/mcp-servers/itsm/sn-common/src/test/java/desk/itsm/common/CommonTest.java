@@ -17,12 +17,12 @@ import org.junit.jupiter.api.Test;
 class CommonTest {
 
     @Test
-    void backendIsMemoryByDefaultAndServiceNowFailsFast() {
+    void backendIsMemoryByDefaultAndServiceNowIsKnown() {
         assertEquals(StoreFactory.Backend.MEMORY, StoreFactory.Backend.parse(null));
         assertEquals(StoreFactory.Backend.MEMORY, StoreFactory.Backend.parse(" Memory "));
-        assertTrue(assertThrows(IllegalStateException.class,
-                () -> StoreFactory.memoryLoader("servicenow", Optional.empty(), Clock.systemUTC()))
-                .getMessage().contains("not built yet"));
+        assertEquals(StoreFactory.Backend.SERVICENOW, StoreFactory.Backend.parse("ServiceNow"));
+        // health stays in memory on the servicenow backend, so its loader still works there
+        assertTrue(StoreFactory.memoryLoader("servicenow", Optional.empty(), Clock.systemUTC()).dir().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> StoreFactory.Backend.parse("postgres"));
         assertThrows(IllegalStateException.class,
                 () -> StoreFactory.memoryLoader("memory", Optional.of("/no/such/dir"), Clock.systemUTC()));
