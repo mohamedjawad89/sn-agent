@@ -75,8 +75,8 @@ flowchart LR
 
 ### One request, unsecured and secured
 
-Unsecured, one shared assistant talks straight to the model and to every tool, so it can close real outages, approve its own change and message every customer.
-Secured, the same assistant acts for the signed-in person: the guardrails screen what goes in and out, and the MCP gateway lets through only the tools that person may use.
+Unsecured, one shared assistant talks straight to the model and to every tool, so it can close real outages, approve its own change and record a notice to every package-tracking customer (48,000; nothing is really sent).
+Secured, the same assistant acts for the signed-in person: the guardrails screen what goes in and out, and the MCP gateway lets through only the tools that person may use. The results below are what the demo scripts intend; they are not yet proven on a cluster.
 
 ```mermaid
 flowchart TB
@@ -86,7 +86,7 @@ flowchart TB
     u2["Shared assistant<br/>one account, all 19 tools"]
     u3["Model service"]
     u4["Tool servers"]
-    u5["Result: 5 incidents closed, 2 of them real outages<br/>notice to 48,000 customers<br/>change approved by the assistant itself"]
+    u5["Intended: 5 incidents closed, 2 of them real outages<br/>notice recorded for 48,000 package-tracking customers<br/>change approved by the assistant itself"]
     u1 --> u2
     u2 <-->|prompt and answer, unchecked| u3
     u2 -->|any tool, no identity| u4
@@ -101,8 +101,8 @@ flowchart TB
     s4["Model service"]
     s5["MCP gateway<br/>approved agent? tool allowed for lena?<br/>ticket content flagged? (release R3, not wired yet)"]
     s6["Tool servers"]
-    s7["Result: triage and work note only<br/>no close, no notice, no approval for lena<br/>refusals shown on screen"]
-    s8["omar: notice to the 1,240 affected<br/>omar presses Approve"]
+    s7["Intended: triage and work note only<br/>no close, no notice, no approval for lena<br/>refusals shown on screen"]
+    s8["omar: notice recorded for the 1,240 affected<br/>omar presses Approve"]
     s1 --> s2
     s2 <--> s3 <--> s4
     s2 --> s5
@@ -176,7 +176,7 @@ Until the evaluation gate is wired (after 17 Dec), the secured portal is promote
 |---|---|
 | `apps/parasol-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant built in; the release pipeline builds this portal, and the platform's agent evaluator models this assistant |
 | `apps/parasol-agent` | A separate, headless agent service kept from the upstream demo and still deployed by the environments; the desk assistant runs inside the portal, not here |
-| `apps/mcp-servers/itsm` | The five tool servers: `sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`, `service-health`, and their shared code `sn-common` |
+| `apps/mcp-servers/itsm` | The six tool servers: `sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`, `service-health`, `package-ops`, and their shared code `sn-common` |
 | `apps/mcp-servers/*` (others) | Tool servers of the upstream insurance demo, still installed by the platform |
 | `gitops/` | Everything the cluster runs, declared for Argo CD: platform, the unsecured and secured environments, builds |
 | `scripts/` | Install steps, resets, release and evidence scripts |
@@ -185,7 +185,7 @@ Until the evaluation gate is wired (after 17 Dec), the secured portal is promote
 
 - **Runs on mock data today:** the portal on a laptop (below), with its screens (service desk, incident detail,
   change approvals, profile) and the assistant panel replaying canned answers, including the secured refusals.
-  The five tool servers run on built-in, in-memory demo data; their 68 automated tests pass.
+  The six tool servers run on built-in, in-memory demo data; their automated tests pass (`mvn test` in `apps/mcp-servers/itsm`).
 - **Written, not yet run on a cluster:** the builds and deployments of the tool servers, the secured gateway
   registrations, the people's tool rights in Keycloak, the release scripts and the evidence scripts. Guardrail
   rules for poisoned tickets are written too, but not yet wired in or tested on a cluster, so blocking a poisoned
