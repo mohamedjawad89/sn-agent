@@ -21,9 +21,6 @@ The right pane has six tabs. This is the map.
 |===
 |Tab |What it shows
 
-|*Terminal*
-|A shell in the demo repository checkout. Its account can only read (`oc get`, `oc logs`), so it cannot run the setup, reset or smoke scripts. Run those in an operator shell (below).
-
 |*Service desk unsecured*
 |The MSG service desk portal with a shared assistant identity. No role checks, no audit. link:{portal_free_url}[Open in a new tab,window=_blank]
 
@@ -43,7 +40,7 @@ The right pane has six tabs. This is the map.
 == First-time setup
 
 [#operator-shell]
-*Operator shell.* The identity, reset and smoke scripts (`scripts/itsm-identities.sh all`, `scripts/itsm-reset.sh`, `scripts/itsm-smoke.sh`) restart deployments and read the identity service's admin and user Secrets. Run them on your own workstation, in a checkout of the demo repository, with `oc` signed in as a user who may do that on the demo namespaces and the `keycloak` namespace. The Showroom Terminal is deliberately not given those rights.
+*Operator shell.* The presenter runs the identity, reset and smoke scripts (`scripts/itsm-identities.sh all`, `scripts/itsm-reset.sh all`, `scripts/itsm-smoke.sh free|secured`) *before the session*, from their own admin shell: their workstation, in a checkout of the demo repository, with `oc` signed in as a cluster administrator. The scripts restart deployments and read the identity service's admin and user Secrets, so the Showroom has no Terminal tab for them. The same shell serves for the fixes under _If it goes wrong_.
 
 Skip this section if the users already exist on the cluster.
 

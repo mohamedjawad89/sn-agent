@@ -32,11 +32,8 @@ antora:
 # CLUSTER_DOMAIN is replaced at pod start (deployment.yaml, init container uiconfig) with the
 # domain in ConfigMap showroom-cluster, which the platform-showroom Argo Application sets.
 tabs:
-  # Terminal first: the guide starts there (status check). Served by the ttyd sidecar,
-  # reverse-proxied at /wetty/ on the Route host.
-  - name: Terminal
-    path: /wetty/
-    port: 443
+  # No Terminal tab: the demo's scripts need admin rights, so the presenter runs them in their own shell
+  # (page 02, operator shell). The ttyd sidecar stays in deployment.yaml for the hidden fallback pages.
 
   # The two paths of the MSG Service Desk portal: our own app, framed inline.
   - name: Service desk unsecured
