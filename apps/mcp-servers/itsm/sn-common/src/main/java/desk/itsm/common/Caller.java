@@ -40,7 +40,7 @@ public record Caller(String user, String agent) {
      * Readable names for known agent clients, written in work notes in place of the client id. The client itself
      * keeps its id in Keycloak, the gateway and the header; only the note people read changes.
      */
-    static final Map<String, String> AGENT_LABELS = Map.of("parasol-claims-agent", Brand.DESK_ASSISTANT);
+    static final Map<String, String> AGENT_LABELS = Map.of("parasol-claims-agent", "desk-assistant");
 
     /** The exact caller: {@code user=<person> agent=<client>}. */
     @Override

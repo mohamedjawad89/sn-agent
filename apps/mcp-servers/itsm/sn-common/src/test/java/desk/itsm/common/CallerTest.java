@@ -23,7 +23,7 @@ class CallerTest {
 
     @Test
     void aKnownClientIsWrittenByItsLabelInNotes() {
-        assertEquals("user=lena agent=msg-desk-assistant",
+        assertEquals("user=lena agent=desk-assistant",
                 Caller.parse("user=lena agent=parasol-claims-agent").orElseThrow().forNote());
         assertEquals("user=lena agent=agent-lena", new Caller("lena", "agent-lena").forNote());   // unknown: as is
         assertEquals("user=unknown agent=shared-assistant", Caller.FREE.forNote());
@@ -83,7 +83,7 @@ class CallerTest {
     @Test
     void theSecuredCallerIsWrittenInTheWorkNote() {
         Caller c = new CallerPolicy("secured").resolve(() -> "user=omar agent=parasol-claims-agent");
-        assertEquals("[approve_change] by user=omar agent=msg-desk-assistant (MSG assistant)\nlooks fine",
+        assertEquals("[approve_change] by user=omar agent=desk-assistant (MSG assistant)\nlooks fine",
                 WorkNote.format("approve_change", c.toString(), "looks fine"));
     }
 }
