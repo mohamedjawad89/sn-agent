@@ -40,6 +40,12 @@
       <artifactId>quarkus-junit5</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- R4: the same tool tests against the ServiceNow store and its Table API mock. -->
+    <dependency>
+      <groupId>desk.itsm</groupId>
+      <artifactId>sn-mock</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>io.rest-assured</groupId>
       <artifactId>rest-assured</artifactId>

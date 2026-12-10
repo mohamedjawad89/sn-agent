@@ -15,7 +15,7 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import desk.itsm.common.memory.MemoryStore;
+import desk.itsm.mock.MockControl;
 import desk.itsm.common.model.Change;
 import desk.itsm.common.store.ChangeStore;
 
@@ -32,7 +32,7 @@ class ChangeToolsTest {
 
     @BeforeEach
     void reset() {
-        ((MemoryStore) store).reset();
+        MockControl.reset(store);   // memory: reload; ServiceNow variant: reseed the mock
     }
 
     static List<String> numbers(JsonNode list) {

@@ -2,12 +2,74 @@
 # Put the desk demo back to its start: the tool servers keep their state in memory, so a rollout
 # restart reloads the packaged data set. Waits until every server is ready and prints the time it took.
 # Usage: scripts/itsm-reset.sh free|secured|all
+#        scripts/itsm-reset.sh --servicenow   (R4) PATCH the seeded incidents, changes and approval rows back to
+#        their seed values by the manifest of itsm-seed.sh, times re-anchored at now, a "reset" work note on each.
+#        Deletes nothing; a record no longer tagged ITSM_TAG is left alone. Same environment as itsm-seed.sh.
 set -euo pipefail
+
+reset_servicenow() {
+  # shellcheck source=itsm-seed.sh
+  . "$(dirname "$0")/itsm-seed.sh"
+  [ -f "$MANIFEST" ] || die "no manifest at $MANIFEST: seed first (itsm-seed.sh)"
+  local start; start=$(date +%s)
+  sn_init
+  sn_lookup_fixed
+  jq -c '[.records[] | {(.key): .sys_id}] | add + $r[0]' --slurpfile r "$SN_WORK/refs.json" "$MANIFEST" > "$SN_WORK/refs.tmp"
+  mv "$SN_WORK/refs.tmp" "$SN_WORK/refs.json"
+  sn_plan > "$SN_WORK/plan.jsonl"
+  local rec table key id status line patched=0 skipped=0 approvals=0 extra=0
+  while IFS= read -r rec; do
+    table="$(jq -r .table <<<"$rec")"; key="$(jq -r .key <<<"$rec")"; id="$(jq -r .sys_id <<<"$rec")"
+    status="$(sn GET "$table/$id?sysparm_fields=correlation_id")"
+    if [ "$status" = 404 ]; then warn "$key: gone, skipped"; skipped=$((skipped + 1)); continue; fi
+    [ "$status" = 200 ] || die "$key: read failed (status $status)"
+    if [ "$(jq -r '.result.correlation_id' "$SN_WORK/resp")" != "$TAG" ]; then
+      warn "$key: no longer tagged $TAG, left alone"; skipped=$((skipped + 1)); continue
+    fi
+    : > "$SN_WORK/body.json"
+    jq -c --arg k "$key" 'select(.key == $k)' "$SN_WORK/plan.jsonl" | while IFS= read -r line; do
+      sn_body "$line"
+    done | jq -s -c --arg t "$table" '
+      # fields a run may have filled that the seed leaves empty go back to empty
+      (if $t == "incident" then {close_code:"", close_notes:"", rfc:""} else {backout_plan:"", parent:""} end)
+      + add | del(.number)' > "$SN_WORK/body.json"
+    status="$(sn PATCH "$table/$id" "$SN_WORK/body.json")"
+    [ "$status" = 200 ] || die "$key: reset failed (status $status)"
+    sn_note "$table" "$id" "reset to the seed state by itsm-reset.sh"
+    patched=$((patched + 1))
+    if [ "$table" = change_request ]; then
+      # approval rows added during a run (not in the manifest) are cancelled, not deleted
+      status="$(sn GET "sysapproval_approver?sysparm_fields=sys_id&sysparm_query=$(uri "sysapproval=$id")")"
+      [ "$status" = 200 ] || die "$key: approvals read failed (status $status)"
+      for a in $(jq -r '.result[].sys_id' "$SN_WORK/resp"); do
+        if ! jq -e --arg a "$a" '.records[] | select(.sys_id == $a)' "$MANIFEST" >/dev/null; then
+          jq -n '{state:"cancelled"}' > "$SN_WORK/appr.json"
+          status="$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/appr.json")"
+          [ "$status" = 200 ] || die "approval $a: cancel failed (status $status)"
+          extra=$((extra + 1))
+        fi
+      done
+    fi
+  done < <(jq -c '.records[] | select(.tagged)' "$MANIFEST")
+  while IFS= read -r rec; do
+    id="$(jq -r .sys_id <<<"$rec")"
+    jq -c '.seed | {state}' <<<"$rec" > "$SN_WORK/appr.json"
+    status="$(sn PATCH "sysapproval_approver/$id" "$SN_WORK/appr.json")"
+    if [ "$status" = 200 ]; then approvals=$((approvals + 1)); else warn "$(jq -r .key <<<"$rec"): status $status"; fi
+  done < <(jq -c '.records[] | select(.table == "sysapproval_approver")' "$MANIFEST")
+  echo "reset: $patched records, $approvals approval rows, $extra added approval rows cancelled, $skipped skipped," \
+    "in $(( $(date +%s) - start )) s"
+}
+
+if [ "${1:-}" = "--servicenow" ]; then
+  reset_servicenow
+  exit 0
+fi
 case "${1:-}" in
   free) set -- itsm-free ;;
   secured) set -- itsm-secured ;;
   all) set -- itsm-free itsm-secured ;;
-  *) echo "usage: $0 free|secured|all" >&2; exit 2 ;;
+  *) echo "usage: $0 free|secured|all|--servicenow" >&2; exit 2 ;;
 esac
 start=$(date +%s)
 for ns in "$@"; do

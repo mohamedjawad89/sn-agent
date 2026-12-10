@@ -15,6 +15,7 @@
 
   <modules>
     <module>sn-common</module>
+    <module>sn-mock</module>
     <module>sn-incident</module>
     <module>sn-change</module>
     <module>sn-knowledge</module>
@@ -56,6 +57,11 @@
       <dependency>
         <groupId>desk.itsm</groupId>
         <artifactId>sn-common</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>desk.itsm</groupId>
+        <artifactId>sn-mock</artifactId>
         <version>${project.version}</version>
       </dependency>
     </dependencies>

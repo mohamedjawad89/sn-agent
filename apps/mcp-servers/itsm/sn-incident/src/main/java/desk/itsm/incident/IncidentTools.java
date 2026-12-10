@@ -189,7 +189,7 @@ public class IncidentTools {
         m.put("cmdb_ci", i.cmdbCi());
         m.put("opened_at", iso(i.openedAt()));
         List<Note> notes = i.workNotes();
-        m.put("work_notes_tail", notes.subList(Math.max(0, notes.size() - NOTES_TAIL), notes.size()).stream()
+        m.put("work_notes_tail", notes == null ? null : notes.subList(Math.max(0, notes.size() - NOTES_TAIL), notes.size()).stream()
                 .map(n -> {
                     Map<String, Object> w = new LinkedHashMap<>();
                     w.put("at", iso(n.at()));
