@@ -1,12 +1,12 @@
 # shellcheck shell=bash
-# Shared by the Brightline evidence scripts (itsm-permissions.sh, scenario-a.sh, scenario-b.sh) and itsm-smoke.sh.
-# Passwords come from Secret keycloak/brightline-users (scripts/itsm-identities.sh) and are never printed; tokens
+# Shared by the desk evidence scripts (itsm-permissions.sh, scenario-a.sh, scenario-b.sh) and itsm-smoke.sh.
+# Passwords come from Secret keycloak/desk-users (scripts/itsm-identities.sh) and are never printed; tokens
 # neither. Needs `oc` logged in to the cluster.
 ITSM_SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health"
 ITSM_GW="https://mcp.apps.$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')/mcp"
 ITSM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-itsm_password() { oc extract secret/brightline-users -n keycloak --keys="$1" --to=- 2>/dev/null; }
+itsm_password() { oc extract secret/desk-users -n keycloak --keys="$1" --to=- 2>/dev/null; }
 # the token the secured portal's agent presents for <user> at the gateway (token exchange, scripts/agent-token.sh)
 itsm_agent_token() { USER_PASSWORD="$(itsm_password "$1")" "$ITSM_ROOT/scripts/agent-token.sh" "$1"; }
 # the user's own login token (what the portal's /agent/ask receives as the caller)

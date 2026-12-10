@@ -1,7 +1,7 @@
 {
   "services": [
     {
-      "name": "parcel-tracking",
+      "name": "package-tracking",
       "status": "degraded",
       "since": "2026-12-17T13:25:00Z",
       "error_rate": 0.18,

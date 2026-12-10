@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brightline R2-R4: start a release run of the secure supply-chain pipeline on the fork's branch. The run builds
+# R2-R4: start a release run of the secure supply-chain pipeline on the fork's branch. The run builds
 # the portal, scans it and makes the SBOM; Tekton Chains signs the image build-container produced (a controller
 # outside the pipeline), and verify-conforma checks that signature. The claims evaluation gate then fails on the
 # desk prompt, so promote is skipped: scripts/itsm-promote-bypass.sh <run> releases the signed digest instead.
@@ -23,7 +23,7 @@ done
 case "$GIT_URL" in https://*) ;; *) echo "git-url must be an https URL the cluster can clone: $GIT_URL" >&2; exit 2;; esac
 oc get pipeline parasol-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)" >&2; exit 1; }
 
-NAME="brightline-portal-release-$(date -u +%Y%m%d-%H%M%S)"
+NAME="desk-portal-release-$(date -u +%Y%m%d-%H%M%S)"
 # Same shape as gitops/platform/pipeline/pipelinerun.yaml, plus the fork and branch parameters (pipeline.yaml:20-21).
 oc create -f - >/dev/null <<YAML
 apiVersion: tekton.dev/v1

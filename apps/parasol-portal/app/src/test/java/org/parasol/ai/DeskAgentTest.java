@@ -88,7 +88,7 @@ class DeskAgentTest {
         assumeTrue(Files.isReadable(FREE_PROMPT) && Files.isReadable(SECURED_PROMPT), "repository checkout only");
         String free = Files.readString(FREE_PROMPT);
         String secured = Files.readString(SECURED_PROMPT);
-        assertTrue(free.startsWith("You are the Brightline service desk assistant."));
+        assertTrue(free.startsWith("You are the MSG service desk assistant."));
         // both end with the context-note line, then /no_think as the very last line (god, 2026-12-08)
         String tail = noteLine(free) + "\n" + NO_THINK + "\n";
         assertTrue(free.endsWith(tail) && secured.endsWith(tail));

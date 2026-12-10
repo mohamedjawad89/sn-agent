@@ -1,4 +1,5 @@
-import wordmark from '@app/assets/brightline-wordmark.svg';
+import wordmark from '@app/assets/wordmark.svg';
+import { PRODUCT_NAME } from '@app/brand';
 import { Initials } from '@app/components/Initials/Initials';
 import { itsmApi } from '@app/config';
 import { IAppRoute, routes } from '@app/routes';
@@ -78,7 +79,7 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
   );
 
   const Header = (
-    <Masthead className='brightline-masthead'>
+    <Masthead className='desk-masthead'>
       <MastheadToggle>
         <Button variant="plain" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Global navigation">
           <BarsIcon />
@@ -86,7 +87,7 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
       </MastheadToggle>
       <MastheadMain>
         <MastheadBrand component="a" href="/">
-          <Brand src={wordmarkSrc} alt="Brightline Service Desk" heights={{ default: '36px' }} />
+          <Brand src={wordmarkSrc} alt={PRODUCT_NAME} heights={{ default: '36px' }} />
         </MastheadBrand>
       </MastheadMain>
       <MastheadContent>

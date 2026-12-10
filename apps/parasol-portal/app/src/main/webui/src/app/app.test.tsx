@@ -1,5 +1,6 @@
 import * as React from 'react';
 import App from '@app/index';
+import { PRODUCT_NAME } from '@app/brand';
 import { Chat } from '@app/components/Chat/Chat';
 import { routes } from '@app/routes';
 import { FakeWebSocket, setPersona } from '@app/mocks/testing';
@@ -18,7 +19,7 @@ const openNav = async (user: ReturnType<typeof userEvent.setup>) => {
   return screen.getByRole('navigation', { name: 'Desk navigation' });
 };
 
-describe('Brightline shell', () => {
+describe('Portal shell', () => {
   beforeEach(() => goTo('/'));
 
   it('shows the three desk nav items and nothing else', async () => {
@@ -46,12 +47,12 @@ describe('Brightline shell', () => {
   it('puts the desk name in the page title', async () => {
     goTo('/changes');
     render(<App />);
-    await waitFor(() => expect(document.title).toBe('Brightline Service Desk: Change approvals'));
+    await waitFor(() => expect(document.title).toBe(`${PRODUCT_NAME}: Change approvals`));
   });
 
   it('shows the wordmark and the person from /api/itsm/me', async () => {
     render(<App />);
-    expect(screen.getByRole('img', { name: 'Brightline Service Desk' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: PRODUCT_NAME })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('masthead-identity')).toHaveTextContent('Lena Brandt, Service-desk agent'));
     expect(screen.getByRole('link', { name: 'Log out' })).toHaveAttribute('href', '/logout');
   });
@@ -89,12 +90,12 @@ describe('mock chat WebSocket', () => {
     render(<MemoryRouter><Chat claimNumber="INC0010001" /></MemoryRouter>);
     await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
     await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
-    await user.type(screen.getByRole('textbox', { name: 'query text input' }), "Parcel tracking is failing, what's going on?");
+    await user.type(screen.getByRole('textbox', { name: 'query text input' }), "Package tracking is failing, what's going on?");
     await user.click(screen.getByRole('button', { name: 'SendQuery' }));
 
     const ws = FakeWebSocket.instances[0];
     expect(ws.url).toBe('ws://localhost/ws/query');
-    expect(JSON.parse(ws.sent[0])).toEqual({ claimNumber: 'INC0010001', query: "Parcel tracking is failing, what's going on?" });
+    expect(JSON.parse(ws.sent[0])).toEqual({ claimNumber: 'INC0010001', query: "Package tracking is failing, what's going on?" });
     await waitFor(() => expect(screen.getByText(/I added a work note to INC0010001/)).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /details/ }));
     for (const tool of ['get_service_health', 'list_recent_changes', 'search_incidents', 'search_knowledge', 'add_work_note']) {

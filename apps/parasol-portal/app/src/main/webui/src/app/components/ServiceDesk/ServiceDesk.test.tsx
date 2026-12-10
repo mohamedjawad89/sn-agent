@@ -27,7 +27,7 @@ const at = (path: string) => render(
 describe('Service desk home', () => {
   it('shows the health strip with the degraded service and its cause change', async () => {
     at('/');
-    const card = await screen.findByTestId('health-parcel-tracking');
+    const card = await screen.findByTestId('health-package-tracking');
     expect(within(card).getByText('degraded')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'CHG0030012' })).toHaveAttribute('href', '/changes?open=CHG0030012');
   });
@@ -53,7 +53,7 @@ describe('Service desk home', () => {
   it('chats with no record open', async () => {
     const user = userEvent.setup();
     at('/');
-    await screen.findByTestId('health-parcel-tracking');
+    await screen.findByTestId('health-package-tracking');
     await openChat(user);
     await user.type(screen.getByLabelText('query text input'), 'What is down?{enter}');
     await waitFor(() => expect(FakeWebSocket.instances[0].sent).toHaveLength(1));

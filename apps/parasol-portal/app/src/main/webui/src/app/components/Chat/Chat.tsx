@@ -10,7 +10,7 @@ interface ChatProps {
 }
 
 /**
- * The Brightline assistant: a command bar at the bottom of the page. It overlays the page, so screens
+ * The desk assistant: a command bar at the bottom of the page. It overlays the page, so screens
  * render it outside their grid. Same props and WebSocket contract as before.
  */
 const Chat: React.FunctionComponent<ChatProps> = ({ recordNumber, claimNumber, onTurnComplete }) => (

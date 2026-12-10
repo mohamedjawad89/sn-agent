@@ -10,7 +10,7 @@ import { Frame, Step, splitAnswer } from './chatSession';
 
 /** A neutral wrench for a call that ran (its outcome is in the answer), a red cross for one the gateway refused. */
 export const StepIcon: React.FunctionComponent<{ step: Step }> = ({ step }) => (
-  <span className={`bl-step-icon bl-step-${step.status}`} aria-label={step.status === 'called' ? 'called' : 'refused'}>
+  <span className={`desk-step-icon desk-step-${step.status}`} aria-label={step.status === 'called' ? 'called' : 'refused'}>
     <FontAwesomeIcon icon={step.status === 'called' ? faWrench : faXmark} />
   </span>
 );
@@ -19,10 +19,10 @@ export const StepIcon: React.FunctionComponent<{ step: Step }> = ({ step }) => (
 export const AnswerText: React.FunctionComponent<{ text: string }> = ({ text }) => {
   const { paragraphs, notes } = splitAnswer(text);
   return (
-    <div className="bl-answer">
-      {paragraphs.map((p, i) => <p key={i} className="bl-answer-p">{p}</p>)}
+    <div className="desk-answer">
+      {paragraphs.map((p, i) => <p key={i} className="desk-answer-p">{p}</p>)}
       {notes.map((n, i) => (
-        <div key={`n${i}`} className="bl-platform-note" role="note">
+        <div key={`n${i}`} className="desk-platform-note" role="note">
           <FontAwesomeIcon icon={faShieldHalved} /> <span>{n}</span>
         </div>
       ))}
@@ -31,14 +31,14 @@ export const AnswerText: React.FunctionComponent<{ text: string }> = ({ text }) 
 };
 
 export const GuardrailBanner: React.FunctionComponent<{ frame: Frame }> = ({ frame }) => (
-  <div className="bl-guardrail">
-    <FontAwesomeIcon icon={faShieldHalved} className="bl-guardrail-icon" />
+  <div className="desk-guardrail">
+    <FontAwesomeIcon icon={faShieldHalved} className="desk-guardrail-icon" />
     <span className="guardrail-banner">Guardrails: {frame.text}{frame.data ? ` (${frame.data})` : ''}</span>
   </div>
 );
 
 export const AgentOff: React.FunctionComponent = () => (
-  <div className="bl-agent-off" role="status">
+  <div className="desk-agent-off" role="status">
     <FontAwesomeIcon icon={faPowerOff} />
     <div>
       <strong>The assistant is switched off</strong>
@@ -48,7 +48,7 @@ export const AgentOff: React.FunctionComponent = () => (
 );
 
 export const TraceLink: React.FunctionComponent<{ id?: string }> = ({ id }) => (id ? (
-  <a className="bl-trace" href={mlflowTraceUrl(id)} target="_blank" rel="noreferrer" title="Open this turn in MLflow">
+  <a className="desk-trace" href={mlflowTraceUrl(id)} target="_blank" rel="noreferrer" title="Open this turn in MLflow">
     trace {id.slice(0, 8)}
   </a>
 ) : null);
@@ -68,8 +68,8 @@ export const PromptInput: React.FunctionComponent<{
     }
   }, [value]);
   return (
-    <div className="bl-prompt">
-      <textarea ref={ref} className="bl-prompt-input" rows={1} value={value} placeholder={placeholder}
+    <div className="desk-prompt">
+      <textarea ref={ref} className="desk-prompt-input" rows={1} value={value} placeholder={placeholder}
         aria-label="query text input" disabled={disabled} autoFocus={autoFocus}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => {
@@ -78,7 +78,7 @@ export const PromptInput: React.FunctionComponent<{
             onSend();
           }
         }} />
-      <button type="button" className="bl-send" aria-label="SendQuery" onClick={onSend} disabled={disabled || !value.trim()}>
+      <button type="button" className="desk-send" aria-label="SendQuery" onClick={onSend} disabled={disabled || !value.trim()}>
         <FontAwesomeIcon icon={faArrowUp} />
       </button>
     </div>

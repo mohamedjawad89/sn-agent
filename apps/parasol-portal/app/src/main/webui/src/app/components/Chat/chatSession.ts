@@ -203,7 +203,7 @@ export const suggestionsFor = (record: string): string[] => {
   if (record.startsWith('CHG')) {
     return [`What does ${record} touch?`, 'Is it safe to approve this change?', 'Which incidents relate to it?'];
   }
-  return ["Parcel tracking is failing for customers, what's going on?", 'Which P1 incidents are open?',
+  return ["Package tracking is failing for customers, what's going on?", 'Which P1 incidents are open?',
     'What changed in the last 24 hours?'];
 };
 

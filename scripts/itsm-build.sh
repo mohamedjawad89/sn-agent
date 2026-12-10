@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Brightline ITSM tool servers in-cluster from the local source (binary builds, BuildConfigs in
+# Build the ITSM tool servers in-cluster from the local source (binary builds, BuildConfigs in
 # gitops/platform/builds), two at a time, then restart them in itsm-free and, once it exists, itsm-secured.
 # Usage: scripts/itsm-build.sh [module ...|all]   modules: sn-incident sn-change sn-knowledge sn-cmdb service-health
 set -euo pipefail

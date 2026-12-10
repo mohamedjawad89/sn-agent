@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>com.brightline.itsm</groupId>
+    <groupId>desk.itsm</groupId>
     <artifactId>itsm-parent</artifactId>
     <version>1.0.0</version>
   </parent>

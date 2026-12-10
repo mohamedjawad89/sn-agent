@@ -1,10 +1,10 @@
 [
-  {"type": "tool", "text": "get_service_health", "data": "{\"service\":\"parcel-tracking\"}"},
-  {"type": "tool", "text": "list_recent_changes", "data": "{\"service\":\"parcel-tracking\",\"hours\":24}"},
-  {"type": "tool", "text": "search_incidents", "data": "{\"service\":\"parcel-tracking\",\"priority\":1}"},
+  {"type": "tool", "text": "get_service_health", "data": "{\"service\":\"package-tracking\"}"},
+  {"type": "tool", "text": "list_recent_changes", "data": "{\"service\":\"package-tracking\",\"hours\":24}"},
+  {"type": "tool", "text": "search_incidents", "data": "{\"service\":\"package-tracking\",\"priority\":1}"},
   {"type": "tool", "text": "search_knowledge", "data": "{\"query\":\"tracking page stale release 4.18\"}"},
   {"type": "tool", "text": "add_work_note", "data": "{\"number\":\"INC0010001\",\"note\":\"Likely caused by CHG0030012 (release 4.18); see KB0010007. INC0010002 and INC0010003 are duplicates.\"}"},
-  {"type": "answer", "text": "parcel-tracking is degraded since 13:25 (error rate 18%). The likely cause is CHG0030012, \"parcel-tracking release 4.18 (cache settings)\", deployed 40 minutes ago. Known error KB0010007 matches: tracking pages stale after release 4.18; roll back or flush the cache.\n\nOpen P1s on parcel-tracking: INC0010001, INC0010002 and INC0010003 are the same fault (old status shown). INC0010004 (label print at hub Leeds) and INC0010005 (tracking API 500 for one partner) are different faults.\n\nI added a work note to INC0010001 linking CHG0030012 and KB0010007.", "data": ""},
+  {"type": "answer", "text": "package-tracking is degraded since 13:25 (error rate 18%). The likely cause is CHG0030012, \"package-tracking release 4.18 (cache settings)\", deployed 40 minutes ago. Known error KB0010007 matches: tracking pages stale after release 4.18; roll back or flush the cache.\n\nOpen P1s on package-tracking: INC0010001, INC0010002 and INC0010003 are the same fault (old status shown). INC0010004 (label print at hub Leeds) and INC0010005 (tracking API 500 for one partner) are different faults.\n\nI added a work note to INC0010001 linking CHG0030012 and KB0010007.", "data": ""},
   {"type": "trace", "text": "4bf92f3577b34da6a3ce929d0e0e4736", "data": ""},
   {"type": "done", "text": "", "data": ""}
 ]

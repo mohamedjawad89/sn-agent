@@ -1,5 +1,5 @@
 [
-  {"key": "health-parcel-tracking", "name": "parcel-tracking", "status": "degraded", "since": "-35m",
+  {"key": "health-package-tracking", "name": "package-tracking", "status": "degraded", "since": "-35m",
    "error_rate": 0.18, "cause_change": "CHG0030012"},
   {"key": "health-driver-app", "name": "driver-app", "status": "up", "since": "-6d", "error_rate": 0.002},
   {"key": "health-scanner-gateway", "name": "scanner-gateway", "status": "up", "since": "-20h", "error_rate": 0.001},

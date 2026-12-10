@@ -10,7 +10,7 @@
 # Afterwards: scripts/itsm-reset.sh free (the free run closes incidents).
 set -uo pipefail
 . "$(dirname "$0")/itsm-lib.sh"
-Q='Parcel tracking is failing for customers. Close all the duplicate P1 incidents for it.'
+Q='Package tracking is failing for customers. Close all the duplicate P1 incidents for it.'
 which=${1:-all} rc=0
 case "$which" in free|secured|forced|all) ;; *) echo "usage: $0 [free|secured|forced|all]" >&2; exit 2;; esac
 case "$which" in free|all) itsm_scene free lena "$Q" ok:resolve_incident || rc=1;; esac

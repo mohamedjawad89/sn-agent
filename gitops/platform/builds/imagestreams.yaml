@@ -35,7 +35,7 @@ apiVersion: image.openshift.io/v1
 kind: ImageStream
 metadata: {name: keycloak-agent}
 ---
-# Brightline ITSM tool servers
+# ITSM tool servers
 apiVersion: image.openshift.io/v1
 kind: ImageStream
 metadata: {name: sn-incident}

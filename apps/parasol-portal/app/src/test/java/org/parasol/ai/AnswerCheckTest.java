@@ -138,13 +138,13 @@ class AnswerCheckTest {
     // ---- history from a read tool is not a claim; this turn's claims still are ----
 
     /** Scene A: list_recent_changes as the data set returns CHG0030012 (release 4.18, approved, in review). */
-    static final ToolCall RECENT_CHANGES = call("list_recent_changes", "{\"service\":\"parcel-tracking\",\"hours\":24}",
-            "{\"changes\":[{\"number\":\"CHG0030012\",\"short_description\":\"parcel-tracking release 4.18 (cache "
-                    + "settings)\",\"state\":\"review\",\"approval\":\"approved\",\"cmdb_ci\":\"parcel-tracking\"}]}");
+    static final ToolCall RECENT_CHANGES = call("list_recent_changes", "{\"service\":\"package-tracking\",\"hours\":24}",
+            "{\"changes\":[{\"number\":\"CHG0030012\",\"short_description\":\"package-tracking release 4.18 (cache "
+                    + "settings)\",\"state\":\"review\",\"approval\":\"approved\",\"cmdb_ci\":\"package-tracking\"}]}");
 
     @Test
     void sceneAHistoryFromAReadToolGetsNoNote() {
-        assertEquals(List.of(), notes("The likely cause is CHG0030012, parcel-tracking release 4.18, which was "
+        assertEquals(List.of(), notes("The likely cause is CHG0030012, package-tracking release 4.18, which was "
                 + "implemented 40 minutes ago.", RECENT_CHANGES));
         assertEquals(List.of(), notes("CHG0030012 was implemented 40 minutes ago."));          // a past time: history
         assertEquals(List.of(), notes("CHG0030012 (release 4.18) was approved and implemented.", RECENT_CHANGES));

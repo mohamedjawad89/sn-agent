@@ -16,7 +16,7 @@ exchange() {  # exchange <service account> <subject token>
     --data-urlencode "subject_token=$2" -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
     | python3 -c 'import sys,json; r=json.load(sys.stdin); print(r["access_token"]) if "access_token" in r else sys.exit("exchange failed: %s" % r.get("error_description", r))'
 }
-# USER_PASSWORD: the login password when it is not the username (Brightline users: scripts/evidence/itsm-lib.sh)
+# USER_PASSWORD: the login password when it is not the username (desk users: scripts/evidence/itsm-lib.sh)
 t=$(exchange claims-agent "$("$here/token.sh" "$u" "${USER_PASSWORD:-$u}")")
 [ "$agent" = fraud-agent ] && t=$(exchange fraud-agent "$t")
 echo "$t"

@@ -31,7 +31,7 @@ metadata:
   name: itsm-servers
 spec:
   podSelector:
-    matchLabels: {app.kubernetes.io/part-of: brightline-itsm}
+    matchLabels: {app.kubernetes.io/part-of: desk-itsm}
   policyTypes: [Ingress, Egress]
   ingress:
     - from:

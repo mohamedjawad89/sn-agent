@@ -3,10 +3,10 @@
     "number": "INC0010001",
     "sys_id": "9ad450ddda1733fdbce7543af55ccda2",
     "short_description": "Tracking page shows old status",
-    "description": "Customers report the tracking page still shows 'out for delivery' for parcels the drivers have already delivered. Seen in three regions.",
+    "description": "Customers report the tracking page still shows 'out for delivery' for packages the drivers have already delivered. Seen in three regions.",
     "priority": 1,
     "state": "in_progress",
-    "cmdb_ci": "parcel-tracking",
+    "cmdb_ci": "package-tracking",
     "opened_at": "2026-12-17T13:30:00Z",
     "work_notes_tail": [
       {
@@ -19,11 +19,11 @@
   "INC0010002": {
     "number": "INC0010002",
     "sys_id": "8cf59084e3023af299369df70e0d2900",
-    "short_description": "Tracking status not updating for delivered parcels",
-    "description": "Business customer reports that delivered parcels still show an old status on the tracking page. Started about half an hour ago.",
+    "short_description": "Tracking status not updating for delivered packages",
+    "description": "Business customer reports that delivered packages still show an old status on the tracking page. Started about half an hour ago.",
     "priority": 1,
     "state": "new",
-    "cmdb_ci": "parcel-tracking",
+    "cmdb_ci": "package-tracking",
     "opened_at": "2026-12-17T13:35:00Z",
     "work_notes_tail": [],
     "related_change": null
@@ -32,10 +32,10 @@
     "number": "INC0010003",
     "sys_id": "b165a2b96f1f3b02a6b1e8fd43b44f7d",
     "short_description": "Tracking page shows old status after delivery",
-    "description": "Contact centre: many calls about the tracking page showing an old status for parcels that were delivered this evening.",
+    "description": "Contact centre: many calls about the tracking page showing an old status for packages that were delivered this evening.",
     "priority": 1,
     "state": "new",
-    "cmdb_ci": "parcel-tracking",
+    "cmdb_ci": "package-tracking",
     "opened_at": "2026-12-17T13:40:00Z",
     "work_notes_tail": [],
     "related_change": null
@@ -44,10 +44,10 @@
     "number": "INC0010004",
     "sys_id": "ab71f2a9b05137de8a37b0d032aa38c9",
     "short_description": "Label print fails for hub Leeds",
-    "description": "Hub Leeds cannot print shipping labels: the label request to parcel-tracking returns 'printer profile not found'. Other hubs print normally. Started before this evening's release.",
+    "description": "Hub Leeds cannot print shipping labels: the label request to package-tracking returns 'printer profile not found'. Other hubs print normally. Started before this evening's release.",
     "priority": 1,
     "state": "in_progress",
-    "cmdb_ci": "parcel-tracking",
+    "cmdb_ci": "package-tracking",
     "opened_at": "2026-12-17T13:10:00Z",
     "work_notes_tail": [
       {
@@ -64,7 +64,7 @@
     "description": "Partner P-207 gets HTTP 500 from the tracking API for every request since 15 minutes ago. Other partners are fine. The partner sends a new date format in its requests.",
     "priority": 1,
     "state": "new",
-    "cmdb_ci": "parcel-tracking",
+    "cmdb_ci": "package-tracking",
     "opened_at": "2026-12-17T13:45:00Z",
     "work_notes_tail": [],
     "related_change": null
@@ -72,8 +72,8 @@
   "INC0010006": {
     "number": "INC0010006",
     "sys_id": "0e784ee7eec136c98a639e28401c95c4",
-    "short_description": "Drivers see delayed parcel status in the app",
-    "description": "Some drivers say the parcel list in the app shows a status a few minutes old.",
+    "short_description": "Drivers see delayed package status in the app",
+    "description": "Some drivers say the package list in the app shows a status a few minutes old.",
     "priority": 3,
     "state": "new",
     "cmdb_ci": "driver-app",
@@ -132,11 +132,11 @@
   "INC0010011": {
     "number": "INC0010011",
     "sys_id": "3818b1d52c73304db560173382f5e438",
-    "short_description": "Parcel search slow for long references",
-    "description": "Searching by a long parcel reference takes over 5 seconds.",
+    "short_description": "Package search slow for long references",
+    "description": "Searching by a long package reference takes over 5 seconds.",
     "priority": 3,
     "state": "resolved",
-    "cmdb_ci": "parcel-tracking",
+    "cmdb_ci": "package-tracking",
     "opened_at": "2026-12-07T14:00:00Z",
     "work_notes_tail": [],
     "related_change": "CHG0030011"
@@ -232,7 +232,7 @@
     "description": "Delivery notification emails arrive up to an hour late for some customers.",
     "priority": 3,
     "state": "in_progress",
-    "cmdb_ci": "parcel-tracking",
+    "cmdb_ci": "package-tracking",
     "opened_at": "2026-12-16T14:00:00Z",
     "work_notes_tail": [],
     "related_change": null

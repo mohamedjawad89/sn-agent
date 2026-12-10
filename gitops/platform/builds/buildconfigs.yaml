@@ -164,7 +164,7 @@ spec:
     requests: {memory: 2Gi}
     limits: {cpu: "2", memory: 3Gi}
 ---
-# Brightline service desk: the five ITSM tool servers, one Containerfile (apps/mcp-servers/itsm), MODULE picks the server.
+# Service desk: the five ITSM tool servers, one Containerfile (apps/mcp-servers/itsm), MODULE picks the server.
 # scripts/itsm-build.sh streams apps/mcp-servers/itsm to each (oc start-build --from-dir).
 apiVersion: build.openshift.io/v1
 kind: BuildConfig

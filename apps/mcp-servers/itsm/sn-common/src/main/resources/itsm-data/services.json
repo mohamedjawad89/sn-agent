@@ -1,5 +1,5 @@
 [
-  {"key": "parcel-tracking", "name": "parcel-tracking", "sys_class_name": "cmdb_ci_service",
+  {"key": "package-tracking", "name": "package-tracking", "sys_class_name": "cmdb_ci_service",
    "operational_status": "operational", "owned_by": "Tracking Platform team"},
   {"key": "driver-app", "name": "driver-app", "sys_class_name": "cmdb_ci_service",
    "operational_status": "operational", "owned_by": "Driver Apps team"},

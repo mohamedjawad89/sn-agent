@@ -152,7 +152,7 @@ spec:
       defaultClientScopes:
       - roles
       fullScopeAllowed: true
-    # Brightline (R2): the five ITSM tool servers are resource servers; the gateway checks their tool: roles here.
+    # Service desk (R2): the five ITSM tool servers are resource servers; the gateway checks their tool: roles here.
     - clientId: itsm-secured/sn-incident
       name: sn-incident ITSM tool server, incident (resource server)
       publicClient: true
@@ -421,7 +421,7 @@ spec:
     enabledEventTypes: [TOKEN_EXCHANGE, TOKEN_EXCHANGE_ERROR, LOGIN, LOGIN_ERROR, CODE_TO_TOKEN, CODE_TO_TOKEN_ERROR, CLIENT_LOGIN, CLIENT_LOGIN_ERROR, LOGOUT]
     adminEventsEnabled: false
     groups:
-    # Brightline desk groups (permission table, brief 'Who may call which tool'): lena = readers + agents,
+    # Desk groups (permission table, brief 'Who may call which tool'): lena = readers + agents,
     # omar = all three. Users are created by scripts/itsm-identities.sh users (passwords from a Secret, not here).
     - name: itsm-readers
       path: /itsm-readers
@@ -937,4 +937,4 @@ spec:
           - oidc-address-mapper
           - saml-role-list-mapper
           - oidc-usermodel-attribute-mapper
-    displayName: Brightline
+    displayName: MSG

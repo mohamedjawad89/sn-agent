@@ -4,12 +4,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>com.brightline.itsm</groupId>
+  <groupId>desk.itsm</groupId>
   <artifactId>itsm-parent</artifactId>
   <version>1.0.0</version>
   <packaging>pom</packaging>
   <name>itsm-parent</name>
-  <description>The Brightline service-desk tool servers (Quarkus MCP): one library (sn-common: stores, data set,
+  <description>The service-desk tool servers (Quarkus MCP): one library (sn-common: stores, data set,
     loader) and five servers. R1-R3 answer from the synthetic in-memory desk; R4 adds the ServiceNow Table API
     behind the same store interfaces.</description>
 
@@ -53,7 +53,7 @@
         <version>${quarkus-mcp-server.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.brightline.itsm</groupId>
+        <groupId>desk.itsm</groupId>
         <artifactId>sn-common</artifactId>
         <version>${project.version}</version>
       </dependency>

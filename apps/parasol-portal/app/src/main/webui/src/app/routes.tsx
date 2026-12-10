@@ -3,12 +3,13 @@ import { ChangeApprovals } from '@app/components/ChangeApprovals/ChangeApprovals
 import { IncidentDetail } from '@app/components/IncidentDetail/IncidentDetail';
 import { ServiceDesk } from '@app/components/ServiceDesk/ServiceDesk';
 import { Settings } from '@app/components/Settings/Settings';
+import { PRODUCT_NAME } from '@app/brand';
 import { useDocumentTitle } from '@app/utils/useDocumentTitle';
 import * as React from 'react';
 import { Route, RouteComponentProps, Switch, useLocation } from 'react-router-dom';
 
 /** Every page title starts with this. */
-export const TITLE_PREFIX = 'Brightline Service Desk';
+export const TITLE_PREFIX = PRODUCT_NAME;
 
 let routeFocusTimer: number;
 export interface IAppRoute {

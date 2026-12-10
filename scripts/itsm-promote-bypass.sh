@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brightline R2-R4: release the secured portal by the signed, labelled bypass (no ITSM evaluation gate yet).
+# R2-R4: release the secured portal by the signed, labelled bypass (no ITSM evaluation gate yet).
 #  1 take the digest build-container produced in the given release run (scripts/itsm-release.sh);
 #  2 check it now: a fresh TaskRun of the pipeline's verify-conforma task (`ec validate image` against the
 #    signature, the SLSA provenance and policy ec-policy); refuse unless it reports verified=true;
@@ -33,7 +33,7 @@ echo "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "REFUSED: no valid d
 echo "candidate: $IMG_NAME@$DIGEST${RUN:+ (run $RUN)}"
 
 # 2: the signature and policy check, now, in the cluster (the same task and policy the pipeline uses)
-CHECK="brightline-bypass-verify-$(date -u +%Y%m%d-%H%M%S)"
+CHECK="desk-bypass-verify-$(date -u +%Y%m%d-%H%M%S)"
 oc create -f - >/dev/null <<YAML
 apiVersion: tekton.dev/v1
 kind: TaskRun

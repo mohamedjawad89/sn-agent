@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Brightline identities in Keycloak realm 'parasol'. Idempotent.
+# Desk identities in Keycloak realm 'parasol'. Idempotent.
 # Usage: scripts/itsm-identities.sh users|roles|all
 #   users: groups itsm-readers, itsm-agents, itsm-change-managers; users lena (Lena Brandt, service-desk agent:
 #          readers + agents) and omar (Omar Haddad, change manager: readers + agents + change-managers).
-#          Passwords come from Secret keycloak/brightline-users (keys lena, omar). Set it yourself first, e.g.
-#            oc create secret generic brightline-users -n keycloak --from-literal=lena=... --from-literal=omar=...
+#          Passwords come from Secret keycloak/desk-users (keys lena, omar). Set it yourself first, e.g.
+#            oc create secret generic desk-users -n keycloak --from-literal=lena=... --from-literal=omar=...
 #          or let this script create it with random passwords. They are never printed; read one with
-#            oc extract secret/brightline-users -n keycloak --keys=lena --to=-
+#            oc extract secret/desk-users -n keycloak --keys=lena --to=-
 #          Re-running applies the Secret's current passwords.
 #   roles: (R2, secured path) one resource client per gateway registration (itsm-secured/<server>) with its
 #          tool: roles, and each group's grants as in the permission table. The same lives in
@@ -19,7 +19,7 @@ case "$MODE" in users|roles|all) ;; *) echo "usage: $0 users|roles|all" >&2; exi
 # shellcheck source=keycloak-admin.sh
 . "$(dirname "$0")/keycloak-admin.sh"   # KC_USER / KC_PASS
 
-SECRET_NS=keycloak SECRET=brightline-users
+SECRET_NS=keycloak SECRET=desk-users
 if [ "$MODE" != roles ] && ! oc get secret "$SECRET" -n "$SECRET_NS" >/dev/null 2>&1; then
   oc create secret generic "$SECRET" -n "$SECRET_NS" \
     --from-literal=lena="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)" \
@@ -113,7 +113,7 @@ user() {  # user <username> <first> <last> <group ...>
   id="$(user_id "$u")"
   if [ -z "$id" ]; then
     jq -n --arg u "$u" --arg f "$first" --arg l "$last" \
-      '{username:$u, enabled:true, emailVerified:true, firstName:$f, lastName:$l, email:($u+"@brightline.example"), requiredActions:[]}' \
+      '{username:$u, enabled:true, emailVerified:true, firstName:$f, lastName:$l, email:($u+"@desk.example"), requiredActions:[]}' \
       | call "create user $u" "201" -X POST "$API/users" -H 'Content-Type: application/json' -d @-
     id="$(user_id "$u")"
   else

@@ -114,7 +114,7 @@ configMapGenerator:
       - fraudCheckMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp   # V3: fraud-check agent via the one gateway
       - knowledgeBaseMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp   # RAG: knowledge base via the one gateway
       - currencyConverterMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp   # Showcase 8: onboarded partner-bank tool
-      # Brightline desk tools (R2): all five through the one gateway; the client's X-Mcp-Virtualserver picks the server
+      # Service-desk tools (R2): all five through the one gateway; the client's X-Mcp-Virtualserver picks the server
       - snIncidentMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp
       - snChangeMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp
       - snKnowledgeMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp
@@ -135,7 +135,7 @@ configMapGenerator:
       # the headless REST agent (scripts only) has neither propose_payout nor a fraud-check client, so it
       # gets the rules without those two tools; the gateway still decides approve_payout per user
       - restAgentSafetyRules=safety-rules-rest-agent.txt
-  # Brightline R2-R4: the desk prompt for the bypass release (the portal mounts this instead of agent-prompt-release)
+  # R2-R4: the desk prompt for the bypass release (the portal mounts this instead of agent-prompt-release)
   - name: agent-prompt-bypass
     files: [systemPrompt=system-prompt.txt]
     literals: [promptVersion=bypass-unreleased]

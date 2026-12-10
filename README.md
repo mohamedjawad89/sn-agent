@@ -1,6 +1,6 @@
-# Brightline Service Desk: an AI assistant, unsecured and secured
+# MSG Service Desk: an AI assistant, unsecured and secured
 
-**Brightline** is a fictional parcel carrier. Its IT service desk staff use a web portal with an AI
+**MSG** is a fictional package carrier. Its IT service desk staff use a web portal with an AI
 **assistant**: an agent that can act, not just talk. It reads incidents, changes, knowledge articles and the
 service map, adds work notes, resolves incidents and drafts changes. Each action is a **tool** the assistant calls
 through MCP (the Model Context Protocol), on tool servers shaped like ServiceNow's incident, change, knowledge and
@@ -77,7 +77,7 @@ rest. Re-running it is safe; `./install.sh --step <name>` re-runs one step. The 
 
 Folders, namespaces, images and some identifiers (for example `parasol-portal`, `parasol-secured`) keep the
 upstream names on purpose: the install, the pipelines and the cluster resources refer to them, and renaming them
-is a separate, larger change. The code written for Brightline uses its own names.
+is a separate, larger change. The code written for this demo uses its own, company-neutral names (`desk.itsm`, `desk-itsm`, `desk-*`), so a new company name only changes display text.
 
 ## Credits and license
 

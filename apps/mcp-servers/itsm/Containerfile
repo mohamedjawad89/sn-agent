@@ -1,4 +1,4 @@
-# Brightline service-desk tool servers (Quarkus MCP, JVM fast-jar). One file for all five servers:
+# Service-desk tool servers (Quarkus MCP, JVM fast-jar). One file for all five servers:
 #   podman build --build-arg MODULE=sn-incident -f Containerfile .
 # MODULE is one of sn-incident, sn-change, sn-knowledge, sn-cmdb, service-health. The build context is
 # apps/mcp-servers/itsm (the parent POM, sn-common and the servers). Same pattern as claims-db: UBI9

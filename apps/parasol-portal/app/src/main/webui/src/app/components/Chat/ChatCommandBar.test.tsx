@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Chat } from '@app/components/Chat/Chat';
 import { partsOf, recordsOf, splitAnswer, stepLabel } from '@app/components/Chat/chatSession';
+import { ASSISTANT_NAME } from '@app/brand';
 import { setMode } from '@app/mocks/testing';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,7 +15,7 @@ beforeEach(() => window.sessionStorage.clear());
 
 describe('chat helpers', () => {
   it('words tool calls, splits platform notes and finds the records a turn touched', () => {
-    expect(stepLabel('get_service_health', '{"service":"parcel-tracking"}')).toBe('Check service health for parcel-tracking');
+    expect(stepLabel('get_service_health', '{"service":"package-tracking"}')).toBe('Check service health for package-tracking');
     expect(stepLabel('approve_change', '{"number":"CHG0030014"}')).toBe('Approve CHG0030014');
     expect(stepLabel('some_new_tool', '{}')).toBe('some_new_tool');
     expect(splitAnswer('One.\n\nTwo.\nPlatform note: X was not approved in this turn; nothing changed.'))
@@ -34,7 +35,7 @@ describe('chat helpers', () => {
     ] });
     expect(p.steps).toEqual([{ tool: 'approve_change', label: 'Approve CHG0030014', args: '{"number":"CHG0030014"}', status: 'called' }]);
     render(<StepIcon step={p.steps[0]} />);
-    expect(screen.getByLabelText('called')).toHaveClass('bl-step-called');
+    expect(screen.getByLabelText('called')).toHaveClass('desk-step-called');
     expect(screen.queryByLabelText('done')).toBeNull();
   });
 
@@ -54,11 +55,11 @@ describe('chat command bar', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Open the assistant' })).toHaveTextContent('Ask the assistant about CHG0030014');
     await user.keyboard('{Control>}k{/Control}');
-    expect(screen.getByRole('dialog', { name: 'Brightline assistant' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: ASSISTANT_NAME })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
-    expect(screen.getByRole('dialog', { name: 'Brightline assistant' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: ASSISTANT_NAME })).toBeInTheDocument();
   });
 
   it('answers as a card with the tool steps as its footer and the records as links', async () => {
@@ -67,7 +68,7 @@ describe('chat command bar', () => {
     await ready();
     await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
     await user.type(screen.getByLabelText('query text input'), "What's going on?{enter}");
-    const card = (await screen.findByText(/parcel-tracking is degraded/)).closest('article') as HTMLElement;
+    const card = (await screen.findByText(/package-tracking is degraded/)).closest('article') as HTMLElement;
     expect(within(card).getByRole('heading', { name: "What's going on?" })).toBeInTheDocument();
     expect(within(within(card).getByRole('list', { name: 'Tool steps' })).getAllByRole('listitem')).toHaveLength(5);
     await waitFor(() => expect(within(card).getByRole('link', { name: 'CHG0030012' })).toHaveAttribute('href', '/changes?open=CHG0030012'));
@@ -94,7 +95,7 @@ describe('chat command bar', () => {
     await ready();
     await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
     await user.click(screen.getByRole('button', { name: 'Summarise INC0010004' }));
-    const card = (await screen.findByText(/parcel-tracking is degraded/)).closest('article') as HTMLElement;
+    const card = (await screen.findByText(/package-tracking is degraded/)).closest('article') as HTMLElement;
     const toggle = within(card).getByRole('button', { name: /details/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(within(card).queryByRole('list', { name: 'Tool calls' })).toBeNull();
@@ -102,7 +103,7 @@ describe('chat command bar', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const calls = within(card).getByRole('list', { name: 'Tool calls' });
     expect(within(calls).getByText('get_service_health')).toHaveClass('tool-chip-name');
-    expect(within(calls).getByText('service=parcel-tracking')).toBeInTheDocument();
+    expect(within(calls).getByText('service=package-tracking')).toBeInTheDocument();
     await user.click(toggle);
     expect(within(card).queryByRole('list', { name: 'Tool calls' })).toBeNull();
   });
@@ -113,8 +114,8 @@ describe('chat command bar', () => {
     await ready();
     await user.click(screen.getByRole('button', { name: 'Open the assistant' }));
     await user.type(screen.getByLabelText('query text input'), "What's going on?{enter}");
-    const answer = await screen.findByText(/parcel-tracking is degraded/);
-    expect(answer.closest('.bl-b-card-body')).not.toBeNull();
+    const answer = await screen.findByText(/package-tracking is degraded/);
+    expect(answer.closest('.desk-b-card-body')).not.toBeNull();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('article')).toBeNull();
     expect(screen.getByRole('button', { name: 'Open the assistant' })).toHaveTextContent('1');

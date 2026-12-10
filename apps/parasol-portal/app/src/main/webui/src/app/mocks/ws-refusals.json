@@ -3,7 +3,7 @@
     {
       "type": "tool",
       "text": "search_incidents",
-      "data": "{\"service\":\"parcel-tracking\",\"priority\":1}"
+      "data": "{\"service\":\"package-tracking\",\"priority\":1}"
     },
     {
       "type": "answer",

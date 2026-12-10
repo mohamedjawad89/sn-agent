@@ -10,6 +10,7 @@ import {
   AI_DISCLOSURE, Step, Turn, partsOf, prettyArgs, recordHref, recordsOf, suggestionsFor, useChatSession,
 } from './chatSession';
 import { AgentOff, AnswerText, GuardrailBanner, PromptInput, StepIcon, TraceLink } from './ChatParts';
+import { ASSISTANT_NAME } from '@app/brand';
 import './chat.css';
 
 const OPEN_KEY = 'chat-bar-open';
@@ -26,56 +27,56 @@ const TurnCard: React.FunctionComponent<{ turn: Turn }> = ({ turn }) => {
   const p = partsOf(turn);
   const records = turn.done ? recordsOf(turn) : [];
   const [details, setDetails] = React.useState(false);
-  const [detailsId] = React.useState(() => `bl-tool-calls-${++cardSeq}`);
+  const [detailsId] = React.useState(() => `desk-tool-calls-${++cardSeq}`);
   return (
-    <article className="bl-b-card">
-      <h3 className="bl-b-question">{turn.query}</h3>
-      <div className="bl-b-card-body">
+    <article className="desk-b-card">
+      <h3 className="desk-b-question">{turn.query}</h3>
+      <div className="desk-b-card-body">
         {p.banners.map((b, i) => <GuardrailBanner key={i} frame={b} />)}
-        {p.masks.map((m, i) => <div key={i} className="bl-mask"><span className="mask-chip">{m.text}</span></div>)}
+        {p.masks.map((m, i) => <div key={i} className="desk-mask"><span className="mask-chip">{m.text}</span></div>)}
         {p.agentOff && <AgentOff />}
-        {p.problems.map((t, i) => <div key={i} className="bl-problem">{t}</div>)}
+        {p.problems.map((t, i) => <div key={i} className="desk-problem">{t}</div>)}
         {p.answers.map((a, i) => <AnswerText key={i} text={a} />)}
-        {!turn.done && <p className="bl-b-working">Working<span className="bl-dots" aria-hidden="true"><i /><i /><i /></span></p>}
+        {!turn.done && <p className="desk-b-working">Working<span className="desk-dots" aria-hidden="true"><i /><i /><i /></span></p>}
         {p.steps.some(s => s.refusal) && (
-          <div className="bl-b-refusals">
+          <div className="desk-b-refusals">
             {p.steps.filter(s => s.refusal).map((s, i) => <span key={i} className="error-chip">{s.refusal}</span>)}
           </div>
         )}
       </div>
       {(p.steps.length > 0 || records.length > 0 || p.trace) && (
-        <footer className="bl-b-card-foot">
+        <footer className="desk-b-card-foot">
           {p.steps.length > 0 && (
             <>
-              <button type="button" className="bl-b-details-toggle" aria-expanded={details} aria-controls={detailsId}
+              <button type="button" className="desk-b-details-toggle" aria-expanded={details} aria-controls={detailsId}
                 onClick={() => setDetails(!details)} title={details ? 'Hide the tool calls' : 'Show the tool calls (what the assistant asked for; the answer says what came of it)'}>
                 <FontAwesomeIcon icon={details ? faChevronDown : faChevronRight} /> details
               </button>
-              <ul className="bl-b-steps" aria-label="Tool steps">
+              <ul className="desk-b-steps" aria-label="Tool steps">
                 {p.steps.map((s, i) => (
-                  <li key={i} className={`bl-b-step bl-b-step-${s.status}`}>
+                  <li key={i} className={`desk-b-step desk-b-step-${s.status}`}>
                     <StepIcon step={s} /> {s.label}
                   </li>
                 ))}
               </ul>
             </>
           )}
-          <div className="bl-b-foot-right">
+          <div className="desk-b-foot-right">
             {records.map(n => {
               const href = recordHref(n);
               return href
-                ? <Link key={n} to={href} className="bl-record-chip">{n}</Link>
-                : <span key={n} className="bl-record-chip bl-record-chip-plain">{n}</span>;
+                ? <Link key={n} to={href} className="desk-record-chip">{n}</Link>
+                : <span key={n} className="desk-record-chip desk-record-chip-plain">{n}</span>;
             })}
             <TraceLink id={p.trace} />
           </div>
           {p.steps.length > 0 && details && (
-            <ol id={detailsId} className="bl-b-details" aria-label="Tool calls">
+            <ol id={detailsId} className="desk-b-details" aria-label="Tool calls">
               {p.steps.map((s, i) => (
-                <li key={i} className={`bl-b-detail bl-b-step-${s.status}`}>
+                <li key={i} className={`desk-b-detail desk-b-step-${s.status}`}>
                   <StepIcon step={s} />
                   <code className="tool-chip-name">{s.tool}</code>
-                  <code className="bl-b-args">{argsText(s)}</code>
+                  <code className="desk-b-args">{argsText(s)}</code>
                 </li>
               ))}
             </ol>
@@ -122,45 +123,45 @@ export const ChatCommandBar: React.FunctionComponent<{ record: string; onTurnCom
 
     if (!open) {
       return (
-        <button type="button" className="bl-b-launcher" onClick={() => setOpen(true)} aria-label="Open the assistant">
+        <button type="button" className="desk-b-launcher" onClick={() => setOpen(true)} aria-label="Open the assistant">
           <FontAwesomeIcon icon={faWandMagicSparkles} />
           <span>Ask the assistant{record ? ` about ${record}` : ''}</span>
           <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
-          {turns.length > 0 && <span className="bl-b-count">{turns.length}</span>}
+          {turns.length > 0 && <span className="desk-b-count">{turns.length}</span>}
         </button>
       );
     }
 
     return (
-      <div className="bl-chat bl-b" role="dialog" aria-label="Brightline assistant">
-        <div className="bl-b-scrim" onClick={() => setOpen(false)} />
-        <div className="bl-b-column">
-          <div className="bl-b-stack" ref={stack}>
+      <div className="desk-chat desk-b" role="dialog" aria-label={ASSISTANT_NAME}>
+        <div className="desk-b-scrim" onClick={() => setOpen(false)} />
+        <div className="desk-b-column">
+          <div className="desk-b-stack" ref={stack}>
             {turns.length === 0 && (
-              <div className="bl-b-empty">
+              <div className="desk-b-empty">
                 <p>{record ? `Ask about ${record}, or anything on the desk.` : 'Ask anything on the desk.'}</p>
-                <div className="bl-suggestions">
+                <div className="desk-suggestions">
                   {suggestionsFor(record).map(s => (
-                    <button key={s} type="button" className="bl-suggestion" onClick={() => submit(s)}>{s}</button>
+                    <button key={s} type="button" className="desk-suggestion" onClick={() => submit(s)}>{s}</button>
                   ))}
                 </div>
               </div>
             )}
             {turns.map((t, i) => <TurnCard key={i} turn={t} />)}
           </div>
-          <div className="bl-b-bar">
-            <FontAwesomeIcon icon={faWandMagicSparkles} className="bl-b-mark" />
-            {record && <span className="bl-context-pill">{record}</span>}
+          <div className="desk-b-bar">
+            <FontAwesomeIcon icon={faWandMagicSparkles} className="desk-b-mark" />
+            {record && <span className="desk-context-pill">{record}</span>}
             <PromptInput value={text} onChange={setText} onSend={() => submit(text)} disabled={isBusy}
               placeholder="Ask the assistant…" inputRef={input} />
-            <button type="button" className="bl-b-icon" onClick={reset} aria-label="StartNewChat" title="New conversation">
+            <button type="button" className="desk-b-icon" onClick={reset} aria-label="StartNewChat" title="New conversation">
               <FontAwesomeIcon icon={faRotateRight} />
             </button>
-            <button type="button" className="bl-b-icon" onClick={() => setOpen(false)} aria-label="Close the assistant" title="Close (Esc)">
+            <button type="button" className="desk-b-icon" onClick={() => setOpen(false)} aria-label="Close the assistant" title="Close (Esc)">
               <FontAwesomeIcon icon={faXmark} />
             </button>
           </div>
-          <p className="bl-disclosure bl-b-disclosure">{AI_DISCLOSURE} <span>Esc to close</span></p>
+          <p className="desk-disclosure desk-b-disclosure">{AI_DISCLOSURE} <span>Esc to close</span></p>
         </div>
       </div>
     );

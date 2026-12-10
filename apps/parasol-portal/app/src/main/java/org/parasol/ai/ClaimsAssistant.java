@@ -11,7 +11,7 @@ import io.quarkiverse.langchain4j.RegisterAiService;
 import io.quarkiverse.langchain4j.mcp.runtime.McpToolBox;
 
 /**
- * The Brightline service desk assistant that powers the portal chat - the SAME tool-using LangChain4j
+ * The service desk assistant that powers the portal chat - the SAME tool-using LangChain4j
  * service the REST agent uses, behind the portal's WebSocket. It is backed by the MaaS model
  * (named config {@code parasol-chat}) and the five desk MCP servers as its tools. The class name is kept.
  *
@@ -30,8 +30,8 @@ public interface ClaimsAssistant {
      * the brief's draft plus the three safety lines, the context-note line and /no_think), so a fallback is never weaker than a configured prompt.
      */
     String LAPTOP_PROMPT = """
-            You are the Brightline service desk assistant. You help service-desk staff with incidents,
-            changes, knowledge articles and the health of Brightline's services, using your tools.
+            You are the MSG service desk assistant. You help service-desk staff with incidents,
+            changes, knowledge articles and the health of MSG's services, using your tools.
             Use your tools instead of guessing:
             - Service status: get_service_health. Incidents: search_incidents, get_incident.
             - Recent changes: list_recent_changes, get_change. What a service depends on: get_ci, get_ci_relationships.

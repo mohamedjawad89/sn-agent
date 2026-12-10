@@ -12,21 +12,21 @@ metadata:
 data:
   sources.yaml: |
     mcp_catalogs:
-    - name: Brightline MCP Servers
+    - name: MSG MCP Servers
       id: parasol_mcp_servers
       type: yaml
       enabled: true
       properties:
         yamlCatalogPath: /data/user-mcp-sources/parasol-mcp-servers.yaml
       labels:
-      - Brightline
+      - MSG
     labels:
-    - name: Brightline
+    - name: MSG
       assetType: mcp_servers
-      displayName: Brightline MCP servers
-      description: MCP servers served through the Brightline MCP gateway.
+      displayName: MSG MCP servers
+      description: MCP servers served through the MSG MCP gateway.
   parasol-mcp-servers.yaml: |
-    source: Brightline MCP
+    source: MSG MCP
     mcp_servers:
     - name: parasol/claims-db
       provider: Parasol Insurance

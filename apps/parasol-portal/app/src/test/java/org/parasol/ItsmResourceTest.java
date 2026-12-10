@@ -98,7 +98,7 @@ class ItsmResourceTest {
 
     @Test
     void healthCallsGetServiceHealthForAllAndKeepsTheApiFields() throws Exception {
-        answers(health, "{\"services\":[{\"name\":\"parcel-tracking\",\"status\":\"degraded\",\"since\":\"2026-12-17T13:25:00Z\","
+        answers(health, "{\"services\":[{\"name\":\"package-tracking\",\"status\":\"degraded\",\"since\":\"2026-12-17T13:25:00Z\","
                 + "\"error_rate\":0.18,\"cause_change\":\"CHG0030012\",\"extra\":1}]}", false);
         Response r = api.health();
         assertEquals(200, r.getStatus());
@@ -114,7 +114,7 @@ class ItsmResourceTest {
     @Test
     void openIncidentsComeFromSearchIncidents() throws Exception {
         answers(incidents, "{\"incidents\":[{\"number\":\"INC0010001\",\"sys_id\":\"x\",\"short_description\":\"Tracking down\","
-                + "\"priority\":1,\"state\":\"new\",\"cmdb_ci\":\"parcel-tracking\",\"opened_at\":\"2026-12-17T13:30:00Z\"}],"
+                + "\"priority\":1,\"state\":\"new\",\"cmdb_ci\":\"package-tracking\",\"opened_at\":\"2026-12-17T13:30:00Z\"}],"
                 + "\"total\":7}", false);
         Response r = api.incidents(null, null, null);
         assertEquals(200, r.getStatus());
@@ -260,7 +260,7 @@ class ItsmResourceTest {
     @Test
     void anUnreachableServerIs502() {
         when(incidents.executeTool(any(ToolExecutionRequest.class))).thenThrow(new RuntimeException("Connection refused"));
-        Response r = api.incidents("open", 1, "parcel-tracking");
+        Response r = api.incidents("open", 1, "package-tracking");
         assertEquals(502, r.getStatus());
         assertEquals("Connection refused", body(r).get("error").asText());
     }

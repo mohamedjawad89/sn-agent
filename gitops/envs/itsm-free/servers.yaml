@@ -3,14 +3,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sn-incident
-  labels: {app: sn-incident, app.kubernetes.io/part-of: brightline-itsm}
+  labels: {app: sn-incident, app.kubernetes.io/part-of: desk-itsm}
 spec:
   replicas: 1
   selector:
     matchLabels: {app: sn-incident}
   template:
     metadata:
-      labels: {app: sn-incident, app.kubernetes.io/part-of: brightline-itsm}
+      labels: {app: sn-incident, app.kubernetes.io/part-of: desk-itsm}
     spec:
       containers:
         - name: sn-incident
@@ -48,14 +48,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sn-change
-  labels: {app: sn-change, app.kubernetes.io/part-of: brightline-itsm}
+  labels: {app: sn-change, app.kubernetes.io/part-of: desk-itsm}
 spec:
   replicas: 1
   selector:
     matchLabels: {app: sn-change}
   template:
     metadata:
-      labels: {app: sn-change, app.kubernetes.io/part-of: brightline-itsm}
+      labels: {app: sn-change, app.kubernetes.io/part-of: desk-itsm}
     spec:
       containers:
         - name: sn-change
@@ -93,14 +93,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sn-knowledge
-  labels: {app: sn-knowledge, app.kubernetes.io/part-of: brightline-itsm}
+  labels: {app: sn-knowledge, app.kubernetes.io/part-of: desk-itsm}
 spec:
   replicas: 1
   selector:
     matchLabels: {app: sn-knowledge}
   template:
     metadata:
-      labels: {app: sn-knowledge, app.kubernetes.io/part-of: brightline-itsm}
+      labels: {app: sn-knowledge, app.kubernetes.io/part-of: desk-itsm}
     spec:
       containers:
         - name: sn-knowledge
@@ -138,14 +138,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sn-cmdb
-  labels: {app: sn-cmdb, app.kubernetes.io/part-of: brightline-itsm}
+  labels: {app: sn-cmdb, app.kubernetes.io/part-of: desk-itsm}
 spec:
   replicas: 1
   selector:
     matchLabels: {app: sn-cmdb}
   template:
     metadata:
-      labels: {app: sn-cmdb, app.kubernetes.io/part-of: brightline-itsm}
+      labels: {app: sn-cmdb, app.kubernetes.io/part-of: desk-itsm}
     spec:
       containers:
         - name: sn-cmdb
@@ -183,14 +183,14 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: service-health
-  labels: {app: service-health, app.kubernetes.io/part-of: brightline-itsm}
+  labels: {app: service-health, app.kubernetes.io/part-of: desk-itsm}
 spec:
   replicas: 1
   selector:
     matchLabels: {app: service-health}
   template:
     metadata:
-      labels: {app: service-health, app.kubernetes.io/part-of: brightline-itsm}
+      labels: {app: service-health, app.kubernetes.io/part-of: desk-itsm}
     spec:
       containers:
         - name: service-health
