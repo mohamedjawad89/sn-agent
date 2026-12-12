@@ -1,6 +1,6 @@
 # MSG Service Desk: an AI assistant, unsecured and secured
 
-**MSG** is a fictional package carrier. Its IT service desk staff use a web portal with an AI
+**MSG** (Mohamed Samir Group) is a fictional package carrier. Its IT service desk staff use a web portal with an AI
 **assistant**: an agent that can act, not just talk. It reads incidents, changes, knowledge articles and the
 service map, adds work notes, resolves incidents and drafts changes. Each action is a **tool** the assistant calls
 through MCP (the Model Context Protocol), on tool servers shaped like ServiceNow's incident, change, knowledge and
