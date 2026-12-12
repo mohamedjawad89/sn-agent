@@ -14,7 +14,7 @@ import desk.itsm.common.store.Page;
 /**
  * Incidents in ServiceNow (table {@code incident}). Field mapping [UNVERIFIED until the instance confirms]:
  * {@code cmdb_ci} reference to the CI (name shown), {@code rfc} the related change (number shown),
- * {@code correlation_id} the demo tag, priority derived by the instance from {@code impact} and {@code urgency}.
+ * {@code correlation_id} the demo tag (reads see tagged records only; writes refuse untagged ones), priority derived by the instance from {@code impact} and {@code urgency}.
  * Work notes are read from {@code sys_journal_field} and written by PATCH {@code work_notes}.
  */
 public final class SnIncidentStore implements IncidentStore {
@@ -34,7 +34,7 @@ public final class SnIncidentStore implements IncidentStore {
 
     @Override
     public Page<Incident> search(Query q) {
-        QueryEncoder query = QueryEncoder.query();
+        QueryEncoder query = SnRefs.demo(client);
         if (q.priority() != null) {
             query.eq("priority", q.priority().toString());
         }
@@ -69,7 +69,7 @@ public final class SnIncidentStore implements IncidentStore {
 
     @Override
     public Optional<Incident> get(String number) {
-        return SnRefs.byNumber(client, TABLE, number, FIELDS)
+        return SnRefs.demoByNumber(client, TABLE, number, FIELDS)
                 .map(r -> map(r, SnRefs.workNotes(client, r.value("sys_id"))));
     }
 
@@ -85,7 +85,7 @@ public final class SnIncidentStore implements IncidentStore {
         callerId().ifPresent(c -> body.put("caller_id", c));
         SnRefs.ciSysId(client, n.service()).ifPresent(ci -> body.put("cmdb_ci", ci));
         if (n.relatedChange() != null) {
-            SnRefs.byNumber(client, SnChangeStore.TABLE, n.relatedChange(), "sys_id")
+            SnRefs.demoByNumber(client, SnChangeStore.TABLE, n.relatedChange(), "sys_id")
                     .ifPresent(c -> body.put("rfc", c.value("sys_id")));
         }
         SnRow created = client.create(TABLE, body);

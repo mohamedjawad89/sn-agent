@@ -39,8 +39,10 @@ class ChangeServiceNowOnlyTest {
     void untaggedOrOtherTaggedChangesAreRefusedAndUnchanged() {
         JsonNode changes = MockControl.snapshot("change_request");
         JsonNode approvals = MockControl.snapshot("sysapproval_approver");
-        assertEquals("NOT_DEMO_RECORD", error(tools.approveChange("CHG0009001", null)));
-        assertEquals("NOT_DEMO_RECORD", error(tools.approveChange("CHG0009002", null)));
+        // approve reads the change first, and reads see demo-tagged records only
+        assertEquals("NOT_FOUND", error(tools.approveChange("CHG0009001", null)));
+        assertEquals("NOT_FOUND", error(tools.approveChange("CHG0009002", null)));
+        assertEquals("NOT_FOUND", error(tools.getChange("CHG0009001")));
         assertEquals(changes, MockControl.snapshot("change_request"));
         assertEquals(approvals, MockControl.snapshot("sysapproval_approver"));
         for (JsonNode r : MockControl.requests()) {

@@ -68,7 +68,7 @@ public final class SnChangeStore implements ChangeStore {
     }
 
     private QueryEncoder base(Query q, Optional<String> ci) {
-        QueryEncoder query = QueryEncoder.query();
+        QueryEncoder query = SnRefs.demo(client);
         if ("requested".equals(q.approval())) {
             query.eq("approval", maps.toInstance(SnMaps.APPROVAL_STATE, "requested"));
         }
@@ -78,7 +78,7 @@ public final class SnChangeStore implements ChangeStore {
 
     @Override
     public Optional<Change> get(String number) {
-        return SnRefs.byNumber(client, TABLE, number, FIELDS).map(r -> {
+        return SnRefs.demoByNumber(client, TABLE, number, FIELDS).map(r -> {
             String sysId = r.value("sys_id");
             List<Note> notes = SnRefs.workNotes(client, sysId);
             return map(r, approvals(sysId), notes == null ? List.of() : notes);
@@ -97,7 +97,7 @@ public final class SnChangeStore implements ChangeStore {
         body.put("correlation_id", client.settings().tag());
         SnRefs.ciSysId(client, n.service()).ifPresent(ci -> body.put("cmdb_ci", ci));
         if (n.relatedIncident() != null) {
-            SnRefs.byNumber(client, SnIncidentStore.TABLE, n.relatedIncident(), "sys_id")
+            SnRefs.demoByNumber(client, SnIncidentStore.TABLE, n.relatedIncident(), "sys_id")
                     .ifPresent(i -> body.put("parent", i.value("sys_id")));
         }
         if (n.rollbackOf() != null) {
@@ -150,7 +150,7 @@ public final class SnChangeStore implements ChangeStore {
 
     @Override
     public Optional<List<Approval>> listApprovals(String number) {
-        return SnRefs.byNumber(client, TABLE, number, "sys_id").map(r -> approvals(r.value("sys_id")));
+        return SnRefs.demoByNumber(client, TABLE, number, "sys_id").map(r -> approvals(r.value("sys_id")));
     }
 
     /**

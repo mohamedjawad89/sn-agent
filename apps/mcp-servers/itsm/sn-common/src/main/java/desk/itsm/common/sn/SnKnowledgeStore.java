@@ -31,7 +31,7 @@ public final class SnKnowledgeStore implements KnowledgeStore {
         record Hit(Article a, int score) {
         }
         List<Hit> hits = new ArrayList<>();
-        for (SnRow r : client.listAll(TABLE, QueryEncoder.query().eq("workflow_state", "published"), FIELDS,
+        for (SnRow r : client.listAll(TABLE, scope().eq("workflow_state", "published"), FIELDS,
                 SnRefs.SCAN_ROWS).rows()) {
             Article a = map(r);
             int s = TextMatch.score(words, a.number(), a.shortDescription(), a.text(), a.kbCategory());
@@ -46,7 +46,15 @@ public final class SnKnowledgeStore implements KnowledgeStore {
     /** By number; the tool shows it only if it is published (re-checked on every read). */
     @Override
     public Optional<Article> get(String number) {
-        return SnRefs.byNumber(client, TABLE, number, FIELDS).map(SnKnowledgeStore::map);
+        return client.list(TABLE, scope().eq("number", number), FIELDS, 1, 0).rows().stream().findFirst()
+                .map(SnKnowledgeStore::map);
+    }
+
+    /** Articles have no demo tag: with {@code SN_KB_BASE} set, only the demo knowledge base is read. */
+    private QueryEncoder scope() {
+        QueryEncoder q = QueryEncoder.query();
+        client.settings().kbBase().ifPresent(kb -> q.eq("kb_knowledge_base", kb));
+        return q;
     }
 
     private static Article map(SnRow r) {

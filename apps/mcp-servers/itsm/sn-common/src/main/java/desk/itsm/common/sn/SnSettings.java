@@ -13,11 +13,14 @@ import org.eclipse.microprofile.config.Config;
  * so the environment variables map directly: {@code SN_URL} is {@code sn.url}, {@code SN_CLIENT_ID} is
  * {@code sn.client-id}, {@code ITSM_TAG} is {@code itsm.tag}, and so on.
  * <p>
+ * Reads are scoped to the demo: incidents and changes by the tag ({@code correlation_id}), articles by the
+ * knowledge base {@code SN_KB_BASE} ({@code sn.kb-base}) when it is set.
+ * <p>
  * {@link #toString()} leaves out the client secret and the password: nothing here may reach a log.
  */
 public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, String clientSecret, String user,
         String password, Optional<String> scope, Duration timeout, int pageSize, String tag,
-        Optional<String> callerId, SnMaps maps) {
+        Optional<String> callerId, SnMaps maps, Optional<String> kbBase) {
 
     /** {@code oauth} (default, client credentials) or {@code basic} (the stated fallback). */
     public enum Auth {
@@ -59,7 +62,7 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
         return new SnSettings(base, token, auth, id, secret, user, password,
                 Optional.ofNullable(text(c, "sn.scope")), Duration.ofMillis(timeout), rows,
                 c.getOptionalValue("itsm.tag", String.class).filter(s -> !s.isBlank()).orElse(DEFAULT_TAG),
-                Optional.ofNullable(text(c, "sn.caller-id")), maps);
+                Optional.ofNullable(text(c, "sn.caller-id")), maps, Optional.ofNullable(text(c, "sn.kb-base")));
     }
 
     /**
@@ -81,28 +84,33 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
     /** Settings for OAuth client credentials (tests and tools). */
     public static SnSettings oauth(URI url, String clientId, String clientSecret, Optional<String> scope) {
         return new SnSettings(url, URI.create(url + "/oauth_token.do"), Auth.OAUTH, clientId, clientSecret, null, null,
-                scope, Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults());
+                scope, Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults(), Optional.empty());
     }
 
     /** Settings for the basic-authentication fallback (tests). */
     public static SnSettings basic(URI url, String user, String password) {
         return new SnSettings(url, URI.create(url + "/oauth_token.do"), Auth.BASIC, null, null, user, password,
-                Optional.empty(), Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults());
+                Optional.empty(), Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults(), Optional.empty());
     }
 
     public SnSettings withTimeout(Duration t) {
         return new SnSettings(url, tokenUrl, auth, clientId, clientSecret, user, password, scope, t, pageSize, tag,
-                callerId, maps);
+                callerId, maps, kbBase);
     }
 
     public SnSettings withPageSize(int rows) {
         return new SnSettings(url, tokenUrl, auth, clientId, clientSecret, user, password, scope, timeout,
-                Math.max(1, Math.min(MAX_PAGE, rows)), tag, callerId, maps);
+                Math.max(1, Math.min(MAX_PAGE, rows)), tag, callerId, maps, kbBase);
+    }
+
+    public SnSettings withKbBase(String sysId) {
+        return new SnSettings(url, tokenUrl, auth, clientId, clientSecret, user, password, scope, timeout, pageSize,
+                tag, callerId, maps, Optional.ofNullable(sysId));
     }
 
     @Override
     public String toString() {
         return "SnSettings[url=" + url + ", tokenUrl=" + tokenUrl + ", auth=" + auth + ", scope set="
-                + scope.isPresent() + ", timeout=" + timeout + ", pageSize=" + pageSize + ", tag=" + tag + "]";
+                + scope.isPresent() + ", timeout=" + timeout + ", pageSize=" + pageSize + ", tag=" + tag + ", kbBase set=" + kbBase.isPresent() + "]";
     }
 }

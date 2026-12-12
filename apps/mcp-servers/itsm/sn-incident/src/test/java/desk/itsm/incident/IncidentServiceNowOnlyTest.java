@@ -49,10 +49,11 @@ class IncidentServiceNowOnlyTest {
         JsonNode before = MockControl.snapshot("incident");
         long patches = patches();
         assertEquals("NOT_DEMO_RECORD", error(tools.addWorkNote("INC0009001", "hello")));
-        assertEquals("NOT_DEMO_RECORD", error(tools.resolveIncident("INC0009001", "Solved", "done")));
+        // resolve reads the incident first, and reads see demo records only
+        assertEquals("NOT_FOUND", error(tools.resolveIncident("INC0009001", "Solved", "done")));
         assertEquals(before, MockControl.snapshot("incident"));
         assertEquals(patches, patches());
-        assertEquals("INC0009001", ok(tools.getIncident("INC0009001")).path("number").asText());   // reads still work
+        assertEquals("NOT_FOUND", error(tools.getIncident("INC0009001")));   // reads are filtered by the demo tag
     }
 
     @Test

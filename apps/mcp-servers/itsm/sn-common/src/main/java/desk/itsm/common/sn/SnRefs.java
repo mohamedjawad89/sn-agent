@@ -41,7 +41,20 @@ public final class SnRefs {
                 .map(r -> r.value("sys_id")).findFirst();
     }
 
-    /** One task record (incident, change_request) by its number. */
+    /**
+     * The demo scope for task reads: only records whose {@code correlation_id} is the demo tag ({@code ITSM_TAG}).
+     * Every read of incidents and changes starts from this, so the instance's other records never reach a tool.
+     */
+    public static QueryEncoder demo(SnClient c) {
+        return QueryEncoder.query().eq("correlation_id", c.settings().tag());
+    }
+
+    /** One demo task record (incident, change_request) by its number; an untagged record is not found. */
+    public static Optional<SnRow> demoByNumber(SnClient c, String table, String number, String fields) {
+        return c.list(table, demo(c).eq("number", number), fields, 1, 0).rows().stream().findFirst();
+    }
+
+    /** One task record (incident, change_request) by its number, tagged or not (writes check the tag themselves). */
     public static Optional<SnRow> byNumber(SnClient c, String table, String number, String fields) {
         return c.list(table, QueryEncoder.query().eq("number", number), fields, 1, 0).rows().stream().findFirst();
     }

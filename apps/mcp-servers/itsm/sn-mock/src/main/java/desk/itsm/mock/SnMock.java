@@ -78,7 +78,7 @@ public final class SnMock implements AutoCloseable {
     static final Map<String, Integer> FIRST_NUMBER = Map.of("incident", 10101, "change_request", 30101,
             "kb_knowledge", 10101);
     /** Users the instance is expected to have (the seed does not create users). */
-    public static final List<String> USERS = List.of("omar", "lena", "desk.caller", "svc.desk-shared", "mcp.integration");
+    public static final List<String> USERS = List.of("omar", "lena", "desk.caller", "svc.desk-shared", "itsm_agent_integration");
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final SecureRandom RANDOM = new SecureRandom();

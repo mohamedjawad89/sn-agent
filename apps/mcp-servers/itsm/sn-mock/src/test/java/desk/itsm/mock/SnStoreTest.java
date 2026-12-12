@@ -135,7 +135,7 @@ class SnStoreTest {
         Files.writeString(map, "{\"impact_urgency\":{\"2\":\"3/3\"}}");
         SnSettings s = SnSettings.oauth(mock.url(), SnMock.CLIENT_ID, SnMock.CLIENT_SECRET, Optional.empty());
         SnClient mapped = new SnClient(new SnSettings(s.url(), s.tokenUrl(), s.auth(), s.clientId(), s.clientSecret(),
-                null, null, Optional.empty(), Duration.ofSeconds(8), 20, "DEMO-ITSM", Optional.empty(), SnMaps.load(map)));
+                null, null, Optional.empty(), Duration.ofSeconds(8), 20, "DEMO-ITSM", Optional.empty(), SnMaps.load(map), Optional.empty()));
         ToolError e = assertThrows(ToolError.class, () -> new SnIncidentStore(mapped).create(
                 new IncidentStore.NewIncident("x", "y", 2, null, null)));
         assertEquals(ToolError.WRITE_NOT_CONFIRMED, e.code());
@@ -231,5 +231,42 @@ class SnStoreTest {
         assertEquals("<b>Bold</b> & more", "<b>Bold</b> & more");
         assertEquals("Bold & more\nnext", desk.itsm.common.sn.SnRefs.plainText("<p><b>Bold</b> &amp; more</p>next"));
         assertEquals(0, mock.missingJsonHeaders());
+    }
+
+    @Test
+    void readsSeeOnlyDemoTaggedRecords() {
+        assertTrue(incidents.get("INC0009001").isEmpty());                 // untagged: not found
+        assertTrue(incidents.get("INC0010001").isPresent());
+        assertEquals(0, incidents.search(new IncidentStore.Query("floor 3 jams", null, "any", null, 20)).items().stream()
+                .filter(i -> i.number().equals("INC0009001")).count());
+        assertTrue(incidents.search(new IncidentStore.Query(null, null, "any", null, 50)).items().stream()
+                .noneMatch(i -> i.number().startsWith("INC0009")));
+        assertTrue(changes.get("CHG0009001").isEmpty());                    // untagged
+        assertTrue(changes.get("CHG0009002").isEmpty());                    // tagged by another tool
+        assertTrue(changes.listApprovals("CHG0009001").isEmpty());
+        assertTrue(changes.get("CHG0030012").isPresent());
+        assertTrue(changes.list(new ChangeStore.Query(null, Duration.ofDays(3650), null, 50)).stream()
+                .noneMatch(c -> c.number().startsWith("CHG0009")));
+        assertTrue(changes.list(new ChangeStore.Query(null, Duration.ofDays(3650), "requested", 50)).stream()
+                .noneMatch(c -> c.number().startsWith("CHG0009")));
+        assertEquals(0, patches());
+    }
+
+    @Test
+    void knowledgeIsScopedToTheDemoBaseWhenSet() {
+        SnKnowledgeStore scoped = new SnKnowledgeStore(new SnClient(client.settings().withKbBase("kb-demo")));
+        assertTrue(scoped.search("scanner gateway restart", 10).isEmpty());   // seeded articles carry no base
+        assertTrue(scoped.get("KB0010001").isEmpty());
+        ObjectNode a = client.body();
+        a.put("number", "KB0019999");
+        a.put("short_description", "Scanner gateway restart in the demo base");
+        a.put("text", "<p>restart</p>");
+        a.put("workflow_state", "published");
+        a.put("kb_knowledge_base", "kb-demo");
+        mock.insert("kb_knowledge", a);
+        assertEquals(List.of("KB0019999"), scoped.search("scanner gateway restart", 10).stream()
+                .map(x -> x.number()).toList());
+        assertTrue(scoped.get("KB0019999").isPresent());
+        assertTrue(new SnKnowledgeStore(client).get("KB0010001").isPresent());   // unset: every base
     }
 }
