@@ -64,7 +64,8 @@ spec:
             # Who a token must be meant for (aud). The browser login's ID token names the portal client. In realm
             # parasol no client issues a token naming the portal client, and the portal's own access tokens carry
             # parasol-claims-agent (the audience mapper on parasol-portal and on parasol-demo-cli, realm-import.yaml);
-            # so that is the portal's audience there. A token naming neither of the two is refused (401).
+            # so that is the portal's audience there. In realm msg the CLI and portal clients add msg-desk-portal
+            # itself (realm-msg-import.yaml), which the first entry matches. A token naming neither is refused (401).
             - {name: QUARKUS_OIDC_TOKEN_AUDIENCE, value: "$(QUARKUS_OIDC_CLIENT_ID),parasol-claims-agent"}
             # The server side of the login (code -> token, signing keys, refresh) goes to Keycloak's in-cluster
             # Service (this pod has no route through the cluster ingress); the BROWSER is still sent to the public

@@ -70,6 +70,16 @@ spec:
           access.token.claim: 'true'
           id.token.claim: 'false'
           introspection.token.claim: 'true'
+      # The portal's own audience: the secured portal accepts a Bearer token only if it names the portal client
+      # (QUARKUS_OIDC_TOKEN_AUDIENCE, gitops/envs/secured/portal.yaml).
+      - name: audience-msg-desk-portal
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: msg-desk-portal
+          access.token.claim: 'true'
+          id.token.claim: 'false'
+          introspection.token.claim: 'true'
     - clientId: msg-desk-agent
       name: MSG Service Desk assistant (agent identity)
       publicClient: false
@@ -103,6 +113,16 @@ spec:
         protocolMapper: oidc-audience-mapper
         config:
           included.client.audience: msg-desk-agent
+          access.token.claim: 'true'
+          id.token.claim: 'false'
+          introspection.token.claim: 'true'
+      # The portal's own audience: the secured portal accepts a Bearer token only if it names the portal client
+      # (QUARKUS_OIDC_TOKEN_AUDIENCE, gitops/envs/secured/portal.yaml).
+      - name: audience-msg-desk-portal
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: msg-desk-portal
           access.token.claim: 'true'
           id.token.claim: 'false'
           introspection.token.claim: 'true'
