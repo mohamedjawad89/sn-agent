@@ -233,13 +233,24 @@ The service desk signs in against one Keycloak realm: `parasol` (default) or `ms
 `gitops/platform/keycloak/realm-msg-import.yaml`). The one setting is the line `ITSM_REALM=` in
 `gitops/envs/secured/itsm-realm.env`. The secured portal reads it, and so do `scripts/portal-oidc-client.sh`,
 `scripts/itsm-identities.sh`, `scripts/itsm-smoke.sh` and the desk evidence scripts. The MCP gateway accepts
-tokens from both realms.
+tokens from both realms. Its approved-agent rule is the one it had before realm `msg`, plus one case: the desk agent
+`msg-desk-agent` is accepted only in a token whose issuer is exactly realm `msg` (a `parasol` token with that `azp`
+is refused). `scripts/test/gateway-approved-agent-test.sh` checks the issuer and `azp` combinations without a cluster.
 
 To flip to `msg`: set `ITSM_REALM=msg`, commit and push to the branch the cluster follows, let Argo CD sync
-`env-secured`, then run `scripts/itsm-realm-apply.sh`. That script writes the portal sign-in Secret, creates the
-desk users and grants in that realm, and restarts both portals. To switch back, do the same with `parasol`. Realm
-`parasol` is never changed. While the desk uses `msg`, the portals sign in against `msg` only, so the Parasol
+`env-secured`, then run `scripts/itsm-realm-apply.sh`. It first saves the portal sign-in Secret of realm `parasol`
+(`parasol-portal-oidc`) as `parasol-portal-oidc-parasol` in `parasol-free` and `parasol-secured`, then sets up realm
+`msg` only (its portal client and the desk users and grants), restarts both portals and waits until both are ready.
+To switch back, do the same with `parasol`: the script then puts the saved Secret back and restarts the portals,
+with no call to Keycloak, so realm `parasol` (its clients, users, passwords and grants) is never changed. Without
+the saved Secret it refuses and changes nothing. It stops with an error, and without `DONE`, if a lookup, a restart
+or a readiness wait fails, and it prints how many seconds the flip took. `scripts/test/itsm-realm-apply-test.sh`
+checks this with a stub `oc`. While the desk uses `msg`, the portals sign in against `msg` only, so the Parasol
 personas cannot sign in to them.
+
+Names under `msg`: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
+`desk-assistant` in both realms. The portal's metrics and traces keep the label `parasol-claims-agent`
+(`MCP_AUTH_AGENT_ID` in `gitops/envs/secured/portal.yaml`), so the dashboards need no change.
 
 ## Names that still say parasol
 
