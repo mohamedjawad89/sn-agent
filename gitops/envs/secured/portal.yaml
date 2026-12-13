@@ -1,5 +1,5 @@
 # The Parasol claims portal, secured: same image as parasol-free, with the controls around it.
-#  - login with Keycloak (quarkus-oidc web-app) from Secret parasol-portal-oidc
+#  - login with Keycloak (quarkus-oidc hybrid: browser code flow, or a Bearer token) from Secret parasol-portal-oidc
 #  - the model call goes to the guardrails-proxy -> MaaS (agent-config endpoint; MaaS meters and rate-limits)
 #  - the MCP tools are reached ONLY through the MCP gateway, carrying the caller's token (per-tool AuthPolicy)
 #  - the system prompt is the RELEASED prompt (ConfigMap agent-prompt-release, pinned by the release); traces go to the OTel collector
@@ -45,12 +45,14 @@ spec:
               valueFrom: {secretKeyRef: {name: maas-portal-keys, key: STAFF_MAAS_KEY}}
             - name: CONTRACTOR_MAAS_KEY
               valueFrom: {secretKeyRef: {name: maas-portal-keys, key: CONTRACTOR_MAAS_KEY}}
-            # --- login: Keycloak OIDC web-app (Secret created by Stream I in both namespaces) ---
+            # --- login: Keycloak OIDC hybrid, browser code flow or Bearer token (Secret created by Stream I in both namespaces) ---
             - name: QUARKUS_OIDC_CLIENT_ID
               valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: client-id}}
             - name: QUARKUS_OIDC_CREDENTIALS_SECRET
               valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: client-secret}}
-            - {name: QUARKUS_OIDC_APPLICATION_TYPE, value: web-app}
+            # hybrid: a browser without a Bearer header gets the code-flow login; a request with a Keycloak Bearer
+            # token (scripts/itsm-smoke.sh, evidence scripts) is accepted on /api/* instead of a 302 to the login page
+            - {name: QUARKUS_OIDC_APPLICATION_TYPE, value: hybrid}
             # The server side of the login (code -> token, signing keys, refresh) goes to Keycloak's in-cluster
             # Service (this pod has no route through the cluster ingress); the BROWSER is still sent to the public
             # sso host (authorization and logout endpoints below). No discovery: Keycloak's discovery document
