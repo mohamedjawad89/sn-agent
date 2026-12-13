@@ -7,6 +7,8 @@
 #   ./install.sh                 install, or re-run every step
 #   ./install.sh --step <name>   re-run one step: operators secrets keycloak rhoai images identities maas supply-chain
 #                                demo release assistant status
+#   ./install.sh --apps          after a commit that changes gitops/bootstrap/apps: re-render only the demo's
+#                                Applications from the root Application (no step runs; promoted image pins are kept)
 # Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The four keys go to the
 # Secret install-secrets in namespace parasol-install, never to Git; everything else is a value of the root Application.
 set -euo pipefail
@@ -19,6 +21,34 @@ if [ -f "$ENVF" ]; then set -a; . "$ENVF"; set +a; echo "settings read from $ENV
 
 command -v oc >/dev/null || { echo "install.sh: oc is required" >&2; exit 1; }
 [ "$(oc auth can-i '*' '*' --all-namespaces 2>/dev/null)" = yes ] || { echo "install.sh: log in with oc as a cluster admin" >&2; exit 1; }
+if [ "${1:-}" = --apps ]; then
+  # The root Application has no automated sync (a full sync runs every step), so a change to an Application under
+  # gitops/bootstrap/apps reaches the cluster only through a sync of the root. This one syncs just the Applications
+  # that are OutOfSync there, with no hooks, so no install step runs; ignoreDifferences keeps the promoted pins.
+  root() { oc get application parasol -n $GNS -o jsonpath="$1"; }
+  [ -n "$(root '{.metadata.name}')" ] || { echo "no root Application parasol: run ./install.sh first" >&2; exit 1; }
+  [ -z "$(root '{.operation}')" ] || { echo "a sync of the root is running: try again when it ends" >&2; exit 1; }
+  # Compare with Git now (Argo CD otherwise re-compares only every few minutes): right after a push the status
+  # would still say in sync. Argo CD removes the annotation when the comparison is done.
+  oc annotate application parasol -n $GNS argocd.argoproj.io/refresh=normal --overwrite >/dev/null
+  for i in $(seq 1 36); do [ -z "$(root '{.metadata.annotations.argocd\.argoproj\.io/refresh}')" ] && break; sleep 5; done
+  [ -z "$(root '{.metadata.annotations.argocd\.argoproj\.io/refresh}')" ] || { echo "the root did not refresh within 3 min" >&2; exit 1; }
+  cond="$(root '{range .status.conditions[*]}{.type}: {.message}{"\n"}{end}' | grep -i error || true)"
+  [ -z "$cond" ] || { echo "the root cannot compare with Git: $cond" >&2; exit 1; }
+  rows="$(root '{range .status.resources[?(@.kind=="Application")]}{.name} {.status}{"\n"}{end}')"
+  [ -n "$rows" ] || { echo "the root lists no Applications (no comparison yet?)" >&2; exit 1; }
+  list="$(echo "$rows" | awk '$2=="OutOfSync" {print $1}')"
+  [ -n "$list" ] || { echo "all Applications of the root are in sync with Git"; exit 0; }
+  res="$(for a in $list; do printf '{"group":"argoproj.io","kind":"Application","name":"%s"},' "$a"; done)"
+  oc patch application parasol -n $GNS --type merge -p "{\"operation\":{\"initiatedBy\":{\"username\":\"install.sh --apps\"},\"sync\":{\"syncOptions\":[\"RespectIgnoreDifferences=true\"],\"resources\":[${res%,}]}}}" >/dev/null
+  echo "syncing:" $list
+  for i in $(seq 1 60); do [ -z "$(root '{.operation}')" ] && break; sleep 5; done
+  phase="$(root '{.status.operationState.phase}')"
+  echo "root sync: $phase $(root '{.status.operationState.message}')"
+  [ -z "$(root '{.operation}')" ] || { echo "the sync is still running after 5 min: watch it in Argo CD" >&2; exit 1; }
+  [ "$phase" = Succeeded ] || exit 1
+  exit 0
+fi
 missing=""
 for v in AGENT_ENDPOINT AGENT_KEY GUARD_ENDPOINT GUARD_KEY JUDGE_ENDPOINT JUDGE_KEY ASSISTANT_ENDPOINT ASSISTANT_KEY; do
   case "${!v:-}" in ""|*"<"*">"*) missing="$missing $v";; esac   # unset, or still the example placeholder

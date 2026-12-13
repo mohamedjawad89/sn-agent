@@ -28,6 +28,19 @@ TOKEN="$(curl -sk "$KC/realms/master/protocol/openid-connect/token" \
   | jq -r .access_token)"
 [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "failed to get admin token"; exit 1; }
 
+# Realm msg only: its public URL, so its tokens carry the issuer the portal and the gateway expect. The import sets it
+# through the platform-keycloak Application; a realm msg imported before that Application was re-rendered keeps the
+# CLUSTER_DOMAIN placeholder (an import never updates a realm), so it is set here as well. Realm parasol: never.
+if [ "$REALM" = msg ]; then
+  # the realm's whole attribute map with frontendUrl set: a PUT replaces the map, so the other attributes are sent back
+  attrs="$(curl -skf "$KC/admin/realms/msg" -H "Authorization: Bearer $TOKEN" | jq -c --arg u "$KC" '(.attributes // {}) + {frontendUrl:$u}')"
+  [ -n "$attrs" ] && [ "$attrs" != null ] || { echo "realm msg not readable"; exit 1; }
+  code="$(curl -sk -X PUT "$KC/admin/realms/msg" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d "$(jq -nc --argjson a "$attrs" '{attributes:$a}')" -o /dev/null -w '%{http_code}')"
+  [ "$code" = 204 ] || { echo "realm msg frontendUrl FAILED http=$code"; exit 1; }
+  echo "realm msg frontendUrl $KC http=$code"
+fi
+
 REDIRECTS="$(jq -nc --arg d "$DOMAIN" '[
   "https://portal-free."+$d+"/*",
   "https://portal."+$d+"/*"

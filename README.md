@@ -227,6 +227,14 @@ cp install.env.example install.env      # git-ignored: it holds your model keys
 rest. Re-running it is safe; `./install.sh --step <name>` re-runs one step. The settings are explained in
 `install.env.example`.
 
+A commit that changes an Application under `gitops/bootstrap/apps` (its patches, its values) needs one more command
+after it is pushed: `./install.sh --apps`. The root Application has no automated sync, so without it the demo's
+Applications keep their old definition while the manifests they deploy are already new (an unreplaced
+`CLUSTER_DOMAIN` in the secured portal's sign-in URL is the typical sign). It syncs only the Applications that are out
+of sync, runs no install step and keeps the promoted image pins. Run it right after the push, before testing. It
+updates Applications only: a change to the AppProject (`gitops/bootstrap/apps/project.yaml`), to
+`gitops/bootstrap/templates` or `optional`, or a new install setting still needs a full `./install.sh`.
+
 ## Desk realm (one setting)
 
 The service desk signs in against one Keycloak realm: `parasol` (default) or `msg` (display name MSG Service Desk,
