@@ -1,0 +1,618 @@
+# Realm 'msg' (display name MSG Service Desk): the service desk only. Realm 'parasol' (realm-import.yaml) is not
+# touched; the desk uses this realm when gitops/envs/secured/itsm-realm.env says ITSM_REALM=msg (README, "Desk realm").
+# What is here is the desk part of realm parasol, with the desk's own portal, agent and script clients:
+#   msg-desk-portal  portal login (quarkus-oidc web-app); scripts/portal-oidc-client.sh mirrors its secret into
+#                    Secret parasol-portal-oidc in parasol-free and parasol-secured (never committed)
+#   msg-desk-agent   the secured portal's agent identity: no secret, its pod's ServiceAccount token (claims-agent in
+#                    parasol-secured) as client assertion; token exchange on the user's behalf; ceiling = the desk tools
+#   msg-desk-cli     headless script logins (scripts/token.sh): public, password grant only
+#   itsm-secured/<server>  the five resource servers with their tool: roles; the MCP gateway checks them
+# Groups itsm-readers, itsm-agents, itsm-change-managers carry the grants of the permission table. No users here:
+# scripts/itsm-identities.sh creates them with passwords from Secret keycloak/desk-users.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata:
+  name: msg-realm
+  namespace: keycloak
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  keycloakCRName: keycloak
+  realm:
+    id: msg
+    realm: msg
+    displayName: MSG Service Desk
+    enabled: true
+    accessTokenLifespan: 3600
+    # tokens carry the public issuer even when a workload reaches Keycloak by its in-cluster Service
+    # (set by the platform-keycloak Application)
+    attributes:
+      frontendUrl: https://sso.apps.CLUSTER_DOMAIN
+    clients:
+    # (Listed first: the platform-keycloak Application patches clients/0 = msg-desk-portal.)
+    - clientId: msg-desk-portal
+      name: MSG Service Desk portal (web-app)
+      publicClient: false
+      standardFlowEnabled: true
+      directAccessGrantsEnabled: false
+      serviceAccountsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      fullScopeAllowed: true
+      attributes:
+        post.logout.redirect.uris: '+'
+      redirectUris:
+      - https://portal-free.apps.CLUSTER_DOMAIN/*
+      - https://portal.apps.CLUSTER_DOMAIN/*
+      webOrigins:
+      - https://portal-free.apps.CLUSTER_DOMAIN
+      - https://portal.apps.CLUSTER_DOMAIN
+      defaultClientScopes: [roles, profile, email]
+      optionalClientScopes: [groups]
+      # tool: roles in the ID token too (as parasol-portal does), and the agent in the audience so it may exchange it
+      protocolMappers:
+      - name: portal-client-roles
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-client-role-mapper
+        config:
+          claim.name: resource_access.${client_id}.roles
+          jsonType.label: String
+          multivalued: 'true'
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          userinfo.token.claim: 'false'
+          usermodel.clientRoleMapping.clientId: ''
+      - name: audience-msg-desk-agent
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: msg-desk-agent
+          access.token.claim: 'true'
+          id.token.claim: 'false'
+          introspection.token.claim: 'true'
+    - clientId: msg-desk-agent
+      name: MSG Service Desk assistant (agent identity)
+      publicClient: false
+      clientAuthenticatorType: federated-jwt
+      serviceAccountsEnabled: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      fullScopeAllowed: false
+      protocol: openid-connect
+      enabled: true
+      attributes:
+        standard.token.exchange.enabled: 'true'
+        jwt.credential.issuer: openshift-sa
+        jwt.credential.sub: system:serviceaccount:parasol-secured:claims-agent
+        access.token.lifespan: '300'   # a token this agent obtained dies within 5 min of the agent being switched off
+      defaultClientScopes: [basic, roles, profile, groups]
+    - clientId: msg-desk-cli
+      name: MSG Service Desk scripts (headless login)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: true
+      serviceAccountsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      fullScopeAllowed: true
+      defaultClientScopes: [basic, roles, profile, email]
+      optionalClientScopes: [groups]
+      protocolMappers:
+      - name: audience-msg-desk-agent
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: msg-desk-agent
+          access.token.claim: 'true'
+          id.token.claim: 'false'
+          introspection.token.claim: 'true'
+    # Service desk (R2): the five ITSM tool servers are resource servers; the gateway checks their tool: roles here.
+    - clientId: itsm-secured/sn-incident
+      name: sn-incident ITSM tool server, incident (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/sn-change
+      name: sn-change ITSM tool server, change (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/sn-knowledge
+      name: sn-knowledge ITSM tool server, knowledge base (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/sn-cmdb
+      name: sn-cmdb ITSM tool server, service map (CMDB) (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    - clientId: itsm-secured/service-health
+      name: service-health ITSM tool server, service health (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
+    roles:
+      client:
+        itsm-secured/sn-incident:
+        - name: tool:search_incidents
+          clientRole: true
+        - name: tool:get_incident
+          clientRole: true
+        - name: tool:create_incident
+          clientRole: true
+        - name: tool:add_work_note
+          clientRole: true
+        - name: tool:resolve_incident
+          clientRole: true
+        itsm-secured/sn-change:
+        - name: tool:list_recent_changes
+          clientRole: true
+        - name: tool:get_change
+          clientRole: true
+        - name: tool:create_change_request
+          clientRole: true
+        - name: tool:start_change_implementation
+          clientRole: true
+        - name: tool:approve_change
+          clientRole: true
+        itsm-secured/sn-knowledge:
+        - name: tool:search_knowledge
+          clientRole: true
+        - name: tool:get_article
+          clientRole: true
+        itsm-secured/sn-cmdb:
+        - name: tool:get_ci
+          clientRole: true
+        - name: tool:get_ci_relationships
+          clientRole: true
+        itsm-secured/service-health:
+        - name: tool:get_service_health
+          clientRole: true
+    # The agent's ceiling: every desk tool; what a user gets is the user's roles AND this.
+    clientScopeMappings:
+      itsm-secured/sn-incident:
+      - client: msg-desk-agent
+        roles: [tool:search_incidents, tool:get_incident, tool:create_incident, tool:add_work_note, tool:resolve_incident]
+      itsm-secured/sn-change:
+      - client: msg-desk-agent
+        roles: [tool:list_recent_changes, tool:get_change, tool:create_change_request, tool:start_change_implementation, tool:approve_change]
+      itsm-secured/sn-knowledge:
+      - client: msg-desk-agent
+        roles: [tool:search_knowledge, tool:get_article]
+      itsm-secured/sn-cmdb:
+      - client: msg-desk-agent
+        roles: [tool:get_ci, tool:get_ci_relationships]
+      itsm-secured/service-health:
+      - client: msg-desk-agent
+        roles: [tool:get_service_health]
+    # This cluster's ServiceAccount tokens as client assertions (as in realm parasol)
+    identityProviders:
+    - alias: openshift-sa
+      displayName: OpenShift service accounts
+      providerId: kubernetes
+      enabled: true
+      hideOnLogin: true
+      config:
+        issuer: https://kubernetes.default.svc
+    eventsEnabled: true
+    eventsExpiration: 604800
+    eventsListeners: [jboss-logging]
+    enabledEventTypes: [TOKEN_EXCHANGE, TOKEN_EXCHANGE_ERROR, LOGIN, LOGIN_ERROR, CODE_TO_TOKEN, CODE_TO_TOKEN_ERROR, CLIENT_LOGIN, CLIENT_LOGIN_ERROR, LOGOUT]
+    adminEventsEnabled: false
+    groups:
+    # Permission table (brief 'Who may call which tool'): lena = readers + agents, omar = all three.
+    - name: itsm-readers
+      path: /itsm-readers
+      clientRoles:
+        itsm-secured/sn-incident:
+        - tool:search_incidents
+        - tool:get_incident
+        itsm-secured/sn-change:
+        - tool:list_recent_changes
+        - tool:get_change
+        itsm-secured/sn-knowledge:
+        - tool:search_knowledge
+        - tool:get_article
+        itsm-secured/service-health:
+        - tool:get_service_health
+    - name: itsm-agents
+      path: /itsm-agents
+      clientRoles:
+        itsm-secured/sn-incident:
+        - tool:create_incident
+        - tool:add_work_note
+        itsm-secured/sn-change:
+        - tool:create_change_request
+        - tool:start_change_implementation
+        itsm-secured/sn-cmdb:
+        - tool:get_ci
+        - tool:get_ci_relationships
+    - name: itsm-change-managers
+      path: /itsm-change-managers
+      clientRoles:
+        itsm-secured/sn-incident:
+        - tool:resolve_incident
+        itsm-secured/sn-change:
+        - tool:approve_change
+    # client scopes, defaults and policies: as in realm parasol
+    clientScopes:
+    - name: groups
+      protocol: openid-connect
+      attributes:
+        display.on.consent.screen: 'false'
+        include.in.token.scope: 'true'
+      protocolMappers:
+      - name: groups
+        protocol: openid-connect
+        protocolMapper: oidc-group-membership-mapper
+        config:
+          claim.name: groups
+          full.path: 'false'
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          userinfo.token.claim: 'true'
+    - name: profile
+      description: 'OpenID Connect built-in scope: profile'
+      protocol: openid-connect
+      attributes:
+        include.in.token.scope: 'true'
+        consent.screen.text: ${profileScopeConsentText}
+        display.on.consent.screen: 'true'
+      protocolMappers:
+      - name: updated at
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: updatedAt
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: updated_at
+          jsonType.label: long
+      - name: gender
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: gender
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: gender
+          jsonType.label: String
+      - name: given name
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: firstName
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: given_name
+          jsonType.label: String
+      - name: full name
+        protocol: openid-connect
+        protocolMapper: oidc-full-name-mapper
+        consentRequired: false
+        config:
+          id.token.claim: 'true'
+          introspection.token.claim: 'true'
+          access.token.claim: 'true'
+          userinfo.token.claim: 'true'
+      - name: zoneinfo
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: zoneinfo
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: zoneinfo
+          jsonType.label: String
+      - name: middle name
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: middleName
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: middle_name
+          jsonType.label: String
+      - name: profile
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: profile
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: profile
+          jsonType.label: String
+      - name: family name
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: lastName
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: family_name
+          jsonType.label: String
+      - name: nickname
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: nickname
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: nickname
+          jsonType.label: String
+      - name: locale
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: locale
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: locale
+          jsonType.label: String
+      - name: picture
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: picture
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: picture
+          jsonType.label: String
+      - name: birthdate
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: birthdate
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: birthdate
+          jsonType.label: String
+      - name: website
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: website
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: website
+          jsonType.label: String
+      - name: username
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: username
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: preferred_username
+          jsonType.label: String
+    - name: roles
+      description: OpenID Connect scope for add user roles to the access token
+      protocol: openid-connect
+      attributes:
+        include.in.token.scope: 'false'
+        consent.screen.text: ${rolesScopeConsentText}
+        display.on.consent.screen: 'true'
+      protocolMappers:
+      - name: realm roles
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-realm-role-mapper
+        consentRequired: false
+        config:
+          user.attribute: foo
+          introspection.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: realm_access.roles
+          jsonType.label: String
+          multivalued: 'true'
+      - name: client roles
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-client-role-mapper
+        consentRequired: false
+        config:
+          user.attribute: foo
+          introspection.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: resource_access.${client_id}.roles
+          jsonType.label: String
+          multivalued: 'true'
+      - name: audience resolve
+        protocol: openid-connect
+        protocolMapper: oidc-audience-resolve-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          access.token.claim: 'true'
+    - name: email
+      description: 'OpenID Connect built-in scope: email'
+      protocol: openid-connect
+      attributes:
+        include.in.token.scope: 'true'
+        consent.screen.text: ${emailScopeConsentText}
+        display.on.consent.screen: 'true'
+      protocolMappers:
+      - name: email
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: email
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: email
+          jsonType.label: String
+      - name: email verified
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          userinfo.token.claim: 'true'
+          user.attribute: emailVerified
+          id.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: email_verified
+          jsonType.label: boolean
+    - name: basic
+      description: OpenID Connect scope for add all basic claims to the token
+      protocol: openid-connect
+      attributes:
+        include.in.token.scope: 'false'
+        display.on.consent.screen: 'false'
+      protocolMappers:
+      - name: sub
+        protocol: openid-connect
+        protocolMapper: oidc-sub-mapper
+        consentRequired: false
+        config:
+          introspection.token.claim: 'true'
+          access.token.claim: 'true'
+      - name: auth_time
+        protocol: openid-connect
+        protocolMapper: oidc-usersessionmodel-note-mapper
+        consentRequired: false
+        config:
+          user.session.note: AUTH_TIME
+          id.token.claim: 'true'
+          introspection.token.claim: 'true'
+          access.token.claim: 'true'
+          claim.name: auth_time
+          jsonType.label: long
+    defaultDefaultClientScopes:
+    - basic
+    - email
+    - profile
+    - roles
+    defaultOptionalClientScopes:
+    - groups
+    - offline_access
+    components:
+      org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy:
+      # No anonymous client registration (no trusted hosts): nobody can register a client, e.g. an agent-* look-alike.
+      - name: Trusted Hosts
+        providerId: trusted-hosts
+        subType: anonymous
+        subComponents: {}
+        config:
+          host-sending-registration-request-must-match: ['true']
+          client-uris-must-match: ['true']
+      - name: Consent Required
+        providerId: consent-required
+        subType: anonymous
+        subComponents: {}
+        config: {}
+      - name: Allowed Protocol Mapper Types
+        providerId: allowed-protocol-mappers
+        subType: anonymous
+        subComponents: {}
+        config:
+          allowed-protocol-mapper-types:
+          - saml-role-list-mapper
+          - oidc-address-mapper
+          - saml-user-attribute-mapper
+          - saml-user-property-mapper
+          - oidc-full-name-mapper
+          - oidc-usermodel-attribute-mapper
+          - oidc-usermodel-property-mapper
+          - oidc-sha256-pairwise-sub-mapper
+      - name: Allowed Client Scopes
+        providerId: allowed-client-templates
+        subType: anonymous
+        subComponents: {}
+        config:
+          allow-default-scopes:
+          - 'true'
+      - name: Allowed Client Scopes
+        providerId: allowed-client-templates
+        subType: authenticated
+        subComponents: {}
+        config:
+          allow-default-scopes:
+          - 'true'
+      - name: Max Clients Limit
+        providerId: max-clients
+        subType: anonymous
+        subComponents: {}
+        config:
+          max-clients:
+          - '200'
+      - name: Allowed Protocol Mapper Types
+        providerId: allowed-protocol-mappers
+        subType: authenticated
+        subComponents: {}
+        config:
+          allowed-protocol-mapper-types:
+          - saml-user-property-mapper
+          - oidc-usermodel-property-mapper
+          - oidc-full-name-mapper
+          - oidc-sha256-pairwise-sub-mapper
+          - saml-user-attribute-mapper
+          - oidc-address-mapper
+          - saml-role-list-mapper
+          - oidc-usermodel-attribute-mapper
