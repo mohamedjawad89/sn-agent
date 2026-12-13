@@ -53,10 +53,8 @@ spec:
             # hybrid: a browser without a Bearer header gets the code-flow login; a request with a Keycloak Bearer
             # token (scripts/itsm-smoke.sh, evidence scripts) is accepted on /api/* instead of a 302 to the login page
             - {name: QUARKUS_OIDC_APPLICATION_TYPE, value: hybrid}
-            # Who a token must be meant for (aud). The browser login's ID token names the portal client; a Bearer
-            # token must name it too or the desk agent parasol-claims-agent, which the CLI client's audience mapper
-            # adds (realm-import.yaml). Any other token of the realm is refused (401), even with a valid signature.
-            - {name: QUARKUS_OIDC_TOKEN_AUDIENCE, value: "$(QUARKUS_OIDC_CLIENT_ID),parasol-claims-agent"}
+            # Free is the deliberately unsecured side: no audience check here, so any valid token of the realm
+            # is accepted on /api/*. The secured portal requires the portal's audience (envs/secured/portal.yaml).
             # Behind the TLS-terminating router: trust X-Forwarded-Proto so OIDC builds https:// redirect URIs
             - {name: QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING, value: "true"}
             - {name: QUARKUS_OIDC_AUTHENTICATION_FORCE_REDIRECT_HTTPS_SCHEME, value: "true"}
