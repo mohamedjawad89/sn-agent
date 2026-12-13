@@ -31,7 +31,11 @@ for u in lena omar; do
     want=$(echo "$EXPECT" | awk -v u="$u" -v s="$s" '$1==u && $2==s {for (i=3;i<=NF;i++) printf "%s ", $i}' | sed 's/ $//')
     # realm parasol has no package-ops roles (package-ops is in realm msg only): the gateway offers nobody its tools
     if [ "$s" = package-ops ] && [ "$ITSM_REALM" != msg ]; then want=""; fi
-    got=$("$ITSM_ROOT/scripts/evidence/mcp-list.sh" "$ITSM_GW" "$tok" "itsm-secured/$s" | tr '\n' ' ' | sed 's/ $//') || true
+    # a failed handshake or tools/list (no answer, refused, not JSON) is a failure, never an empty list
+    if ! raw=$("$ITSM_ROOT/scripts/evidence/mcp-list.sh" "$ITSM_GW" "$tok" "itsm-secured/$s"); then
+      printf '  FAIL %-15s tools/list failed: %s\n' "$s" "${raw:-no answer}"; fail=1; continue
+    fi
+    got=$(echo "$raw" | tr '\n' ' ' | sed 's/ $//')
     all="$all $got"
     if [ "$got" = "$want" ]; then printf '  ok   %-15s %s\n' "$s" "$got"
     else printf '  FAIL %-15s got: %s\n       %-15s want: %s\n' "$s" "${got:-nothing}" "" "$want"; fail=1; fi
