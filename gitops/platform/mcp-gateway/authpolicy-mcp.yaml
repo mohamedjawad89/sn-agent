@@ -35,12 +35,15 @@ spec:
     authorization:
       approved-agent:
         # metrics: true -> auth_server_evaluator_denied{evaluator_name="approved-agent"} (dashboard: rejections
-        # "not via an approved agent"); priority 0 runs it first, so a refusal is counted under one reason only
+        # "not via an approved agent"); priority 0 runs it first, so a refusal is counted under one reason only.
+        # The rule as before realm msg, unchanged, OR: azp msg-desk-agent with an issuer exactly realm msg's. The msg
+        # issuer literal in this predicate and in the 403 message/body is copied from keycloak-msg's issuerUrl by the
+        # replacements in kustomization.yaml. Test: scripts/test/gateway-approved-agent-test.sh
         metrics: true
         priority: 0
         patternMatching:
           patterns:
-            - predicate: "(has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent', 'msg-desk-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp')))))"
+            - predicate: "((has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp'))))) || (has(auth.identity.azp) && auth.identity.azp == 'msg-desk-agent' && has(auth.identity.iss) && auth.identity.iss == 'https://sso.apps.CLUSTER_DOMAIN/realms/msg'))"
       allow-mcp-method:
         priority: 1
         patternMatching:
@@ -90,9 +93,9 @@ spec:
             expression: "'user=' + (has(auth.identity.owner) ? auth.identity.owner : (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-')) + ' agent=' + (has(auth.identity.azp) ? auth.identity.azp : '-')"
         message:
           expression: |
-            ((has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent', 'msg-desk-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp'))))) ? 'access denied for ' : (has(auth.identity.azp) && auth.identity.azp.startsWith('agent-') ? 'agent refused (owner disabled or token not for this gateway): ' : 'not via an approved agent: ')) + (has(auth.identity.owner) ? auth.identity.owner : (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-')) + ' azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-')
+            (((has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp'))))) || (has(auth.identity.azp) && auth.identity.azp == 'msg-desk-agent' && has(auth.identity.iss) && auth.identity.iss == 'https://sso.apps.CLUSTER_DOMAIN/realms/msg')) ? 'access denied for ' : (has(auth.identity.azp) && auth.identity.azp.startsWith('agent-') ? 'agent refused (owner disabled or token not for this gateway): ' : 'not via an approved agent: ')) + (has(auth.identity.owner) ? auth.identity.owner : (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-')) + ' azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-')
         body:
           expression: |
-            (has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent', 'msg-desk-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp')))))
+            ((has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || (auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true && has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud).exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp'))))) || (has(auth.identity.azp) && auth.identity.azp == 'msg-desk-agent' && has(auth.identity.iss) && auth.identity.iss == 'https://sso.apps.CLUSTER_DOMAIN/realms/msg'))
               ? '{"error": "Forbidden", "message": "MCP gateway: access denied."}'
               : '{"error": "Forbidden", "message": "MCP gateway: calls must come through an approved agent (got azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-') + ')."}'

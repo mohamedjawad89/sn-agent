@@ -19,3 +19,25 @@ configMapGenerator:
   - name: mcp-tool-scanner
     namespace: mcp-system
     files: [tool-scanner/scan.py]
+# msg-desk-agent (realm msg's desk agent) is an approved agent ONLY for a token whose issuer is exactly realm msg's.
+# The six approved-agent expressions of the two AuthPolicies hold that issuer as a quoted literal (the 17th
+# '-delimited part); it is copied here from each policy's own keycloak-msg issuerUrl, which the Argo CD Application
+# patches with the cluster domain (gitops/bootstrap/apps/platform-mcp-gateway.yaml), so the two cannot drift.
+# Checked by scripts/test/gateway-approved-agent-test.sh.
+replacements:
+  - source: {kind: AuthPolicy, name: mcp-auth-policy, fieldPath: spec.rules.authentication.keycloak-msg.jwt.issuerUrl}
+    targets:
+      - select: {kind: AuthPolicy, name: mcp-auth-policy}
+        options: {delimiter: "'", index: 17}
+        fieldPaths:
+          - spec.rules.authorization.approved-agent.patternMatching.patterns.0.predicate
+          - spec.rules.response.unauthorized.message.expression
+          - spec.rules.response.unauthorized.body.expression
+  - source: {kind: AuthPolicy, name: mcp-tool-auth-policy, fieldPath: spec.rules.authentication.keycloak-msg.jwt.issuerUrl}
+    targets:
+      - select: {kind: AuthPolicy, name: mcp-tool-auth-policy}
+        options: {delimiter: "'", index: 17}
+        fieldPaths:
+          - spec.rules.authorization.approved-agent.patternMatching.patterns.0.predicate
+          - spec.rules.response.unauthorized.message.expression
+          - spec.rules.response.unauthorized.body.expression
