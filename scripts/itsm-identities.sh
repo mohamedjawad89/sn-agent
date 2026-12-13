@@ -38,11 +38,17 @@ DOMAIN="$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')"
 KC="https://sso.${DOMAIN}"
 API="$KC/admin/realms/$ITSM_REALM"
 echo "desk realm: $ITSM_REALM ($API)"
-TOKEN="$(curl -sk "$KC/realms/master/protocol/openid-connect/token" \
-  -d grant_type=password -d client_id=admin-cli \
-  --data-urlencode "username=$KC_USER" --data-urlencode "password=$KC_PASS" | jq -r .access_token)"
-[ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "failed to get admin token"; exit 1; }
-AUTH=(-H "Authorization: Bearer $TOKEN")
+# The master realm's admin token lives 60 s; on a slow network a run takes longer, so fresh_auth (called at the top
+# of every loop step) fetches a new one when the current one is older than 40 s.
+admin_auth() {
+  TOKEN="$(curl -sk "$KC/realms/master/protocol/openid-connect/token" \
+    -d grant_type=password -d client_id=admin-cli \
+    --data-urlencode "username=$KC_USER" --data-urlencode "password=$KC_PASS" | jq -r .access_token)"
+  [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "failed to get admin token"; exit 1; }
+  AUTH=(-H "Authorization: Bearer $TOKEN"); TOKEN_AT=$SECONDS
+}
+fresh_auth() { [ $((SECONDS - TOKEN_AT)) -le 40 ] || admin_auth; }
+admin_auth
 
 # A Keycloak admin call that must answer one of the expected HTTP codes; any other code (or no answer) fails
 # the run. Prints only the step and the code, never a request or response body (password bodies included).
@@ -81,6 +87,7 @@ if [ "$ITSM_REALM" = msg ]; then SERVERS="$SERVERS package-ops"; fi
 roles() {
   local server client cuuid group tools t body gid
   for server in $SERVERS; do
+    fresh_auth
     client="itsm-secured/$server"
     cuuid="$(client_uuid "$client")"
     if [ -z "$cuuid" ]; then
@@ -99,6 +106,7 @@ roles() {
     done
   done
   echo "$PERMS" | while read -r server group tools; do
+    fresh_auth
     [ -n "$server" ] || continue
     case " $SERVERS " in *" $server "*) ;; *) continue;; esac
     cuuid="$(client_uuid "itsm-secured/$server")"
@@ -118,6 +126,7 @@ roles() {
   acuuid="$(client_uuid "$ITSM_AGENT_CLIENT")"
   [ -n "$acuuid" ] || { echo "agent client $ITSM_AGENT_CLIENT missing" >&2; exit 1; }
   for server in $SERVERS; do
+    fresh_auth
     cuuid="$(client_uuid "itsm-secured/$server")"
     tools="$(echo "$PERMS" | awk -v s="$server" '$1==s {for (i=3;i<=NF;i++) print $i}')"
     body="$(for t in $tools; do curl -sk "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn --arg r "tool:$t" '$r|@uri')"; done | jq -s -c .)"
@@ -129,6 +138,7 @@ roles() {
 }
 
 for g in itsm-readers itsm-agents itsm-change-managers; do
+  fresh_auth
   if [ -z "$(group_id "$g")" ]; then
     call "create group $g" "201" -X POST "$API/groups" -H 'Content-Type: application/json' -d "{\"name\":\"$g\"}"
   else
@@ -138,6 +148,7 @@ for g in itsm-readers itsm-agents itsm-change-managers; do
 done
 
 user() {  # user <username> <first> <last> <group ...>
+  fresh_auth
   local u="$1" first="$2" last="$3"; shift 3
   local id
   id="$(user_id "$u")"
