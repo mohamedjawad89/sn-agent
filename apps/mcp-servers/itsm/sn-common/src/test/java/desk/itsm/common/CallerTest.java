@@ -86,4 +86,15 @@ class CallerTest {
         assertEquals("[approve_change] by user=omar agent=desk-assistant (MSG assistant)\nlooks fine",
                 WorkNote.format("approve_change", c.toString(), "looks fine"));
     }
+
+    /** Realm msg (ITSM_REALM=msg): the desk's agent is msg-desk-agent; the note reads desk-assistant, as with parasol. */
+    @Test
+    void theMsgRealmDeskAgentIsWrittenByTheSameLabel() {
+        Caller c = Caller.parse("user=lena agent=msg-desk-agent").orElseThrow();
+        assertEquals("user=lena agent=desk-assistant", c.forNote());
+        assertEquals("user=lena agent=msg-desk-agent", c.toString());   // the exact caller keeps the client id
+        Caller m = new CallerPolicy("secured").resolve(() -> "user=omar agent=msg-desk-agent");
+        assertEquals("[approve_change] by user=omar agent=desk-assistant (MSG assistant)\nlooks fine",
+                WorkNote.format("approve_change", m.toString(), "looks fine"));
+    }
 }

@@ -38,9 +38,12 @@ public record Caller(String user, String agent) {
 
     /**
      * Readable names for known agent clients, written in work notes in place of the client id. The client itself
-     * keeps its id in Keycloak, the gateway and the header; only the note people read changes.
+     * keeps its id in Keycloak, the gateway and the header; only the note people read changes. The desk's agent is
+     * parasol-claims-agent in realm parasol and msg-desk-agent in realm msg (ITSM_REALM): both read desk-assistant.
      */
-    static final Map<String, String> AGENT_LABELS = Map.of("parasol-claims-agent", "desk-assistant");
+    static final Map<String, String> AGENT_LABELS = Map.of(
+            "parasol-claims-agent", "desk-assistant",
+            "msg-desk-agent", "desk-assistant");
 
     /** The exact caller: {@code user=<person> agent=<client>}. */
     @Override
