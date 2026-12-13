@@ -44,6 +44,8 @@ The right pane has five tabs. This is the map.
 
 Skip this section if the users already exist on the cluster.
 
+*Which realm.* The desk signs in against the realm named in `gitops/envs/secured/itsm-realm.env` (`ITSM_REALM=parasol` or `ITSM_REALM=msg`). To change it, edit that line, commit and push, wait for Argo CD to sync `env-secured`, then run `scripts/itsm-realm-apply.sh` in the operator shell. To switch back, do the same with `parasol`. The scripts below print `desk realm: <name>` first.
+
 . In an xref:02-before-you-start.adoc#operator-shell[operator shell], create the demo identities:
 +
 [source,bash]

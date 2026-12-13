@@ -129,12 +129,18 @@ configMapGenerator:
       - realmUrl=https://keycloak.keycloak.svc:8443/realms/parasol
       - tokenUrl=https://keycloak.keycloak.svc:8443/realms/parasol/protocol/openid-connect/token
       - issuer=https://sso.apps.CLUSTER_DOMAIN/realms/parasol
+      # Keycloak without a realm, in-cluster and public: the portal adds the desk's realm (ITSM_REALM, below)
+      - keycloakUrl=https://keycloak.keycloak.svc:8443
+      - ssoUrl=https://sso.apps.CLUSTER_DOMAIN
     # system-prompt.txt is NOT here: it is the authoring source the release registers and pins (ConfigMap
     # agent-prompt-release, written by the promote task); a Git edit reaches the portal only through a release
     files:
       # the headless REST agent (scripts only) has neither propose_payout nor a fraud-check client, so it
       # gets the rules without those two tools; the gateway still decides approve_payout per user
       - restAgentSafetyRules=safety-rules-rest-agent.txt
+  # The service desk's Keycloak realm: the ONE setting (parasol or msg), in itsm-realm.env (README, "Desk realm")
+  - name: itsm-realm
+    envs: [itsm-realm.env]
   # R2-R4: the desk prompt for the bypass release (the portal mounts this instead of agent-prompt-release)
   - name: agent-prompt-bypass
     files: [systemPrompt=system-prompt.txt]

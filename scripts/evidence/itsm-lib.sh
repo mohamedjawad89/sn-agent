@@ -5,12 +5,16 @@
 ITSM_SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health"
 ITSM_GW="https://mcp.apps.$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')/mcp"
 ITSM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# the desk's realm and clients: ITSM_REALM in gitops/envs/secured/itsm-realm.env (the one setting)
+# shellcheck source=../itsm-realm.sh
+. "$ITSM_ROOT/scripts/itsm-realm.sh"
 
 itsm_password() { oc extract secret/desk-users -n keycloak --keys="$1" --to=- 2>/dev/null; }
 # the token the secured portal's agent presents for <user> at the gateway (token exchange, scripts/agent-token.sh)
-itsm_agent_token() { USER_PASSWORD="$(itsm_password "$1")" "$ITSM_ROOT/scripts/agent-token.sh" "$1"; }
+itsm_agent_token() { USER_PASSWORD="$(itsm_password "$1")" KC_REALM="$ITSM_REALM" KC_CLI_CLIENT="$ITSM_CLI_CLIENT" \
+  "$ITSM_ROOT/scripts/agent-token.sh" "$1"; }
 # the user's own login token (what the portal's /agent/ask receives as the caller)
-itsm_user_token() { "$ITSM_ROOT/scripts/token.sh" "$1" "$(itsm_password "$1")"; }
+itsm_user_token() { KC_REALM="$ITSM_REALM" KC_CLI_CLIENT="$ITSM_CLI_CLIENT" "$ITSM_ROOT/scripts/token.sh" "$1" "$(itsm_password "$1")"; }
 
 itsm_portal() {  # itsm_portal free|secured: the portal host
   case "$1" in

@@ -13,6 +13,7 @@ set -uo pipefail
 . "$(dirname "$0")/evidence/itsm-lib.sh"
 env=${1:-}; case "$env" in free|secured) ;; *) echo "usage: $0 free|secured" >&2; exit 2;; esac
 fail=0 CHG=CHG0030014
+echo "desk realm: $ITSM_REALM (gitops/envs/secured/itsm-realm.env)"
 pass() { echo "ok   $*"; }
 bad() { echo "FAIL $*"; fail=1; }
 

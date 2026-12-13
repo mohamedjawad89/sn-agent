@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Idempotent: create/update the 'parasol-portal' confidential OIDC client in realm 'parasol'
-# (quarkus-oidc web-app for the portal login), and mirror its secret into a k8s Secret in
+# Idempotent: create/update the portal's confidential OIDC client in the desk's realm (ITSM_REALM in
+# gitops/envs/secured/itsm-realm.env, scripts/itsm-realm.sh: parasol -> client parasol-portal, msg -> msg-desk-portal)
+# (quarkus-oidc web-app for the portal login), and mirror its secret and realm URL into a k8s Secret in
 # parasol-free and parasol-secured. The client secret is NEVER printed or committed.
+# The portals log in against that realm only: with msg, the Parasol personas cannot log in to the portals.
 # Browser login only (authorization code). The scripts log personas in through the public client
 # parasol-demo-cli (scripts/agent-clients.sh), so direct grants stay off here.
 # Usage: scripts/portal-oidc-client.sh   (oc login as admin; Keycloak admin login via scripts/keycloak-admin.sh)
@@ -9,11 +11,13 @@ set -euo pipefail
 
 # shellcheck source=keycloak-admin.sh
 . "$(dirname "$0")/keycloak-admin.sh"   # KC_USER / KC_PASS
+# shellcheck source=itsm-realm.sh
+. "$(dirname "$0")/itsm-realm.sh"       # ITSM_REALM, the one setting
 
 DOMAIN="$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')"
 KC="https://sso.${DOMAIN}"
-REALM=parasol
-CLIENT_ID=parasol-portal
+REALM=$ITSM_REALM
+CLIENT_ID=$ITSM_PORTAL_CLIENT
 SECRET_NAME=parasol-portal-oidc
 
 echo "keycloak=$KC realm=$REALM client=$CLIENT_ID"
@@ -37,7 +41,8 @@ CLIENT_JSON="$(jq -nc \
   --arg cid "$CLIENT_ID" \
   --argjson redirects "$REDIRECTS" \
   --argjson origins "$ORIGINS" \
-  '{clientId:$cid, name:"Parasol claims portal (web-app)", enabled:true,
+  --arg name "$([ "$REALM" = msg ] && echo 'MSG Service Desk portal (web-app)' || echo 'Parasol claims portal (web-app)')" \
+  '{clientId:$cid, name:$name, enabled:true,
     protocol:"openid-connect", publicClient:false, standardFlowEnabled:true,
     directAccessGrantsEnabled:false, serviceAccountsEnabled:false,
     redirectUris:$redirects, webOrigins:$origins, fullScopeAllowed:true,

@@ -227,6 +227,20 @@ cp install.env.example install.env      # git-ignored: it holds your model keys
 rest. Re-running it is safe; `./install.sh --step <name>` re-runs one step. The settings are explained in
 `install.env.example`.
 
+## Desk realm (one setting)
+
+The service desk signs in against one Keycloak realm: `parasol` (default) or `msg` (display name MSG Service Desk,
+`gitops/platform/keycloak/realm-msg-import.yaml`). The one setting is the line `ITSM_REALM=` in
+`gitops/envs/secured/itsm-realm.env`. The secured portal reads it, and so do `scripts/portal-oidc-client.sh`,
+`scripts/itsm-identities.sh`, `scripts/itsm-smoke.sh` and the desk evidence scripts. The MCP gateway accepts
+tokens from both realms.
+
+To flip to `msg`: set `ITSM_REALM=msg`, commit and push to the branch the cluster follows, let Argo CD sync
+`env-secured`, then run `scripts/itsm-realm-apply.sh`. That script writes the portal sign-in Secret, creates the
+desk users and grants in that realm, and restarts both portals. To switch back, do the same with `parasol`. Realm
+`parasol` is never changed. While the desk uses `msg`, the portals sign in against `msg` only, so the Parasol
+personas cannot sign in to them.
+
 ## Names that still say parasol
 
 Folders, namespaces, images and some identifiers (for example `parasol-portal`, `parasol-secured`) keep the

@@ -45,6 +45,14 @@ spec:
               valueFrom: {secretKeyRef: {name: maas-portal-keys, key: STAFF_MAAS_KEY}}
             - name: CONTRACTOR_MAAS_KEY
               valueFrom: {secretKeyRef: {name: maas-portal-keys, key: CONTRACTOR_MAAS_KEY}}
+            # --- the desk's realm: ONE setting, ITSM_REALM in itsm-realm.env (ConfigMap itsm-realm), parasol or msg.
+            # Login, token exchange and the agent's ServiceAccount token below all follow it. ---
+            - name: ITSM_REALM
+              valueFrom: {configMapKeyRef: {name: itsm-realm, key: ITSM_REALM}}
+            - name: KC_INTERNAL_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: keycloakUrl}}
+            - name: KC_PUBLIC_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: ssoUrl}}
             # --- login: Keycloak OIDC hybrid, browser code flow or Bearer token (Secret created by Stream I in both namespaces) ---
             - name: QUARKUS_OIDC_CLIENT_ID
               valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: client-id}}
@@ -62,10 +70,8 @@ spec:
             # Service (this pod has no route through the cluster ingress); the BROWSER is still sent to the public
             # sso host (authorization and logout endpoints below). No discovery: Keycloak's discovery document
             # names its public endpoints. The issuer checked is the public realm URL every token carries.
-            - name: QUARKUS_OIDC_AUTH_SERVER_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: realmUrl}}
-            - name: OIDC_PUBLIC_ISSUER
-              valueFrom: {configMapKeyRef: {name: agent-config, key: issuer}}
+            - {name: QUARKUS_OIDC_AUTH_SERVER_URL, value: "$(KC_INTERNAL_URL)/realms/$(ITSM_REALM)"}
+            - {name: OIDC_PUBLIC_ISSUER, value: "$(KC_PUBLIC_URL)/realms/$(ITSM_REALM)"}
             - {name: QUARKUS_OIDC_DISCOVERY_ENABLED, value: "false"}
             - {name: QUARKUS_OIDC_TOKEN_ISSUER, value: "$(OIDC_PUBLIC_ISSUER)"}
             - {name: QUARKUS_OIDC_AUTHORIZATION_PATH, value: "$(OIDC_PUBLIC_ISSUER)/protocol/openid-connect/auth"}
@@ -97,10 +103,12 @@ spec:
             # Agent identity: the claims assistant acts ON BEHALF OF the logged-in user. Each MCP call carries a
             # token exchanged at Keycloak (sub = the user, azp = parasol-claims-agent, roles = user's AND the
             # agent's ceiling), authenticated by this pod's ServiceAccount token (no client secret).
-            - name: MCP_AUTH_TOKEN_URL
-              valueFrom: {configMapKeyRef: {name: agent-config, key: tokenUrl}}
+            # In realm msg the agent is msg-desk-agent (same ServiceAccount); MCP_AUTH_AGENT_ID is only the label on
+            # metrics and traces and stays parasol-claims-agent (the gateway decision log shows the real azp).
+            - {name: MCP_AUTH_TOKEN_URL, value: "$(KC_INTERNAL_URL)/realms/$(ITSM_REALM)/protocol/openid-connect/token"}
             - {name: MCP_AUTH_AGENT_ID, value: parasol-claims-agent}
-            - {name: MCP_AUTH_ASSERTION_FILE, value: /var/run/secrets/parasol/agent/token}
+            # the ServiceAccount token whose audience is the chosen realm (mounts below)
+            - {name: MCP_AUTH_ASSERTION_FILE, value: "/var/run/secrets/desk/$(ITSM_REALM)/token"}
             # the whole system prompt, read on every turn from the RELEASED prompt (ConfigMap agent-prompt-release,
             # written only by the release's promote; promptVersion next to it names the registry version)
             - {name: AGENT_SYSTEM_PROMPT_FILE, value: /etc/parasol/prompt/systemPrompt}
@@ -122,6 +130,8 @@ spec:
             - {name: QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT, value: http://otel-collector.observability.svc.cluster.local:4317}
           volumeMounts:
             - {name: agent-token, mountPath: /var/run/secrets/parasol/agent, readOnly: true}
+            - {name: agent-token, mountPath: /var/run/secrets/desk/parasol, readOnly: true}
+            - {name: agent-token-msg, mountPath: /var/run/secrets/desk/msg, readOnly: true}
             - {name: system-prompt, mountPath: /etc/parasol/prompt, readOnly: true}
           ports:
             - {name: http, containerPort: 8080}
@@ -152,6 +162,12 @@ spec:
           configMap:
             name: agent-prompt-bypass
             items: [{key: systemPrompt, path: systemPrompt}, {key: promptVersion, path: promptVersion}]
+        # The same ServiceAccount's token for realm msg (audience set by the env-secured Application, volumes/2);
+        # used when ITSM_REALM=msg.
+        - name: agent-token-msg
+          projected:
+            sources:
+              - serviceAccountToken: {audience: https://sso.apps.CLUSTER_DOMAIN/realms/msg, expirationSeconds: 3600, path: token}
 ---
 apiVersion: v1
 kind: Service

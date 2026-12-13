@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Desk identities in Keycloak realm 'parasol'. Idempotent.
+# Desk identities in the desk's Keycloak realm (ITSM_REALM in gitops/envs/secured/itsm-realm.env: parasol or msg,
+# scripts/itsm-realm.sh). Idempotent.
 # Usage: scripts/itsm-identities.sh users|roles|all
 #   users: groups itsm-readers, itsm-agents, itsm-change-managers; users lena (Lena Brandt, service-desk agent:
 #          readers + agents) and omar (Omar Haddad, change manager: readers + agents + change-managers).
@@ -10,14 +11,17 @@
 #          Re-running applies the Secret's current passwords.
 #   roles: (R2, secured path) one resource client per gateway registration (itsm-secured/<server>) with its
 #          tool: roles, and each group's grants as in the permission table. The same lives in
-#          gitops/platform/keycloak/realm-import.yaml (KeycloakRealmImport only creates a realm, so an existing
-#          realm gets it from here); the agent's ceiling is scripts/agent-clients.sh (run it after this).
+#          gitops/platform/keycloak/realm-import.yaml and realm-msg-import.yaml (KeycloakRealmImport only creates a
+#          realm, so an existing realm gets it from here). Realm parasol: the agent's ceiling is scripts/agent-clients.sh
+#          (run it after this); realm msg: the ceiling of msg-desk-agent comes with the realm import.
 set -euo pipefail
 MODE="${1:-}"
 case "$MODE" in users|roles|all) ;; *) echo "usage: $0 users|roles|all" >&2; exit 2;; esac
 
 # shellcheck source=keycloak-admin.sh
 . "$(dirname "$0")/keycloak-admin.sh"   # KC_USER / KC_PASS
+# shellcheck source=itsm-realm.sh
+. "$(dirname "$0")/itsm-realm.sh"       # ITSM_REALM, the one setting
 
 SECRET_NS=keycloak SECRET=desk-users
 if [ "$MODE" != roles ] && ! oc get secret "$SECRET" -n "$SECRET_NS" >/dev/null 2>&1; then
@@ -30,7 +34,8 @@ pw() { oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath="{.data.$1}" | base64
 
 DOMAIN="$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')"
 KC="https://sso.${DOMAIN}"
-API="$KC/admin/realms/parasol"
+API="$KC/admin/realms/$ITSM_REALM"
+echo "desk realm: $ITSM_REALM ($API)"
 TOKEN="$(curl -sk "$KC/realms/master/protocol/openid-connect/token" \
   -d grant_type=password -d client_id=admin-cli \
   --data-urlencode "username=$KC_USER" --data-urlencode "password=$KC_PASS" | jq -r .access_token)"
