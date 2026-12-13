@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.parasol.ai.CallerIdentity;
 import org.parasol.ai.McpBearerTokenProvider;
@@ -62,6 +63,11 @@ public class ItsmResource {
     static final Pattern CHANGE = Pattern.compile("CHG\\d{7}");
     static final ObjectMapper JSON = new ObjectMapper();
     static final String AGENT_DISABLED = "The assistant has been disabled by an operator.";
+    /** package-ops roles exist in realm msg only; realm parasol is left as it is, so the gateway refuses these tools there. */
+    static final java.util.Set<String> PACKAGE_TOOLS = java.util.Set.of("get_shipment_impact", "get_shipment",
+            "list_customer_notices", "send_customer_notice");
+    static final String PACKAGE_TOOLS_IN_MSG_ONLY = "Package tools are set up in the MSG realm only; this desk is signed in "
+            + "through realm parasol, where the gateway refuses them.";
     /** The portal process start: "since the portal started" on the profile is honest about where the counts begin. */
     static final String STARTED = Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime())
             .truncatedTo(ChronoUnit.SECONDS).toString();
@@ -91,6 +97,10 @@ public class ItsmResource {
     @Inject
     @McpClientName("sn-cmdb")
     McpClient cmdb;
+
+    /** The desk's realm (ITSM_REALM, secured only): parasol or msg; empty elsewhere. */
+    @ConfigProperty(name = "itsm.realm", defaultValue = "none")
+    String realm = "none";
 
     @Inject
     SecurityIdentity identity;
@@ -282,6 +292,9 @@ public class ItsmResource {
                 reason = ToolCallRecorder.GATEWAY_500_CHIP;   // the screen's chip: the short text, as in chat
             }
             if (reason != null) {
+                if ("parasol".equals(realm) && PACKAGE_TOOLS.contains(tool)) {
+                    reason = reason + " " + PACKAGE_TOOLS_IN_MSG_ONLY;
+                }
                 toolCall(tool, "403");
                 return Response.status(Response.Status.FORBIDDEN)
                         .entity(Map.of("error", reason, "tool", tool, "traceId", traceId())).build();

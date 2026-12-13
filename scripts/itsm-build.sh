@@ -31,10 +31,10 @@ while [ $# -gt 0 ]; do
 done
 [ $fail = 0 ] || { echo "a build failed: oc get builds -n parasol-build; re-run scripts/itsm-build.sh <module>"; exit 1; }
 
-# Roll the new images out. itsm-secured exists only from R2: an absent namespace is skipped. The one server that
-# may be missing from a namespace that exists is package-ops in itsm-secured (deployed from WP11): it is skipped.
-# Any other missing Deployment, any lookup error (Forbidden, no connection), a failed restart or a server that does
-# not become ready fails the run. --ignore-not-found prints nothing for "not found" and still fails on errors.
+# Roll the new images out. itsm-secured exists only from R2: an absent namespace is skipped. In a namespace that
+# exists every server must have its Deployment: a missing Deployment, any lookup error (Forbidden, no
+# connection), a failed restart or a server that does not become ready fails the run. --ignore-not-found prints
+# nothing for "not found" and still fails on errors.
 for ns in itsm-free itsm-secured; do
   found=$(oc get ns "$ns" --ignore-not-found -o name) || { echo "$ns: lookup FAILED"; fail=1; continue; }
   [ -n "$found" ] || { echo "$ns: not there, skipped"; continue; }
@@ -42,7 +42,6 @@ for ns in itsm-free itsm-secured; do
   for m in $want; do
     found=$(oc get "deploy/$m" -n "$ns" --ignore-not-found -o name) || { echo "$ns/$m: lookup FAILED"; fail=1; continue; }
     if [ -n "$found" ]; then here="$here $m"
-    elif [ "$ns/$m" = itsm-secured/package-ops ]; then echo "$ns/$m: not deployed before WP11, skipped"
     else echo "$ns/$m: Deployment missing"; fail=1; fi
   done
   for m in $here; do oc rollout restart "deploy/$m" -n "$ns" || { echo "restart $ns/$m FAILED"; fail=1; }; done

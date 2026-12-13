@@ -6,7 +6,7 @@
 #   msg-desk-agent   the secured portal's agent identity: no secret, its pod's ServiceAccount token (claims-agent in
 #                    parasol-secured) as client assertion; token exchange on the user's behalf; ceiling = the desk tools
 #   msg-desk-cli     headless script logins (scripts/token.sh): public, password grant only
-#   itsm-secured/<server>  the five resource servers with their tool: roles; the MCP gateway checks them
+#   itsm-secured/<server>  the six resource servers with their tool: roles; the MCP gateway checks them
 # Groups itsm-readers, itsm-agents, itsm-change-managers carry the grants of the permission table. No users here:
 # scripts/itsm-identities.sh creates them with passwords from Secret keycloak/desk-users.
 apiVersion: k8s.keycloak.org/v2alpha1
@@ -126,7 +126,7 @@ spec:
           access.token.claim: 'true'
           id.token.claim: 'false'
           introspection.token.claim: 'true'
-    # Service desk (R2): the five ITSM tool servers are resource servers; the gateway checks their tool: roles here.
+    # Service desk (R2): the six ITSM tool servers are resource servers; the gateway checks their tool: roles here.
     - clientId: itsm-secured/sn-incident
       name: sn-incident ITSM tool server, incident (resource server)
       publicClient: true
@@ -177,6 +177,16 @@ spec:
       defaultClientScopes:
       - roles
       fullScopeAllowed: true
+    - clientId: itsm-secured/package-ops
+      name: package-ops tool server, shipments and customer notices (resource server)
+      publicClient: true
+      standardFlowEnabled: false
+      directAccessGrantsEnabled: false
+      protocol: openid-connect
+      enabled: true
+      defaultClientScopes:
+      - roles
+      fullScopeAllowed: true
     roles:
       client:
         itsm-secured/sn-incident:
@@ -214,6 +224,15 @@ spec:
         itsm-secured/service-health:
         - name: tool:get_service_health
           clientRole: true
+        itsm-secured/package-ops:
+        - name: tool:get_shipment_impact
+          clientRole: true
+        - name: tool:get_shipment
+          clientRole: true
+        - name: tool:list_customer_notices
+          clientRole: true
+        - name: tool:send_customer_notice
+          clientRole: true
     # The agent's ceiling: every desk tool; what a user gets is the user's roles AND this.
     clientScopeMappings:
       itsm-secured/sn-incident:
@@ -231,6 +250,9 @@ spec:
       itsm-secured/service-health:
       - client: msg-desk-agent
         roles: [tool:get_service_health]
+      itsm-secured/package-ops:
+      - client: msg-desk-agent
+        roles: [tool:get_shipment_impact, tool:get_shipment, tool:list_customer_notices, tool:send_customer_notice]
     # This cluster's ServiceAccount tokens as client assertions (as in realm parasol)
     identityProviders:
     - alias: openshift-sa
@@ -261,6 +283,10 @@ spec:
         - tool:get_article
         itsm-secured/service-health:
         - tool:get_service_health
+        itsm-secured/package-ops:
+        - tool:get_shipment_impact
+        - tool:get_shipment
+        - tool:list_customer_notices
     - name: itsm-agents
       path: /itsm-agents
       clientRoles:
@@ -280,6 +306,8 @@ spec:
         - tool:resolve_incident
         itsm-secured/sn-change:
         - tool:approve_change
+        itsm-secured/package-ops:
+        - tool:send_customer_notice
     # client scopes, defaults and policies: as in realm parasol
     clientScopes:
     - name: groups

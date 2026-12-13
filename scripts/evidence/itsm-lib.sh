@@ -2,7 +2,7 @@
 # Shared by the desk evidence scripts (itsm-permissions.sh, scenario-a.sh, scenario-b.sh) and itsm-smoke.sh.
 # Passwords come from Secret keycloak/desk-users (scripts/itsm-identities.sh) and are never printed; tokens
 # neither. Needs `oc` logged in to the cluster.
-ITSM_SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health"
+ITSM_SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health package-ops"
 ITSM_GW="https://mcp.apps.$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')/mcp"
 ITSM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # the desk's realm and clients: ITSM_REALM in gitops/envs/secured/itsm-realm.env (the one setting)

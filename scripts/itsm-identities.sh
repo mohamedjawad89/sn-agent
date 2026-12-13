@@ -13,7 +13,9 @@
 #          tool: roles, and each group's grants as in the permission table. The same lives in
 #          gitops/platform/keycloak/realm-import.yaml and realm-msg-import.yaml (KeycloakRealmImport only creates a
 #          realm, so an existing realm gets it from here). Realm parasol: the agent's ceiling is scripts/agent-clients.sh
-#          (run it after this); realm msg: the ceiling of msg-desk-agent comes with the realm import.
+#          (run it after this); realm msg: this step also sets the ceiling of msg-desk-agent (as the realm import).
+#          package-ops is set up in realm msg only (realm-msg-import.yaml); in realm parasol this step skips it.
+#          Re-running is safe: existing clients and roles are kept, grants and the ceiling are added, never removed.
 set -euo pipefail
 MODE="${1:-}"
 case "$MODE" in users|roles|all) ;; *) echo "usage: $0 users|roles|all" >&2; exit 2;; esac
@@ -67,12 +69,18 @@ sn-change       itsm-change-managers approve_change
 sn-knowledge    itsm-readers         search_knowledge get_article
 sn-cmdb         itsm-agents          get_ci get_ci_relationships
 service-health  itsm-readers         get_service_health
+package-ops     itsm-readers         get_shipment_impact get_shipment list_customer_notices
+package-ops     itsm-change-managers send_customer_notice
 '
 client_uuid() { curl -sk "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r '.[0].id // empty'; }
+# package-ops lives in realm msg only. Realm parasol stays as it is: it gets no package-ops client or roles, so the
+# gateway refuses the package tools there (the portal explains the refusal; see the realm flip runbook).
+SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health"
+if [ "$ITSM_REALM" = msg ]; then SERVERS="$SERVERS package-ops"; fi
 
 roles() {
   local server client cuuid group tools t body gid
-  for server in sn-incident sn-change sn-knowledge sn-cmdb service-health; do
+  for server in $SERVERS; do
     client="itsm-secured/$server"
     cuuid="$(client_uuid "$client")"
     if [ -z "$cuuid" ]; then
@@ -92,6 +100,7 @@ roles() {
   done
   echo "$PERMS" | while read -r server group tools; do
     [ -n "$server" ] || continue
+    case " $SERVERS " in *" $server "*) ;; *) continue;; esac
     cuuid="$(client_uuid "itsm-secured/$server")"
     gid="$(group_id "$group")"
     [ -n "$cuuid" ] && [ -n "$gid" ] || { echo "missing client or group for $server/$group" >&2; exit 1; }
@@ -100,6 +109,22 @@ roles() {
       || { echo "roles for $server/$group not all found" >&2; exit 1; }
     printf '%s' "$body" | call "grant $group itsm-secured/$server: $tools" "204" \
       -X POST "$API/groups/$gid/role-mappings/clients/$cuuid" -H 'Content-Type: application/json' -d @-
+  done
+  # Realm msg: the agent's ceiling is every desk tool role of each server (the same as clientScopeMappings in
+  # realm-msg-import.yaml). Set here as well, so a realm msg imported before a server was added gets it too.
+  # Realm parasol: scripts/agent-clients.sh sets the ceiling instead.
+  [ "$ITSM_REALM" = msg ] || return 0
+  local acuuid
+  acuuid="$(client_uuid "$ITSM_AGENT_CLIENT")"
+  [ -n "$acuuid" ] || { echo "agent client $ITSM_AGENT_CLIENT missing" >&2; exit 1; }
+  for server in $SERVERS; do
+    cuuid="$(client_uuid "itsm-secured/$server")"
+    tools="$(echo "$PERMS" | awk -v s="$server" '$1==s {for (i=3;i<=NF;i++) print $i}')"
+    body="$(for t in $tools; do curl -sk "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn --arg r "tool:$t" '$r|@uri')"; done | jq -s -c .)"
+    [ "$(echo "$body" | jq 'map(select(.id != null)) | length')" = "$(echo $tools | wc -w | tr -d ' ')" ] \
+      || { echo "roles for the ceiling on $server not all found" >&2; exit 1; }
+    printf '%s' "$body" | call "ceiling $ITSM_AGENT_CLIENT itsm-secured/$server: $(echo $tools)" "204" \
+      -X POST "$API/clients/$acuuid/scope-mappings/clients/$cuuid" -H 'Content-Type: application/json' -d @-
   done
 }
 

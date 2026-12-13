@@ -82,7 +82,7 @@ spec:
             # Behind the TLS-terminating router: trust X-Forwarded-Proto so OIDC builds https:// redirect URIs
             - {name: QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING, value: "true"}
             - {name: QUARKUS_OIDC_AUTHENTICATION_FORCE_REDIRECT_HTTPS_SCHEME, value: "true"}
-            # --- tools (service desk, R2): the five desk MCP clients go through the one gateway, each selecting its
+            # --- tools (service desk, R2): the six desk MCP clients go through the one gateway, each selecting its
             # virtual server (gitops/envs/itsm-secured/mcp-registrations.yaml); tools/list is filtered per identity ---
             - name: SN_INCIDENT_MCP_URL
               valueFrom: {configMapKeyRef: {name: agent-config, key: snIncidentMcpUrl}}
@@ -94,6 +94,8 @@ spec:
               valueFrom: {configMapKeyRef: {name: agent-config, key: snCmdbMcpUrl}}
             - name: SERVICE_HEALTH_MCP_URL
               valueFrom: {configMapKeyRef: {name: agent-config, key: serviceHealthMcpUrl}}
+            - name: PACKAGE_OPS_MCP_URL
+              valueFrom: {configMapKeyRef: {name: agent-config, key: packageOpsMcpUrl}}
             - name: JAVA_TOOL_OPTIONS
               value: >-
                 -Dquarkus.langchain4j.mcp.sn-incident.header.X-Mcp-Virtualserver=itsm-secured/sn-incident
@@ -101,6 +103,7 @@ spec:
                 -Dquarkus.langchain4j.mcp.sn-knowledge.header.X-Mcp-Virtualserver=itsm-secured/sn-knowledge
                 -Dquarkus.langchain4j.mcp.sn-cmdb.header.X-Mcp-Virtualserver=itsm-secured/sn-cmdb
                 -Dquarkus.langchain4j.mcp.service-health.header.X-Mcp-Virtualserver=itsm-secured/service-health
+                -Dquarkus.langchain4j.mcp.package-ops.header.X-Mcp-Virtualserver=itsm-secured/package-ops
             # Agent identity: the claims assistant acts ON BEHALF OF the logged-in user. Each MCP call carries a
             # token exchanged at Keycloak (sub = the user, azp = parasol-claims-agent, roles = user's AND the
             # agent's ceiling), authenticated by this pod's ServiceAccount token (no client secret).

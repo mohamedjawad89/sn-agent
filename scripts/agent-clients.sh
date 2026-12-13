@@ -174,6 +174,7 @@ ceiling parasol-claims-agent parasol-secured/fraud-check tool:fraud_check
 ceiling parasol-claims-agent parasol-secured/knowledge-base tool:search_knowledge
 ceiling parasol-claims-agent parasol-secured/currency-converter tool:convert_currency
 # Service desk (R2): the claims agent's client also carries the desk assistant; its ceiling is all 15 desk tool roles
+# (package-ops is in realm msg only: realm parasol has no package-ops client, so the gateway refuses those tools there)
 # (the person's own roles narrow it; approve_change is in no virtual server, so only the Approve button can use it).
 ceiling parasol-claims-agent itsm-secured/sn-incident tool:search_incidents tool:get_incident tool:create_incident tool:add_work_note tool:resolve_incident
 ceiling parasol-claims-agent itsm-secured/sn-change tool:list_recent_changes tool:get_change tool:create_change_request tool:start_change_implementation tool:approve_change
