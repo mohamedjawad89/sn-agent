@@ -238,6 +238,12 @@ public class ItsmResource {
      * agent; {@code action} (writes only) names the write on the trace. The counter is the operator dashboard's.
      */
     Response call(McpClient client, String tool, Map<String, Object> args, String action, Shape shape) {
+        if (!namesAUser()) {
+            // A valid token that names no person (e.g. a client's own token): nobody to act for. Refused before any
+            // tool call, with no trace or counter, as 401 rather than a server error.
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(Map.of("error", "the token names no user", "tool", tool)).build();
+        }
         String who = user();
         Span root = Span.current();
         root.setAttribute("user.id", who);
@@ -348,7 +354,20 @@ public class ItsmResource {
     }
 
     private String user() {
-        return identity == null || identity.isAnonymous() ? "anonymous" : identity.getPrincipal().getName();
+        if (identity == null || identity.isAnonymous()) {
+            return "anonymous";
+        }
+        String name = identity.getPrincipal() == null ? null : identity.getPrincipal().getName();
+        return name == null || name.isBlank() ? "unknown" : name;
+    }
+
+    /** Signed in, and the token names a person (anonymous callers are left to the HTTP policy). */
+    private boolean namesAUser() {
+        if (identity == null || identity.isAnonymous()) {
+            return true;
+        }
+        String name = identity.getPrincipal() == null ? null : identity.getPrincipal().getName();
+        return name != null && !name.isBlank();
     }
 
     private String agent() {

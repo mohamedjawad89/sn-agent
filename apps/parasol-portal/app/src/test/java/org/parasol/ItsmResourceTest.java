@@ -308,4 +308,14 @@ class ItsmResourceTest {
         assertEquals(1200, u.tokens());
         assertTrue(u.since().matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"), u.since());
     }
+    @Test
+    void aTokenThatNamesNoUserGets401WithNoToolCall() {
+        Principal nobody = () -> null;
+        when(identity.getPrincipal()).thenReturn(nobody);
+        answers(health, "{\"services\":[]}", false);
+        Response r = api.health();
+        assertEquals(401, r.getStatus());
+        assertEquals("the token names no user", body(r).get("error").asText());
+        assertTrue(calls.isEmpty());
+    }
 }
