@@ -64,6 +64,11 @@ retire() {
   fi
 }
 
+# A write the instance refused: warned now, and the run ends incomplete (exit 1, manifest state cleanup-incomplete)
+# so a later run retries it; the manifest says "cleaned" only when every retirement went through.
+: > "$SN_WORK/refused"
+refused() { warn "$*"; echo "$*" >> "$SN_WORK/refused"; }
+
 # one RECORD_JSON: handles one tagged record (incident or change); appends it to done.jsonl with .cleanup.
 one() {
   local rec="$1" table key id status what
@@ -78,7 +83,7 @@ one() {
       "$TAG")
         if $yes; then
           what="$(retire "$table" "$id" "$(jq -r .result.state "$SN_WORK/cur.json")")"
-          [ -n "$what" ] || { warn "$key: every update was refused, kept"; what=kept; }
+          [ -n "$what" ] || { refused "$key: every update was refused, kept"; what=kept; }
         else
           what="to retire"
         fi ;;
@@ -105,7 +110,7 @@ while IFS= read -r chg; do
   rows="$(sn_rows sysapproval_approver "sysapproval=$chg" sys_id,state 1000)"
   for a in $(jq -r '.[] | select(.state != "cancelled") | .sys_id' <<<"$rows"); do
     if $yes; then
-      [ "$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/cancel.json")" = 200 ] || warn "approval row $a: cancel refused"
+      [ "$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/cancel.json")" = 200 ] || refused "approval row $a: cancel refused"
     fi
   done
 done < "$SN_WORK/retired"
@@ -126,7 +131,7 @@ while IFS= read -r rec; do
   elif [ "$(jq -r .result.workflow_state "$SN_WORK/resp")" = retired ]; then what=retired
   elif $yes; then
     if [ "$(sn PATCH "kb_knowledge/$id" "$SN_WORK/retire.json")" = 200 ]; then what=retired
-    else warn "$key: retire refused, kept"; what=kept; fi
+    else refused "$key: retire refused, kept"; what=kept; fi
   else what="to retire"; fi
   jq -c --arg w "$what" '. + {cleanup:$w}' <<<"$rec" >> "$SN_WORK/done.jsonl"
   echo "kb_knowledge:$what" >> "$SN_WORK/counts"
@@ -140,7 +145,14 @@ while IFS= read -r rec; do
 done < <(jq -c '.records[] | select(.table == "cmdb_rel_ci" or (.table | startswith("cmdb_ci")))' "$MANIFEST")
 
 sort "$SN_WORK/counts" | uniq -c | while read -r n k; do echo "${k%%:*}: $n ${k#*:}"; done
-if $yes; then
+if $yes && [ -s "$SN_WORK/refused" ]; then
+  jq -s --slurpfile m "$MANIFEST" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '$m[0] + {state:"cleanup-incomplete", cleaned_at:$at, records:.}' "$SN_WORK/done.jsonl" > "$MANIFEST.tmp"
+  mv "$MANIFEST.tmp" "$MANIFEST"
+  echo "INCOMPLETE: $(wc -l < "$SN_WORK/refused" | tr -d ' ') write(s) refused (above); the desk may still show some demo records." \
+    "Fix the cause (roles, state model), then run itsm-cleanup.sh --yes again (manifest state cleanup-incomplete)" >&2
+  exit 1
+elif $yes; then
   jq -s --slurpfile m "$MANIFEST" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     '$m[0] + {state:"cleaned", cleaned_at:$at, records:.}' "$SN_WORK/done.jsonl" > "$MANIFEST.tmp"
   mv "$MANIFEST.tmp" "$MANIFEST"

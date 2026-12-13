@@ -357,8 +357,10 @@ seed_main() {
         *) echo '{}' > "$SN_WORK/patch.json" ;;
       esac
       case "$table" in cmdb_ci*)
+        # a CI no seed of ours made is referenced as it is, never changed
         if [ "$(jq length "$SN_WORK/patch.json")" -gt 0 ] && ! grep -qx "$table $id" "$OWNED" 2>/dev/null; then
-          echo "WARN $key: reusing CI $id by name, not made by this seed; changing: $(jq -c 'keys' "$SN_WORK/patch.json")" >&2
+          echo "WARN $key: CI $id (found by name) was not made by this seed: used as it is, not changed ($(jq -c 'keys' "$SN_WORK/patch.json") differ)" >&2
+          echo '{}' > "$SN_WORK/patch.json"
         fi ;;
       esac
       if [ "$(jq length "$SN_WORK/patch.json")" -gt 0 ]; then
@@ -383,7 +385,9 @@ seed_main() {
       mv "$SN_WORK/a.tmp" "$SN_WORK/approvals.json"
     fi
     sn_ref "$key" "$id"
-    grep -qx "$table $id" "$OWNED" 2>/dev/null || echo "$table $id" >> "$OWNED"
+    # owned: what this seed created, and the reused records it verified (tag, owned list, adoption). A CI or a
+    # relation found by name is not proof of ownership, so reuse never adds one.
+    case "$reused:$table" in true:cmdb_*) ;; *) grep -qx "$table $id" "$OWNED" 2>/dev/null || echo "$table $id" >> "$OWNED" ;; esac
     jq -c --arg t "$table" --arg k "$key" --arg id "$id" --argjson tagged "$(jq .tagged <<<"$line")" \
       --argjson reused "$reused" --slurpfile b "$SN_WORK/body.json" \
       '{table:$t, key:$k, sys_id:$id, tagged:$tagged, reused:$reused, seed:$b[0]}' -n >> "$SN_WORK/manifest.jsonl"
@@ -399,13 +403,15 @@ seed_main() {
 # Rows a reused change has beyond the seeded ones (added during an earlier run) are cancelled, never deleted.
 seed_approvals_left() {
   [ -f "$SN_WORK/approvals.json" ] || return 0
-  local a status
+  local a status failed=""
   echo '{"state":"cancelled"}' > "$SN_WORK/cancel.json"
   for a in $(jq -r --slurpfile m <(jq -s . "$SN_WORK/manifest.jsonl") \
       '[.[][] | .sys_id] - [$m[0][] | select(.table == "sysapproval_approver") | .sys_id] | .[]' "$SN_WORK/approvals.json"); do
     status="$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/cancel.json")"
-    [ "$status" = 200 ] || warn "approval row $a: cancel failed (status $status)"
+    [ "$status" = 200 ] || failed="$failed $a(status $status)"
   done
+  # an extra approval row left pending could be approved in the demo: the run is not complete until each is cancelled
+  [ -z "$failed" ] || die "approval rows from an earlier run could not be cancelled:$failed (manifest stays complete:false; run itsm-cleanup.sh --yes, then seed again)"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

@@ -13,7 +13,10 @@ reset_servicenow() {
   # shellcheck source=itsm-seed.sh
   . "$(dirname "$0")/itsm-seed.sh"
   [ -f "$MANIFEST" ] || die "no manifest at $MANIFEST: seed first (itsm-seed.sh)"
-  [ "$(jq -r '.state // empty' "$MANIFEST")" != cleaned ] || die "the data set was cleaned up (itsm-cleanup.sh): seed first"
+  case "$(jq -r '.state // empty' "$MANIFEST")" in
+    cleaned) die "the data set was cleaned up (itsm-cleanup.sh): seed first" ;;
+    cleanup-incomplete) die "a cleanup stopped part way: run itsm-cleanup.sh --yes again, then seed" ;;
+  esac
   local start; start=$(date +%s)
   sn_init
   sn_lookup_fixed

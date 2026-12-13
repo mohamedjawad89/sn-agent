@@ -211,6 +211,26 @@ check "the next seed still knows the earlier run's articles and reuses everythin
   "$(jq -r '"\(.records | length) \(.complete) \([.records[] | select(.reused)] | length)"' "$ITSM_MANIFEST")" "63 true 63"
 check "the same demo state again" eq "$(seedstate)" "$seeded"
 check "no CI warning for the seed's own CIs" bash -c "! grep -h 'WARN' '$W/seed2.out' '$W/seed3.out'"
+
+echo "--- a cleanup whose writes are refused ends incomplete, and a retry finishes it"
+ctl "fail?method=PATCH&table=kb_knowledge&status=403" >/dev/null
+if "$ROOT/scripts/itsm-cleanup.sh" --yes > "$W/clean5.out" 2>&1; then rc=0; else rc=1; fi
+check "the refused retirement makes cleanup exit non-zero with state cleanup-incomplete" eq \
+  "$rc:$(jq -r .state "$ITSM_MANIFEST")" "1:cleanup-incomplete"
+check "seed and reset refuse an incomplete cleanup" bash -c \
+  "! '$ROOT/scripts/itsm-seed.sh' >/dev/null 2>&1 && ! '$ROOT/scripts/itsm-reset.sh' --servicenow >/dev/null 2>&1"
+"$ROOT/scripts/itsm-cleanup.sh" --yes > "$W/clean6.out"
+check "the retry retires the rest: cleaned, no tagged incident or change, no published article" eq \
+  "$(jq -r .state "$ITSM_MANIFEST"):$(tagged incident):$(tagged change_request):$(published)" "cleaned:0:0:0"
+
+echo "--- a CI the seed did not make is used as it is"
+ci_line="$(awk '$1 ~ /^cmdb_ci/ {print; exit}' "$ITSM_MANIFEST.owned")"; ci_t="${ci_line%% *}"; ci_id="${ci_line##* }"
+grep -v -x "$ci_line" "$ITSM_MANIFEST.owned" > "$W/owned.tmp" && cp "$W/owned.tmp" "$ITSM_MANIFEST.owned"
+api PATCH "$ci_t/$ci_id" '{"operational_status":"2"}' >/dev/null
+"$ROOT/scripts/itsm-seed.sh" > "$W/seed4.out" 2>&1
+check "the seed warns and leaves that CI unchanged" eq \
+  "$(grep -c "CI $ci_id (found by name) was not made by this seed" "$W/seed4.out"):$(snap cmdb_ci | jq -r --arg i "$ci_id" '.[] | select(.sys_id == $i) | .operational_status')" "1:2"
+check "and does not take it into the owned list" bash -c "! grep -qx '$ci_line' '$ITSM_MANIFEST.owned'"
 check "no DELETE request from any script in the whole run" eq "$(deletes)" "$probe_deletes"
 check "foreign records unchanged" eq "$(foreign | jq -c 'map(select(.short_description != "made in the demo"))')" \
   "$(echo "$foreign_before" | jq -c .)"
