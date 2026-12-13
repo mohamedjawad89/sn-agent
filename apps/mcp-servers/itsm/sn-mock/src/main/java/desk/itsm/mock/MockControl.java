@@ -52,6 +52,11 @@ public final class MockControl {
         call("deny?table=" + table);
     }
 
+    /** DELETE refused with 403 and cancelling by the state models, as for the integration user's roles. */
+    public static void noDelete(boolean on) {
+        call("nodelete?on=" + on);
+    }
+
     public static void revokeTokens() {
         call("revoke");
     }

@@ -6,9 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
@@ -153,6 +157,28 @@ class SnClientTest {
         client.create("incident", b);
         assertEquals(1, client.list("incident", QueryEncoder.query().like("short_description", "caret ^ ins"),
                 "number", 5, 0).total());
+    }
+
+    @Test
+    void noDeleteRefusesDeleteAndFollowsTheStateModels() throws Exception {
+        mock.noDelete(true);
+        String inc = client.list("incident", QueryEncoder.query().eq("number", "INC0010001"), "sys_id,state", 1, 0)
+                .rows().get(0).value("sys_id");
+        String basic = "Basic " + Base64.getEncoder().encodeToString((SnMock.USER + ":" + SnMock.PASSWORD).getBytes());
+        HttpResponse<String> del = HttpClient.newHttpClient().send(HttpRequest
+                .newBuilder(URI.create(mock.url() + "/api/now/table/incident/" + inc)).DELETE()
+                .header("Authorization", basic).header("Accept", "application/json")
+                .header("Content-Type", "application/json").build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, del.statusCode());
+        assertTrue(client.get("incident", inc, "number").isPresent());
+        ObjectNode cancel = client.body();
+        cancel.put("state", "8");
+        assertTrue(client.patch("incident", inc, cancel).isPresent());   // in progress: may be cancelled
+        String resolved = mock.snapshot("incident").stream().filter(n -> "6".equals(n.path("state").asText()))
+                .findFirst().orElseThrow().path("sys_id").asText();
+        assertEquals(ToolError.SN_FORBIDDEN, fails(() -> client.patch("incident", resolved, cancel)).code());
+        mock.noDelete(false);
+        assertTrue(client.patch("incident", resolved, cancel).isPresent());
     }
 
     @Test

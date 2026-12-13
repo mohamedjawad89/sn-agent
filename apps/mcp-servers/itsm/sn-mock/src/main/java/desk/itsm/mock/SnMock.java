@@ -53,6 +53,9 @@ import com.sun.net.httpserver.HttpServer;
  * <li>Faults: {@link #failNext(String, int)}, {@link #deny(String)}, {@link #delayNext(long)},
  * {@link #revokeTokens()}, {@link #rejectBearer(boolean)}. Inspection: {@link #snapshot(String)},
  * {@link #requests()}.</li>
+ * <li>{@link #noDelete(boolean)}: the limits of an integration user without admin (roles itil, a knowledge role,
+ * approval_admin): every DELETE answers 403, an incident is cancelled only from new, in progress or on hold, and a
+ * closed change cannot be cancelled (the state models).</li>
  * </ul>
  */
 public final class SnMock implements AutoCloseable {
@@ -98,6 +101,7 @@ public final class SnMock implements AutoCloseable {
     private long tokenLifetime = 1800;
     private long delayNext;
     private boolean rejectBearer;
+    private boolean noDelete;
     private long seq;
 
     private SnMock(int port) throws IOException {
@@ -147,6 +151,7 @@ public final class SnMock implements AutoCloseable {
         issued.clear();
         delayNext = 0;
         rejectBearer = false;
+        noDelete = false;
         for (String u : USERS) {
             ObjectNode n = JSON.createObjectNode();
             n.put("user_name", u);
@@ -170,6 +175,11 @@ public final class SnMock implements AutoCloseable {
     /** Every call on the table answers 403 until reset. */
     public synchronized void deny(String table) {
         denied.add(table);
+    }
+
+    /** On: DELETE answers 403 and cancelling follows the state models, as for an integration user without admin. */
+    public synchronized void noDelete(boolean on) {
+        noDelete = on;
     }
 
     public synchronized void delayNext(long ms) {
@@ -369,10 +379,18 @@ public final class SnMock implements AutoCloseable {
                     send(ex, 404, error("No Record found"));
                     return;
                 }
+                if (noDelete && cancelRefused(table, r, body)) {
+                    send(ex, 403, error("Operation Failed: state transition not allowed"));
+                    return;
+                }
                 apply(table, r, body);
                 send(ex, 200, wrap(render(table, r, null, display)));
             }
             case "DELETE" -> {
+                if (noDelete) {
+                    send(ex, 403, error("Operation Failed: insufficient rights"));
+                    return;
+                }
                 if (table(table).remove(sysId) == null) {
                     send(ex, 404, error("No Record found"));
                     return;
@@ -383,10 +401,21 @@ public final class SnMock implements AutoCloseable {
         }
     }
 
+    /** Cancelled (incident 8, change 4) asked from a state the state model does not allow it from. */
+    private static boolean cancelRefused(String table, ObjectNode r, ObjectNode body) {
+        String to = body.path("state").asText("");
+        String from = r.path("state").asText("");
+        return switch (table) {
+            case "incident" -> "8".equals(to) && !Set.of("1", "2", "3", "8").contains(from);
+            case "change_request" -> "4".equals(to) && "3".equals(from);
+            default -> false;
+        };
+    }
+
     /**
      * Test controls over HTTP (no authentication: the mock is test-only), for code that runs in another class
      * loader such as a Quarkus test: {@code reseed}, {@code foreign}, {@code fail?table=&status=}, {@code deny?table=},
-     * {@code revoke}, {@code reject?on=}, {@code snapshot?table=}, {@code requests}.
+     * {@code nodelete?on=}, {@code revoke}, {@code reject?on=}, {@code snapshot?table=}, {@code requests}.
      */
     private void control(HttpExchange ex, String action, Map<String, String> q) throws IOException {
         JsonNode out = JSON.createObjectNode();
@@ -406,6 +435,7 @@ public final class SnMock implements AutoCloseable {
                 }
             }
             case "deny" -> deny(q.get("table"));
+            case "nodelete" -> noDelete(Boolean.parseBoolean(q.get("on")));
             case "revoke" -> revokeTokens();
             case "reject" -> rejectBearer(Boolean.parseBoolean(q.get("on")));
             case "snapshot" -> out = JSON.valueToTree(snapshot(q.get("table")));
@@ -776,13 +806,19 @@ public final class SnMock implements AutoCloseable {
         }
     }
 
-    /** Serves the mock on 127.0.0.1 (default port 18080) until killed; {@code --foreign} preloads untagged records. */
+    /**
+     * Serves the mock on 127.0.0.1 (default port 18080) until killed; {@code --foreign} preloads untagged records,
+     * {@code --no-delete} starts with {@link #noDelete(boolean)} on.
+     */
     public static void main(String[] args) throws InterruptedException {
         int port = 18080;
         boolean foreign = false;
+        boolean noDelete = false;
         for (String a : args) {
             if ("--foreign".equals(a)) {
                 foreign = true;
+            } else if ("--no-delete".equals(a)) {
+                noDelete = true;
             } else {
                 port = Integer.parseInt(a);
             }
@@ -791,6 +827,7 @@ public final class SnMock implements AutoCloseable {
         if (foreign) {
             MockSeed.foreign(m);
         }
+        m.noDelete(noDelete);
         System.out.println("sn-mock listening on " + m.url());
         Thread.currentThread().join();
     }
