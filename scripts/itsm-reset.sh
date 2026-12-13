@@ -4,14 +4,16 @@
 # Usage: scripts/itsm-reset.sh free|secured|all
 #        scripts/itsm-reset.sh --servicenow   (R4) PATCH the seeded incidents, changes and approval rows back to
 #        their seed values by the manifest of itsm-seed.sh, times re-anchored at now, a "reset" work note on each.
-#        Deletes nothing; a record no longer tagged ITSM_TAG is left alone, and so are the approval rows of
-#        such a change. Same environment as itsm-seed.sh.
+#        Deletes nothing (no DELETE is ever sent: the integration user may not delete); approval rows added
+#        during a run are cancelled. A record no longer tagged ITSM_TAG is left alone, and so are the approval
+#        rows of such a change. Refused after itsm-cleanup.sh (seed again instead). Same environment as itsm-seed.sh.
 set -euo pipefail
 
 reset_servicenow() {
   # shellcheck source=itsm-seed.sh
   . "$(dirname "$0")/itsm-seed.sh"
   [ -f "$MANIFEST" ] || die "no manifest at $MANIFEST: seed first (itsm-seed.sh)"
+  [ "$(jq -r '.state // empty' "$MANIFEST")" != cleaned ] || die "the data set was cleaned up (itsm-cleanup.sh): seed first"
   local start; start=$(date +%s)
   sn_init
   sn_lookup_fixed

@@ -11,13 +11,30 @@
 #   SN_CLIENT_ID, SN_CLIENT_SECRET, SN_TOKEN_URL (default $SN_URL/oauth_token.do), SN_SCOPE (optional)
 #   SN_USER, SN_PASSWORD       only with SN_AUTH=basic
 #   ITSM_TAG                   correlation_id put on every incident and change (default DEMO-ITSM)
+#   ITSM_RETIRED_TAG           correlation_id itsm-cleanup.sh gives the records it retires (default $ITSM_TAG-retired)
 #   ITSM_DATA_DIR              data set directory (default: the packaged set in sn-common)
 #   ITSM_MANIFEST              manifest path (default apps/mcp-servers/itsm/.manifest.json, git-ignored)
 #   SN_MAP_FILE                optional JSON overriding the value maps (same sections as the store's SnMaps)
 #   SN_KB_BASE                 optional sys_id of the demo knowledge base for the articles
+#   ITSM_OWNED                 list of every record a seed made or reused (default <manifest>.owned, git-ignored)
+#   ITSM_ADOPT_ARTICLES=yes    recovery only: reuse the one article holding each data-set number even if the owned
+#                              list does not name it (the owned list was lost: new clone or new machine). Set it only
+#                              when you know those articles are the demo's.
 #
 # The manifest is written after every record (complete:false until the end), so a run that stops part way
-# leaves a manifest of what it did create: itsm-cleanup.sh --yes removes it, then seed again.
+# leaves a manifest of what it did create: itsm-cleanup.sh --yes retires it, then seed again.
+# The owned list only grows (one "table sys_id" line per record, never rewritten), so a run that stops part way
+# does not make the seed forget the records of earlier runs.
+#
+# Nothing is ever deleted (the integration user has no admin role), so the seed runs again over what an earlier
+# run and itsm-cleanup.sh left behind, and keeps the demo numbers fixed (INC0010001 stays INC0010001):
+#   incidents, changes  found by number and tagged ITSM_TAG or ITSM_RETIRED_TAG: PATCHed back to every seed value,
+#                       tag included, and the fields a run may fill emptied; a number held by a record with any other
+#                       tag stops the seed before it writes anything
+#   approval rows       the rows of a reused change are reused in order (state and approver set again)
+#   articles            found by number (in SN_KB_BASE when set): PATCHed back to the seed values (published)
+#   CIs, relations      found by name, by parent, child and type: reused; a CI is PATCHed only where it differs
+#   work notes          a reused record gets only the seeded notes it does not carry yet (the journal keeps notes)
 # Order: CIs, relations, changes (and their approval rows), incidents, change parents, articles. One token is
 # fetched per run and sent as "Authorization: Bearer"; it lives in a private temp file removed on exit.
 # Incidents are written with impact and urgency (the instance derives priority) and a caller; changes with
@@ -30,7 +47,10 @@ ITSM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ITSM_MODULE="$ITSM_ROOT/apps/mcp-servers/itsm"
 DATA_DIR="${ITSM_DATA_DIR:-$ITSM_MODULE/sn-common/src/main/resources/itsm-data}"
 MANIFEST="${ITSM_MANIFEST:-$ITSM_MODULE/.manifest.json}"
+OWNED="${ITSM_OWNED:-$MANIFEST.owned}"
 TAG="${ITSM_TAG:-DEMO-ITSM}"
+
+RETIRED_TAG="${ITSM_RETIRED_TAG:-$TAG-retired}"
 
 die() { echo "itsm: $*" >&2; exit 1; }
 warn() { echo "itsm: $*" >&2; }
@@ -161,12 +181,17 @@ sn() {
 
 uri() { jq -rn --arg v "$1" '$v | @uri'; }
 
+# sn_rows TABLE QUERY FIELDS [LIMIT]: the matching rows as one JSON array (reference fields as plain sys_ids).
+sn_rows() {
+  local status
+  status="$(sn GET "$1?sysparm_fields=$3&sysparm_limit=${4:-1}&sysparm_exclude_reference_link=true&sysparm_query=$(uri "$2")")"
+  [ "$status" = 200 ] || die "GET $1 failed (status $status)"
+  jq -c '[.result[] | map_values(if type == "object" then .value else . end)]' "$SN_WORK/resp"
+}
+
 # sn_find TABLE QUERY: the sys_id of the first match, or empty.
 sn_find() {
-  local status
-  status="$(sn GET "$1?sysparm_fields=sys_id&sysparm_limit=1&sysparm_query=$(uri "$2")")"
-  [ "$status" = 200 ] || die "GET $1 failed (status $status)"
-  jq -r '.result[0].sys_id // empty' "$SN_WORK/resp"
+  sn_rows "$1" "$2" sys_id | jq -r '.[0].sys_id // empty'
 }
 
 # sn_note TABLE SYS_ID TEXT: one work note (PATCH work_notes; never a journal insert).
@@ -208,16 +233,93 @@ sn_ref() {
   mv "$SN_WORK/refs.tmp" "$SN_WORK/refs.json"
 }
 
+# seed_existing: the record a create line can reuse, as {sys_id, ...}, or nothing. Approval rows are looked up
+# by seed_main from the rows of their change.
+seed_existing() {
+  local line="$1" table key q
+  table="$(jq -r .table <<<"$line")"; key="$(jq -r .key <<<"$line")"
+  case "$table" in
+    incident|change_request)
+      jq -c --arg k "$key" '.[$k] // empty' "$SN_WORK/existing.json" ;;
+    kb_knowledge)   # found by seed_precheck, and only if a previous run of ours made it
+      jq -c --arg k "$key" '.[$k] // empty' "$SN_WORK/existing.json" ;;
+    cmdb_rel_ci)
+      jq -e 'has("parent") and has("child") and has("type")' "$SN_WORK/body.json" >/dev/null || return 0
+      q="$(jq -r '"parent=\(.parent)^child=\(.child)^type=\(.type)"' "$SN_WORK/body.json")"
+      sn_rows cmdb_rel_ci "$q" sys_id | jq -c '.[0] // empty' ;;
+    cmdb_ci*)
+      sn_rows "$table" "name=$(jq -r .body.name <<<"$line")^ORDERBYsys_created_on" \
+        "sys_id,$(jq -r '.body | keys | join(",")' <<<"$line")" | jq -c '.[0] // empty' ;;
+  esac
+}
+
+# Before anything is written: every incident and change number of the data set that is already on the instance
+# must be a demo record (tagged ITSM_TAG or ITSM_RETIRED_TAG); those are reused. A knowledge article has no tag:
+# one already holding a data-set number is reused only if an earlier run made it: the cleaned manifest lists its sys_id
+# (ours) or the owned list names it; any other stops the seed. Writes $SN_WORK/existing.json.
+seed_precheck() {
+  local line key table number rows tag q ours='[]' clash=""
+  echo '{}' > "$SN_WORK/existing.json"
+  [ ! -e "$MANIFEST" ] || ours="$(jq -c '[.records[]? | select(.table == "kb_knowledge") | .sys_id]' "$MANIFEST")"
+  [ ! -e "$OWNED" ] || ours="$(awk '$1 == "kb_knowledge" {print $2}' "$OWNED" | jq -R . | jq -s -c --argjson o "$ours" '$o + .')"
+  while IFS= read -r line; do
+    key="$(jq -r .key <<<"$line")"; number="$(jq -r .body.number <<<"$line")"
+    q="number=$number"; [ -z "${SN_KB_BASE:-}" ] || q="$q^kb_knowledge_base=$SN_KB_BASE"
+    rows="$(sn_rows kb_knowledge "$q" sys_id 2)"
+    [ "$(jq length <<<"$rows")" -gt 0 ] || continue
+    if [ "$(jq length <<<"$rows")" -eq 1 ] && { [ "${ITSM_ADOPT_ARTICLES:-}" = yes ] \
+         || jq -e --argjson o "$ours" '.[0].sys_id as $id | $o | index($id)' <<<"$rows" >/dev/null; }; then
+      jq -c --arg k "$key" --argjson r "$rows" '. + {($k): $r[0]}' "$SN_WORK/existing.json" > "$SN_WORK/e.tmp"
+      mv "$SN_WORK/e.tmp" "$SN_WORK/existing.json"
+    else
+      clash="$clash $number(article not made by this seed)"
+    fi
+  done < <(jq -c 'select(.op == "create" and .table == "kb_knowledge")' "$SN_WORK/plan.jsonl")
+  while IFS= read -r line; do
+    key="$(jq -r .key <<<"$line")"; table="$(jq -r .table <<<"$line")"; number="$(jq -r .body.number <<<"$line")"
+    rows="$(sn_rows "$table" "number=$number" sys_id,correlation_id 2)"
+    [ "$(jq length <<<"$rows")" -gt 0 ] || continue
+    [ "$(jq length <<<"$rows")" -eq 1 ] || { clash="$clash $number(more than one record)"; continue; }
+    tag="$(jq -r '.[0].correlation_id' <<<"$rows")"
+    if [ "$tag" = "$TAG" ] || [ "$tag" = "$RETIRED_TAG" ]; then
+      jq -c --arg k "$key" --argjson r "$rows" '. + {($k): $r[0]}' "$SN_WORK/existing.json" > "$SN_WORK/e.tmp"
+      mv "$SN_WORK/e.tmp" "$SN_WORK/existing.json"
+    else
+      clash="$clash $number"
+    fi
+  done < <(jq -c 'select(.op == "create" and .tagged)' "$SN_WORK/plan.jsonl")
+  [ -z "$clash" ] || die "these numbers are held by records this seed may not reuse (incidents and changes: not tagged $TAG or $RETIRED_TAG; articles: not made by this seed, see ITSM_ADOPT_ARTICLES in the header if the owned list was lost); nothing was written:$clash"
+}
+
+# seed_notes TABLE SYS_ID REUSED LINE: the line's work notes; on a reused record only those it lacks.
+seed_notes() {
+  local have='[]' status note
+  if [ "$3" = true ]; then
+    status="$(sn GET "sys_journal_field?sysparm_fields=value&sysparm_limit=1000&sysparm_query=$(uri "element_id=$2^element=work_notes")")"
+    if [ "$status" = 200 ]; then
+      have="$(jq -c '[.result[].value]' "$SN_WORK/resp")"
+    else
+      warn "$(jq -r .key <<<"$4"): the journal is not readable (status $status); its seeded notes are not added again"
+      return 0
+    fi
+  fi
+  jq -r --argjson have "$have" '.notes[] | select(. as $n | $have | index($n) | not)' <<<"$4" \
+    | while IFS= read -r note; do sn_note "$1" "$2" "$note"; done
+}
+
 seed_main() {
   if [ "${1:-}" = "--plan" ]; then sn_plan; return; fi
-  [ ! -e "$MANIFEST" ] || die "$MANIFEST exists: the data set is already seeded, or a seed stopped part way (run itsm-cleanup.sh --yes first)"
+  if [ -e "$MANIFEST" ] && [ "$(jq -r '.state // empty' "$MANIFEST")" != cleaned ]; then
+    die "$MANIFEST exists: the data set is already seeded, or a seed stopped part way (run itsm-cleanup.sh --yes first)"
+  fi
   sn_init
   sn_lookup_fixed
+  sn_plan > "$SN_WORK/plan.jsonl"
+  seed_precheck
   : > "$SN_WORK/manifest.jsonl"
   SEEDED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   seed_manifest false
-  local line op table key body status id missing
-  sn_plan > "$SN_WORK/plan.jsonl"
+  local line op table key body status id missing found reused chg n
   while IFS= read -r line; do
     op="$(jq -r .op <<<"$line")"; table="$(jq -r .table <<<"$line")"; key="$(jq -r .key <<<"$line")"
     missing="$(sn_missing_refs "$line")"
@@ -234,19 +336,76 @@ seed_main() {
       seed_manifest false
       continue
     fi
-    status="$(sn POST "$table" "$SN_WORK/body.json")"
-    [ "$status" = 201 ] || [ "$status" = 200 ] || die "$key: create on $table failed (status $status)"
-    id="$(jq -r '.result.sys_id | if type == "object" then .value else . end' "$SN_WORK/resp")"
+    if [ "$table" = sysapproval_approver ]; then
+      # appr:<change>:<n> takes the n-th row (oldest first) of a reused change, if there is one
+      chg="chg:$(cut -d: -f2 <<<"$key")"; n="$(cut -d: -f3 <<<"$key")"
+      found="$(jq -c --arg c "$chg" --argjson n "$n" '.[$c][$n] // empty' "$SN_WORK/approvals.json" 2>/dev/null || true)"
+    else
+      found="$(seed_existing "$line")"
+    fi
+    if [ -n "$found" ]; then
+      reused=true; id="$(jq -r .sys_id <<<"$found")"
+      case "$table" in
+        # every field a run may fill is emptied, then the seed values go back (the tag included)
+        incident) jq -c '{close_code:"", close_notes:"", rfc:""} + . | del(.number)' "$SN_WORK/body.json" > "$SN_WORK/patch.json" ;;
+        change_request) jq -c '{backout_plan:"", parent:""} + . | del(.number)' "$SN_WORK/body.json" > "$SN_WORK/patch.json" ;;
+        kb_knowledge) jq -c 'del(.number)' "$SN_WORK/body.json" > "$SN_WORK/patch.json" ;;
+        sysapproval_approver) cp "$SN_WORK/body.json" "$SN_WORK/patch.json" ;;
+        # a CI is written only where it differs; a relation never
+        cmdb_ci*) jq -c --argjson cur "$found" 'with_entries(select(.value != ($cur[.key] // "")))' \
+            "$SN_WORK/body.json" > "$SN_WORK/patch.json" ;;
+        *) echo '{}' > "$SN_WORK/patch.json" ;;
+      esac
+      case "$table" in cmdb_ci*)
+        if [ "$(jq length "$SN_WORK/patch.json")" -gt 0 ] && ! grep -qx "$table $id" "$OWNED" 2>/dev/null; then
+          echo "WARN $key: reusing CI $id by name, not made by this seed; changing: $(jq -c 'keys' "$SN_WORK/patch.json")" >&2
+        fi ;;
+      esac
+      if [ "$(jq length "$SN_WORK/patch.json")" -gt 0 ]; then
+        status="$(sn PATCH "$table/$id" "$SN_WORK/patch.json")"
+        [ "$status" = 200 ] || die "$key: reuse of $table $id failed (status $status)"
+      fi
+    else
+      reused=false
+      status="$(sn POST "$table" "$SN_WORK/body.json")"
+      [ "$status" = 201 ] || [ "$status" = 200 ] || die "$key: create on $table failed (status $status)"
+      id="$(jq -r '.result.sys_id | if type == "object" then .value else . end' "$SN_WORK/resp")"
+    fi
+    if [ "$table" = change_request ]; then
+      # the approval rows a reused change already has, oldest first
+      if $reused; then
+        sn_rows sysapproval_approver "sysapproval=$id^ORDERBYsys_created_on" sys_id 1000 > "$SN_WORK/appr.rows"
+      else
+        echo '[]' > "$SN_WORK/appr.rows"
+      fi
+      [ -f "$SN_WORK/approvals.json" ] || echo '{}' > "$SN_WORK/approvals.json"
+      jq -c --arg k "$key" --slurpfile r "$SN_WORK/appr.rows" '. + {($k): $r[0]}' "$SN_WORK/approvals.json" > "$SN_WORK/a.tmp"
+      mv "$SN_WORK/a.tmp" "$SN_WORK/approvals.json"
+    fi
     sn_ref "$key" "$id"
+    grep -qx "$table $id" "$OWNED" 2>/dev/null || echo "$table $id" >> "$OWNED"
     jq -c --arg t "$table" --arg k "$key" --arg id "$id" --argjson tagged "$(jq .tagged <<<"$line")" \
-      --slurpfile b "$SN_WORK/body.json" '{table:$t, key:$k, sys_id:$id, tagged:$tagged, seed:$b[0]}' -n \
-      >> "$SN_WORK/manifest.jsonl"
+      --argjson reused "$reused" --slurpfile b "$SN_WORK/body.json" \
+      '{table:$t, key:$k, sys_id:$id, tagged:$tagged, reused:$reused, seed:$b[0]}' -n >> "$SN_WORK/manifest.jsonl"
     seed_manifest false
-    jq -r '.notes[]' <<<"$line" | while IFS= read -r note; do sn_note "$table" "$id" "$note"; done
+    seed_notes "$table" "$id" "$reused" "$line"
   done < "$SN_WORK/plan.jsonl"
+  seed_approvals_left
   seed_manifest true
   echo "seeded (manifest: $MANIFEST):"
-  jq -r '.records | group_by(.table)[] | "  \(.[0].table): \(length)"' "$MANIFEST"
+  jq -r '.records | group_by(.table)[] | "  \(.[0].table): \(length) (\(map(select(.reused)) | length) reused)"' "$MANIFEST"
+}
+
+# Rows a reused change has beyond the seeded ones (added during an earlier run) are cancelled, never deleted.
+seed_approvals_left() {
+  [ -f "$SN_WORK/approvals.json" ] || return 0
+  local a status
+  echo '{"state":"cancelled"}' > "$SN_WORK/cancel.json"
+  for a in $(jq -r --slurpfile m <(jq -s . "$SN_WORK/manifest.jsonl") \
+      '[.[][] | .sys_id] - [$m[0][] | select(.table == "sysapproval_approver") | .sys_id] | .[]' "$SN_WORK/approvals.json"); do
+    status="$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/cancel.json")"
+    [ "$status" = 200 ] || warn "approval row $a: cancel failed (status $status)"
+  done
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
