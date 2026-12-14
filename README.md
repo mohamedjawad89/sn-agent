@@ -256,6 +256,12 @@ or a readiness wait fails, and it prints how many seconds the flip took. `script
 checks this with a stub `oc`. While the desk uses `msg`, the portals sign in against `msg` only, so the Parasol
 personas cannot sign in to them.
 
+What the desk loses on `parasol`: realm `parasol` is not changed for the desk's newer tools, so on the secured path
+there is no knowledge search (the desk's search tool is `search_articles`, a role realm `parasol` does not have; only
+`get_article` by number remains) and no package-ops tools (shipment impact, customer notices). The gateway does not
+offer those tools there. `scripts/evidence/itsm-permissions.sh` expects exactly
+this on `parasol`.
+
 Names under `msg`: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
 `desk-assistant` in both realms. The portal's metrics and traces keep the label `parasol-claims-agent`
 (`MCP_AUTH_AGENT_ID` in `gitops/envs/secured/portal.yaml`), so the dashboards need no change.
