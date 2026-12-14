@@ -104,7 +104,7 @@ export const stepLabel = (tool: string, data: string | null): string => {
     case 'add_work_note': return `Add a work note to${n || ' a record'}`;
     case 'resolve_incident': return `Resolve${n || ' an incident'}`;
     case 'create_incident': return 'Open an incident';
-    case 'search_knowledge': return 'Search the knowledge base';
+    case 'search_articles': return 'Search the knowledge base';
     case 'get_article': return `Read article${n}`;
     case 'get_change': return `Read change${n}`;
     case 'create_change_request': return 'Draft a change request';

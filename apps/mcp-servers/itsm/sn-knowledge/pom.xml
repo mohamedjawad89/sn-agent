@@ -12,7 +12,7 @@
 
   <artifactId>sn-knowledge</artifactId>
   <name>sn-knowledge</name>
-  <description>Desk tool server: knowledge articles (search_knowledge, get_article).</description>
+  <description>Desk tool server: knowledge articles (search_articles, get_article).</description>
 
   <dependencies>
     <dependency>

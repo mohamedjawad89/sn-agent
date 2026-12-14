@@ -72,7 +72,7 @@ sn-incident     itsm-change-managers resolve_incident
 sn-change       itsm-readers         list_recent_changes get_change
 sn-change       itsm-agents          create_change_request start_change_implementation
 sn-change       itsm-change-managers approve_change
-sn-knowledge    itsm-readers         search_knowledge get_article
+sn-knowledge    itsm-readers         search_articles get_article
 sn-cmdb         itsm-agents          get_ci get_ci_relationships
 service-health  itsm-readers         get_service_health
 package-ops     itsm-readers         get_shipment_impact get_shipment list_customer_notices

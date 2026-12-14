@@ -212,7 +212,7 @@ spec:
         - name: tool:approve_change
           clientRole: true
         itsm-secured/sn-knowledge:
-        - name: tool:search_knowledge
+        - name: tool:search_articles
           clientRole: true
         - name: tool:get_article
           clientRole: true
@@ -243,7 +243,7 @@ spec:
         roles: [tool:list_recent_changes, tool:get_change, tool:create_change_request, tool:start_change_implementation, tool:approve_change]
       itsm-secured/sn-knowledge:
       - client: msg-desk-agent
-        roles: [tool:search_knowledge, tool:get_article]
+        roles: [tool:search_articles, tool:get_article]
       itsm-secured/sn-cmdb:
       - client: msg-desk-agent
         roles: [tool:get_ci, tool:get_ci_relationships]
@@ -279,7 +279,7 @@ spec:
         - tool:list_recent_changes
         - tool:get_change
         itsm-secured/sn-knowledge:
-        - tool:search_knowledge
+        - tool:search_articles
         - tool:get_article
         itsm-secured/service-health:
         - tool:get_service_health

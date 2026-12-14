@@ -211,7 +211,7 @@ metadata:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   description: Knowledge base tools
-  tools: [search_knowledge, get_article]
+  tools: [search_articles, get_article]
 ---
 apiVersion: mcp.kuadrant.io/v1
 kind: MCPVirtualServer

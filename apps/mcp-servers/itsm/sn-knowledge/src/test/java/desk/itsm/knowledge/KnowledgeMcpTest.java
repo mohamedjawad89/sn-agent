@@ -18,7 +18,7 @@ class KnowledgeMcpTest {
     @Test
     void toolsListAndATypedError() {
         String session = McpWire.initialize();
-        assertEquals(List.of("get_article", "search_knowledge"), McpWire.toolNames(session).stream().sorted().toList());
+        assertEquals(List.of("get_article", "search_articles"), McpWire.toolNames(session).stream().sorted().toList());
         JsonNode r = McpWire.call(session, 3, "tools/call", "{\"name\":\"get_article\",\"arguments\":{\"number\":\"KB0099999\"}}");
         assertTrue(r.path("isError").asBoolean());
         assertEquals("NOT_FOUND", McpWire.parse(r.path("content").get(0).path("text").asText()).path("code").asText());

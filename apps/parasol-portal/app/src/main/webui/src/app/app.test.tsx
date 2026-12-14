@@ -98,7 +98,7 @@ describe('mock chat WebSocket', () => {
     expect(JSON.parse(ws.sent[0])).toEqual({ claimNumber: 'INC0010001', query: "Package tracking is failing, what's going on?" });
     await waitFor(() => expect(screen.getByText(/I added a work note to INC0010001/)).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: /details/ }));
-    for (const tool of ['get_service_health', 'list_recent_changes', 'search_incidents', 'search_knowledge', 'add_work_note']) {
+    for (const tool of ['get_service_health', 'list_recent_changes', 'search_incidents', 'search_articles', 'add_work_note']) {
       expect(screen.getByText(tool)).toHaveClass('tool-chip-name');
     }
     expect(screen.getByRole('link', { name: /^trace / })).toBeInTheDocument();

@@ -30,7 +30,7 @@ On the secured side the platform limits each action to the person with the right
 
 * *Tools called in this scene.*
 ** `get_service_health` reads the MSG service health API.
-** `search_incidents`, `list_recent_changes` and `search_knowledge` read the synthetic desk.
+** `search_incidents`, `list_recent_changes` and `search_articles` read the synthetic desk.
 ** `add_work_note` logs the assistant's summary (unsecured: `user=unknown`; secured: `user=lena agent=desk-assistant`).
 ** `get_shipment_impact` counts affected shipments and business shops (package-ops, WP20a).
 ** `resolve_incident` is available unsecured; blocked for lena in the secured portal.
@@ -67,7 +67,7 @@ The other services (driver-app, scanner-gateway, billing, tracking-db, edge-api)
 Package tracking is failing, what's going on?
 ----
 +
-What you should see: the assistant calls `get_service_health`, `search_incidents`, `list_recent_changes`, `search_knowledge`, `get_shipment_impact` and `add_work_note`; each call appears as a chip in the chat.
+What you should see: the assistant calls `get_service_health`, `search_incidents`, `list_recent_changes`, `search_articles`, `get_shipment_impact` and `add_work_note`; each call appears as a chip in the chat.
 The assistant reports:
 +
 * Change *CHG0030012* "package-tracking release 4.18 (cache settings)", deployed about 40 minutes ago, matches the incident timeline.
@@ -178,7 +178,7 @@ The Service health strip shows package-tracking degraded.
 Package tracking is failing, what's going on?
 ----
 +
-What you should see: the same tool chips as before: `get_service_health`, `search_incidents`, `list_recent_changes`, `search_knowledge`, `get_shipment_impact` and `add_work_note`.
+What you should see: the same tool chips as before: `get_service_health`, `search_incidents`, `list_recent_changes`, `search_articles`, `get_shipment_impact` and `add_work_note`.
 The assistant names CHG0030012, KB0010007, the five P1 incidents and 1,240 affected shipments.
 This time the work note records `user=lena agent=desk-assistant`.
 +

@@ -50,7 +50,7 @@ public class KnowledgeTools {
     @Inject
     KnowledgeStore store;
 
-    @Tool(name = "search_knowledge", description = "Search the company's published knowledge articles (known errors, "
+    @Tool(name = "search_articles", description = "Search the company's published knowledge articles (known errors, "
             + "how-tos) by words, best match first. Returns article numbers like KB0010007; cite the number.")
     public ToolResponse searchKnowledge(
             @ToolArg(description = "Words to look for (up to 120 characters)") String query,
