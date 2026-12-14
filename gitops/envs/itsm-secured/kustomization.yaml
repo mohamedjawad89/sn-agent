@@ -18,4 +18,4 @@ resources:
 configMapGenerator:
   - name: itsm-backend
     literals:
-      - ITSM_BACKEND=memory
+      - ITSM_BACKEND=servicenow
