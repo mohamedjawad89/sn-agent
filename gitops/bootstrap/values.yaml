@@ -4,7 +4,7 @@ keycloakInstance: false  # true: no lab Keycloak in namespace keycloak, deploy t
 
 # The variables substituted in apps/*.yaml and optional/*.yaml, (${VAR} form, as envsubst writes it)
 appsEnv: [CLUSTER_DOMAIN, REPO_URL, REPO_REVISION, AGENT_ENDPOINT, AGENT_MODEL, AGENT_MODEL_NAME, AGENT_HOST, AGENT_PORT,
-          JUDGE_MODEL, JUDGE_MODEL_NAME, JUDGE_HOST, KEYCLOAK_INTERNAL_URL]
+          JUDGE_MODEL, JUDGE_MODEL_NAME, JUDGE_HOST, KEYCLOAK_INTERNAL_URL, SERVICENOW_URL]
 
 # One hook Job per step (scripts/install-step.sh <name>). Sync hooks run before the Applications (waves 0 to 7),
 # PostSync hooks after them, each in wave order. deadline: expected window + 50 percent, in seconds.

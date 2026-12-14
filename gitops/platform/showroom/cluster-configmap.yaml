@@ -1,6 +1,7 @@
-# The cluster's base domain (hosts are <name>.apps.<domain>), and the repository and branch the guide is
-# built from. Set by the platform-showroom Argo Application from install.sh's CLUSTER_DOMAIN, REPO_URL and
-# REPO_REVISION; read by the Showroom init containers. The repo/revision values below are only the defaults
+# The cluster's base domain (hosts are <name>.apps.<domain>), the repository and branch the guide is built from,
+# and the ServiceNow instance URL of the ServiceNow tab (empty: no tab). Set by the platform-showroom Argo
+# Application from install.sh's CLUSTER_DOMAIN, REPO_URL, REPO_REVISION and SERVICENOW_URL; read by the Showroom
+# init containers. The repo/revision values below are only the defaults
 # for a manual apply.
 apiVersion: v1
 kind: ConfigMap
@@ -11,3 +12,4 @@ data:
   domain: CLUSTER_DOMAIN
   repo: https://github.com/mohamedjawad89/sn-agent.git
   revision: demo/brightline
+  servicenow_url: ""

@@ -26,13 +26,29 @@ spec:
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {cpu: 100m, memory: 64Mi}
-        # Render the cockpit tab list (uiconfig-configmap.yaml) for this cluster's domain.
+        # Render the cockpit tab list (uiconfig-configmap.yaml) for this cluster's domain and the ServiceNow instance
+        # (an https URL, or empty: then the ServiceNow tab is dropped).
         - name: uiconfig
           image: quay.io/rhpds/nginx:1.25
-          command: ["sh", "-c", "sed \"s/CLUSTER_DOMAIN/$CLUSTER_DOMAIN/g\" /src/ui-config.yml > /rendered/ui-config.yml"]
+          command:
+            - sh
+            - -c
+            - |
+              case "$SERVICENOW_URL" in
+                https://*[!a-zA-Z0-9./:-]*) echo "SERVICENOW_URL is not a plain https URL: ServiceNow tab dropped"; SERVICENOW_URL="" ;;
+                https://?*) ;;
+                *) SERVICENOW_URL="" ;;
+              esac
+              if [ -n "$SERVICENOW_URL" ]; then
+                sed -e "s/CLUSTER_DOMAIN/$CLUSTER_DOMAIN/g" -e "s|SERVICENOW_URL|$SERVICENOW_URL|g" /src/ui-config.yml
+              else
+                sed -e "s/CLUSTER_DOMAIN/$CLUSTER_DOMAIN/g" -e '/# tab:servicenow-begin/,/# tab:servicenow-end/d' /src/ui-config.yml
+              fi > /rendered/ui-config.yml
           env:
             - name: CLUSTER_DOMAIN
               valueFrom: {configMapKeyRef: {name: showroom-cluster, key: domain}}
+            - name: SERVICENOW_URL
+              valueFrom: {configMapKeyRef: {name: showroom-cluster, key: servicenow_url, optional: true}}
           volumeMounts:
             - {name: nookbagcfg-src, mountPath: /src}
             - {name: nookbagcfg, mountPath: /rendered}

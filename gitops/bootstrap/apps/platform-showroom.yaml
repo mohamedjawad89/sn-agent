@@ -25,6 +25,9 @@ spec:
             - op: replace
               path: /data/revision
               value: ${REPO_REVISION}
+            - op: replace
+              path: /data/servicenow_url
+              value: "${SERVICENOW_URL}"
   syncPolicy:
     automated: {prune: true, selfHeal: true}
     syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true, ServerSideApply=true]

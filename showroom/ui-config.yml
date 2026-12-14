@@ -29,7 +29,7 @@ antora:
     # The base showcases (03-showcase1-colleague ... 11-reset-troubleshooting) are kept as files for the
     # fallback; see showroom/content/antora.yml to bring them back.
 
-# CLUSTER_DOMAIN is replaced at pod start (deployment.yaml, init container uiconfig) with the
+# CLUSTER_DOMAIN and SERVICENOW_URL are replaced at pod start (deployment.yaml, init container uiconfig) with the
 # domain in ConfigMap showroom-cluster, which the platform-showroom Argo Application sets.
 tabs:
   # No Terminal tab: the demo's scripts need admin rights, so the presenter runs them in their own shell
@@ -50,3 +50,10 @@ tabs:
     url: 'https://console-openshift-console.apps.CLUSTER_DOMAIN'
   - name: Argo CD
     url: 'https://openshift-gitops-server-openshift-gitops.apps.CLUSTER_DOMAIN'
+  # tab:servicenow-begin
+  # The ServiceNow instance (install value SERVICENOW_URL). It sends X-Frame-Options: SAMEORIGIN, so it
+  # cannot be framed here: it opens in a new browser tab. Without SERVICENOW_URL the tab is dropped.
+  - name: ServiceNow
+    url: 'SERVICENOW_URL'
+    external: true
+  # tab:servicenow-end
