@@ -19,7 +19,7 @@ operators)
   ;;
 secrets)
   log "Secrets that never go to Git"
-  for ns in parasol-free parasol-secured parasol-build parasol-eval models-as-a-service redhat-ai-gateway-infra parasol-assistant-free; do
+  for ns in parasol-free parasol-secured parasol-build parasol-eval models-as-a-service redhat-ai-gateway-infra; do
     oc get ns $ns >/dev/null 2>&1 || oc create ns $ns >/dev/null
   done
   scripts/gen-trusted-keys.sh
@@ -28,7 +28,6 @@ secrets)
   done
   oc -n parasol-secured delete secret agent-service-identity --ignore-not-found >/dev/null   # retired dev/dev service identity
   scripts/knowledge-base-db.sh   # knowledge-base database credentials per environment (generated once, never printed)
-  scripts/mail-users.sh   # webmail logins of the demo users on the lab mail server (password = user name)
   # OpenShell supervisors re-originate TLS: they trust the cluster's service CA (in-cluster MaaS) through this ConfigMap
   # (key ca.crt, gitops/platform/openshell/values.yaml); the gateway pod waits for it.
   oc get ns openshell >/dev/null 2>&1 || oc create ns openshell >/dev/null
@@ -94,8 +93,6 @@ maas)
   scripts/maas-key.sh || warn "no MaaS key minted; parasol-secured keeps the upstream key" "./install.sh --step maas"
   scripts/maas-portal-keys.sh || warn "secured portal per-group MaaS keys (STAFF/CONTRACTOR) missing; the secured portal cannot start" "./install.sh --step maas"
   scripts/maas-tier-keys.sh || warn "tier keys missing; NeMo (parasol-nemo-judge) cannot start, claims-db tool calls are blocked" "./install.sh --step maas"
-  # Showcase 4, unsecured assistant: its own MaaS key (5M tokens a day, 7 days), read into its configuration
-  scripts/assistant-free-key.sh || warn "unsecured assistant has no model key; it does not start" "./install.sh --step maas"
   scripts/maas-model-keys.sh || warn "per-model Secrets not all created" "./install.sh --step maas"
   scripts/maas-eval-key.sh || warn "release-eval MaaS key not minted yet (scripts/eval-seed.sh retries it)" "./install.sh --step maas"
   ;;
@@ -124,7 +121,7 @@ release)
   scripts/pipeline-runs.sh --wait || warn "production release not promoted; the secured portal stays at 0 replicas" "./install.sh --step release"
   ;;
 assistant)
-  log "Showcase 4: Marcus's personal assistant (OpenShell sandbox, sign-in client, MaaS key in its provider, night job)"
+  log "OpenShell gateway (the personal assistants that ran on it are not part of this demo)"
   # Argo CD keeps the cluster's API list it read before the Agent Sandbox CRDs existed, so the OpenShell chart's preflight
   # fails (sync Unknown) until the application controller restarts.
   if [ "$(oc get application platform-openshell-gateway -n openshift-gitops -o jsonpath='{.status.sync.status}')" = Unknown ]; then
@@ -136,7 +133,6 @@ assistant)
   for i in $(seq 1 60); do oc get statefulset openshell -n openshell >/dev/null 2>&1 && break
     echo "$(date +%T) waiting for the OpenShell gateway (Argo platform-openshell-gateway) ($i/60)"; sleep 10; done
   oc rollout status statefulset/openshell -n openshell --timeout=600s >/dev/null 2>&1 || true
-  scripts/assistant-provision.sh marcus || warn "Marcus's assistant not provisioned" "./install.sh --step assistant"
   ;;
 status)
   scripts/status.sh || true

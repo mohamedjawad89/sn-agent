@@ -1,7 +1,0 @@
-# The Showroom Terminal: read the mail namespace (view only; its Showcase 4 steps run on the assistant-ops runner,
-# gitops/envs/assistant-ops, which holds the exec right).
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata: {name: showroom-terminal-view}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
