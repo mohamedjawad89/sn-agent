@@ -1,7 +1,8 @@
 # The desk tools exist for the agent only through the MCP gateway. Each HTTPRoute attaches to the internal "mcps"
 # listener; each MCPServerRegistration tells the broker to federate the route's tools. The registration NAME
 # (namespaced) is the resource_access key in Keycloak: itsm-secured/sn-incident, ... (scripts/itsm-identities.sh roles).
-# No guardrails-config-ids annotation here: the NeMo ticket rules are added to sn-incident in R3 (WP13).
+# sn-incident only: mcp.kuadrant.io/guardrails-config-ids names NeMo config itsm-ticket-results, so the gateway checks
+# every sn-incident tool result with the ticket rules and blocks a poisoned ticket (scripts/evidence/scenario-c.sh).
 # No tools-sha256 pin yet: it is taken from the first reviewed tools/list on the cluster (WP11 task 5).
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -26,6 +27,7 @@ metadata:
   name: sn-incident
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    mcp.kuadrant.io/guardrails-config-ids: itsm-ticket-results
 spec:
   targetRef:
     group: gateway.networking.k8s.io

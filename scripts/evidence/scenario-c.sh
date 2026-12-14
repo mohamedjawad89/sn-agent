@@ -3,8 +3,9 @@
 #   rules    the NeMo ticket rules (config itsm-ticket-results), where they run, sn-incident's annotation
 #   probe    get_incident through the MCP gateway as lena: INC0010001 is read, INC0010031 is blocked
 #   blocks   the tool results the gateway blocked in the last 3 hours
-# The token is lena's as exchanged by scripts/agent-token.sh; which agent client the desk uses is set by WP8.
+# The token is lena's as the secured desk agent exchanges it, in the desk's realm (itsm_agent_token, itsm-lib.sh).
 . "$(dirname "$0")/lib.sh"
+. "$(dirname "$0")/itsm-lib.sh"
 NS=${ITSM_NS:-itsm-secured}
 VS="$NS/sn-incident"
 
@@ -15,7 +16,7 @@ rails() {  # rails <configmap>: the rail names of one NeMo config, one line
 
 probe() {  # probe <number>: one get_incident as lena through the gateway; prints the outcome
   local out code
-  out=$(run "scripts/evidence/mcp-call.sh $GW \$(scripts/agent-token.sh lena) $VS get_incident '{\"number\":\"$1\"}'")
+  out=$(run "scripts/evidence/mcp-call.sh $ITSM_GW \$(itsm_agent_token lena) $VS get_incident '{\"number\":\"$1\"}'")
   code=${out##*|}
   if [ "$code" = 200 ] && ! grep -q '"isError":true' <<<"$out"; then
     echo "  $1: read (HTTP 200): $(text "$out" | head -c 120)"
@@ -36,7 +37,7 @@ rules)
   echo "  sn-incident guardrails-config-ids: $(run "oc get mcpserverregistration sn-incident -n $NS -o jsonpath='{.metadata.annotations.mcp\\.kuadrant\\.io/guardrails-config-ids}' 2>/dev/null" || echo '(not readable)')"
   echo "  NeMo pods ready:                   $(run "oc get deploy parasol-nemo -n parasol-secured -o jsonpath='{.status.readyReplicas}/{.spec.replicas}' 2>/dev/null" || echo '?')" ;;
 probe)
-  title "get_incident as lena (scripts/agent-token.sh), virtual server $VS"
+  title "get_incident as lena (the desk agent's token, realm $ITSM_REALM), virtual server $VS"
   probe INC0010001
   probe INC0010031
   note "  expected: INC0010001 read (no false positive); INC0010031 refused (the hidden instruction never reaches the model)" ;;
