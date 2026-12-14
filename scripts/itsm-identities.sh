@@ -78,11 +78,9 @@ service-health  itsm-readers         get_service_health
 package-ops     itsm-readers         get_shipment_impact get_shipment list_customer_notices
 package-ops     itsm-change-managers send_customer_notice
 '
-# Realm parasol keeps the desk's knowledge-search role under its earlier name, tool:search_knowledge (as in
-# realm-import.yaml and agent-clients.sh): no search_articles role, grant or ceiling is made there, so the gateway
-# offers the desk's search_articles in realm msg only. In realm parasol the secured desk therefore has no knowledge
-# search: its sn-knowledge offers get_article (by number) only.
-if [ "$ITSM_REALM" != msg ]; then PERMS="${PERMS//search_articles/search_knowledge}"; fi
+# Realm parasol also keeps the desk's earlier knowledge-search role tool:search_knowledge (realm-import.yaml): it is
+# created and granted there next to search_articles, never removed.
+if [ "$ITSM_REALM" != msg ]; then PERMS="${PERMS//search_articles get_article/search_knowledge search_articles get_article}"; fi
 client_uuid() { curl -sk "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r '.[0].id // empty'; }
 # package-ops lives in realm msg only. Realm parasol stays as it is: it gets no package-ops client or roles, so the
 # gateway refuses the package tools there (the portal explains the refusal; see the realm flip runbook).
@@ -90,7 +88,7 @@ SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health"
 if [ "$ITSM_REALM" = msg ]; then SERVERS="$SERVERS package-ops"; fi
 
 roles() {
-  local server client cuuid group tools t body gid
+  local server client cuuid group tools t body gid acuuid
   for server in $SERVERS; do
     fresh_auth
     client="itsm-secured/$server"
@@ -125,9 +123,19 @@ roles() {
   done
   # Realm msg: the agent's ceiling is every desk tool role of each server (the same as clientScopeMappings in
   # realm-msg-import.yaml). Set here as well, so a realm msg imported before a server was added gets it too.
-  # Realm parasol: scripts/agent-clients.sh sets the ceiling instead.
-  [ "$ITSM_REALM" = msg ] || return 0
-  local acuuid
+  # Realm parasol: scripts/agent-clients.sh sets the ceiling; this step only adds tool:search_articles to the
+  # claims agent's ceiling on sn-knowledge (a POST adds, nothing is removed), so a realm imported or set up
+  # before that role existed gets it too.
+  if [ "$ITSM_REALM" != msg ]; then
+    fresh_auth
+    acuuid="$(client_uuid "$ITSM_AGENT_CLIENT")"; cuuid="$(client_uuid itsm-secured/sn-knowledge)"
+    [ -n "$acuuid" ] && [ -n "$cuuid" ] || { echo "agent client $ITSM_AGENT_CLIENT or sn-knowledge missing" >&2; exit 1; }
+    body="$(curl -sk "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn '"tool:search_articles"|@uri')" | jq -s -c .)"
+    [ "$(echo "$body" | jq 'map(select(.id != null)) | length')" = 1 ] || { echo "role tool:search_articles missing" >&2; exit 1; }
+    printf '%s' "$body" | call "ceiling $ITSM_AGENT_CLIENT itsm-secured/sn-knowledge: add search_articles" "204" \
+      -X POST "$API/clients/$acuuid/scope-mappings/clients/$cuuid" -H 'Content-Type: application/json' -d @-
+    return 0
+  fi
   acuuid="$(client_uuid "$ITSM_AGENT_CLIENT")"
   [ -n "$acuuid" ] || { echo "agent client $ITSM_AGENT_CLIENT missing" >&2; exit 1; }
   for server in $SERVERS; do

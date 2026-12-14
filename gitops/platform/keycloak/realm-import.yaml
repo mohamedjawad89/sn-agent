@@ -314,6 +314,8 @@ spec:
         itsm-secured/sn-knowledge:
         - name: tool:search_knowledge
           clientRole: true
+        - name: tool:search_articles
+          clientRole: true
         - name: tool:get_article
           clientRole: true
         itsm-secured/sn-cmdb:
@@ -380,7 +382,7 @@ spec:
         roles: [tool:list_recent_changes, tool:get_change, tool:create_change_request, tool:start_change_implementation, tool:approve_change]
       itsm-secured/sn-knowledge:
       - client: parasol-claims-agent
-        roles: [tool:search_knowledge, tool:get_article]
+        roles: [tool:search_knowledge, tool:search_articles, tool:get_article]
       itsm-secured/sn-cmdb:
       - client: parasol-claims-agent
         roles: [tool:get_ci, tool:get_ci_relationships]
@@ -434,6 +436,7 @@ spec:
         - tool:get_change
         itsm-secured/sn-knowledge:
         - tool:search_knowledge
+        - tool:search_articles
         - tool:get_article
         itsm-secured/service-health:
         - tool:get_service_health

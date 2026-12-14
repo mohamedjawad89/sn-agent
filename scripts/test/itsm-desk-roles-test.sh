@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Test (no cluster, no Keycloak, no gateway): the desk's tool roles in both realms.
 #  1 scripts/itsm-identities.sh roles against a stub Keycloak admin API (curl) and a stub oc: in realm msg it creates
-#    and grants tool:search_articles (and the msg-desk-agent ceiling); in realm parasol it creates and grants only
-#    tool:search_knowledge for sn-knowledge, never search_articles, no package-ops, no ceiling.
+#    and grants tool:search_articles (and the msg-desk-agent ceiling); in realm parasol it creates and grants
+#    tool:search_articles next to the earlier tool:search_knowledge and adds search_articles to the claims agent's
+#    ceiling, with no DELETE, no package-ops and no other ceiling.
 #  2 scripts/evidence/itsm-permissions.sh against a stub gateway (mcp-list.sh, agent-token.sh) and a stub broker log:
-#    realm msg expects get_article + search_articles on sn-knowledge, realm parasol get_article only; a realm parasol
-#    gateway that offers search_articles fails, and so does a broker tool conflict for a desk server.
+#    both realms expect get_article + search_articles on sn-knowledge (realm parasol: no package-ops); a gateway that
+#    drops search_articles fails, and so does a broker tool conflict for a desk server.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc and curl are never reached.
 # Usage: scripts/test/itsm-desk-roles-test.sh     (needs jq)
 set -euo pipefail
@@ -97,11 +98,13 @@ check "msg: no tool:search_knowledge anywhere" not_wrote 'search_knowledge'
 check "msg: package-ops provisioned" wrote 'c-itsm-secured_package-ops/roles'
 cp "$STATE/writes.parasol.log" "$STATE/writes.log"
 check "parasol: every write goes to realm parasol" bash -c '! grep -v " /admin/realms/parasol/" "$1"' _ "$STATE/writes.log"
-check "parasol: no tool:search_articles role, grant or ceiling" not_wrote 'search_articles'
+check "parasol: creates tool:search_articles on sn-knowledge" wrote 'POST /admin/realms/parasol/clients/c-itsm-secured_sn-knowledge/roles {"name":"tool:search_articles"}'
 check "parasol: sn-knowledge keeps tool:search_knowledge" wrote 'POST /admin/realms/parasol/clients/c-itsm-secured_sn-knowledge/roles {"name":"tool:search_knowledge"}'
-check "parasol: itsm-readers granted search_knowledge + get_article" wrote 'POST /admin/realms/parasol/groups/g-itsm-readers/role-mappings/clients/c-itsm-secured_sn-knowledge [{"id":"r-tool:search_knowledge","name":"tool:search_knowledge"},{"id":"r-tool:get_article","name":"tool:get_article"}]'
+check "parasol: itsm-readers granted search_knowledge + search_articles + get_article" wrote 'POST /admin/realms/parasol/groups/g-itsm-readers/role-mappings/clients/c-itsm-secured_sn-knowledge [{"id":"r-tool:search_knowledge","name":"tool:search_knowledge"},{"id":"r-tool:search_articles","name":"tool:search_articles"},{"id":"r-tool:get_article","name":"tool:get_article"}]'
+check "parasol: claims agent ceiling gets exactly search_articles on sn-knowledge" wrote 'POST /admin/realms/parasol/clients/c-parasol-claims-agent/scope-mappings/clients/c-itsm-secured_sn-knowledge [{"id":"r-tool:search_articles","name":"tool:search_articles"}]'
+check "parasol: one ceiling write only" [ "$(grep -c scope-mappings "$STATE/writes.log")" = 1 ]
+check "parasol: nothing removed (no DELETE)" not_wrote 'DELETE '
 check "parasol: no package-ops" not_wrote 'package-ops'
-check "parasol: no ceiling (agent-clients.sh sets it)" not_wrote 'scope-mappings'
 
 # --- 2 itsm-permissions.sh -------------------------------------------------------------------------------------
 gateway() {  # gateway <knowledge tools for both people> [package-ops on|off]
@@ -133,8 +136,8 @@ check "msg, search_articles missing: fails" [ "$rc" -ne 0 ]
 realm msg; gateway "get_article search_articles"; broker conflict; perms
 check "msg, broker conflict on sn-knowledge: fails" [ "$rc" -ne 0 ]
 check "msg, broker conflict: names the server and tool" grep -q 'FAIL sn-knowledge .*conflict \[search_articles\]' <<<"$out"
-realm parasol; gateway "get_article" off; broker; perms
-check "parasol, get_article only and no package-ops: exit 0" [ "$rc" -eq 0 ]
 realm parasol; gateway "get_article search_articles" off; broker; perms
-check "parasol, search_articles offered: fails" [ "$rc" -ne 0 ]
+check "parasol, knowledge search and no package-ops: exit 0" [ "$rc" -eq 0 ]
+realm parasol; gateway "get_article" off; broker; perms
+check "parasol, search_articles missing: fails" [ "$rc" -ne 0 ]
 echo "$pass checks passed"

@@ -256,11 +256,11 @@ or a readiness wait fails, and it prints how many seconds the flip took. `script
 checks this with a stub `oc`. While the desk uses `msg`, the portals sign in against `msg` only, so the Parasol
 personas cannot sign in to them.
 
-What the desk loses on `parasol`: realm `parasol` is not changed for the desk's newer tools, so on the secured path
-there is no knowledge search (the desk's search tool is `search_articles`, a role realm `parasol` does not have; only
-`get_article` by number remains) and no package-ops tools (shipment impact, customer notices). The gateway does not
-offer those tools there. `scripts/evidence/itsm-permissions.sh` expects exactly
-this on `parasol`.
+What the desk has on `parasol`: knowledge search works there too. Realm `parasol` holds the desk's search role
+`tool:search_articles` next to its earlier `tool:search_knowledge` (realm-import.yaml; `scripts/itsm-identities.sh
+roles` adds it to an existing realm, with the claims agent's ceiling, and removes nothing). The package-ops tools
+(shipment impact, customer notices) stay absent on `parasol`: the realm has no package-ops roles, so the gateway does
+not offer them there. `scripts/evidence/itsm-permissions.sh` expects exactly this on `parasol`.
 
 Names under `msg`: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
 `desk-assistant` in both realms. The portal's metrics and traces keep the label `parasol-claims-agent`

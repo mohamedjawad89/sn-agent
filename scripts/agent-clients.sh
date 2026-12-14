@@ -178,7 +178,7 @@ ceiling parasol-claims-agent parasol-secured/currency-converter tool:convert_cur
 # (the person's own roles narrow it; approve_change is in no virtual server, so only the Approve button can use it).
 ceiling parasol-claims-agent itsm-secured/sn-incident tool:search_incidents tool:get_incident tool:create_incident tool:add_work_note tool:resolve_incident
 ceiling parasol-claims-agent itsm-secured/sn-change tool:list_recent_changes tool:get_change tool:create_change_request tool:start_change_implementation tool:approve_change
-ceiling parasol-claims-agent itsm-secured/sn-knowledge tool:search_knowledge tool:get_article
+ceiling parasol-claims-agent itsm-secured/sn-knowledge tool:search_knowledge tool:search_articles tool:get_article
 ceiling parasol-claims-agent itsm-secured/sn-cmdb tool:get_ci tool:get_ci_relationships
 ceiling parasol-claims-agent itsm-secured/service-health tool:get_service_health
 ceiling parasol-fraud-agent parasol-secured/claims-db tool:get_claim tool:get_claim_history tool:get_claim_documents
