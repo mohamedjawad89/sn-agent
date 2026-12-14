@@ -3,10 +3,19 @@ kind: Kustomization
 # R2, secured path: the same six ITSM tool servers (five plus package-ops), ITSM_MODE=secured (each call must carry the
 # caller header the gateway adds). Reachable only through the MCP gateway: an HTTPRoute and registration per
 # server, one virtual server per server (sn-change without approve_change), and a NetworkPolicy that admits
-# port 8080 from the gateway alone. State in memory: scripts/itsm-reset.sh secured puts it back to the start.
+# port 8080 from the gateway alone.
 namespace: itsm-secured
 resources:
   - namespace.yaml
   - servers.yaml
   - mcp-registrations.yaml
   - networkpolicy.yaml
+  - networkpolicy-servicenow.yaml
+# The store of this side, the one switch: memory (the packaged data set; scripts/itsm-reset.sh secured puts it back
+# to the start) or servicenow (the instance in Secret itsm-servicenow, made by hand; reset between takes with
+# scripts/itsm-reset.sh --servicenow). The generated name changes with the value, so the four servers that follow it
+# restart on the next sync. Back to memory: set memory here again (or revert the commit that set servicenow).
+configMapGenerator:
+  - name: itsm-backend
+    literals:
+      - ITSM_BACKEND=memory

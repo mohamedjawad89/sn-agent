@@ -99,4 +99,4 @@ for ns in "${NAMESPACES[@]}"; do
     || fail "the portal in $ns is not ready (oc get pods -n $ns)"
   echo "portal ready in $ns"
 done
-echo "DONE in $((SECONDS - start))s: the desk uses realm $ITSM_REALM. Check it: scripts/itsm-smoke.sh free; scripts/itsm-smoke.sh secured"
+echo "DONE in $((SECONDS - start))s: the desk uses realm $ITSM_REALM. Check it: scripts/itsm-smoke.sh free; ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured"

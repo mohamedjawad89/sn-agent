@@ -1,0 +1,20 @@
+# The four tool servers that can use the ServiceNow store (pod label desk-itsm/store: switchable) may open HTTPS
+# connections to addresses outside the cluster. A NetworkPolicy cannot name a host, and the instance's addresses are
+# neither fixed nor in Git, so this allows TCP 443 to any public IPv4 address; private ranges, the pod network and the
+# service network stay closed. It has no effect while the store is memory (the servers then open no connections).
+# DNS is allowed by allow-dns. Narrower is possible only outside Git: an OVN EgressFirewall naming the instance host.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: itsm-servicenow-egress
+spec:
+  podSelector:
+    matchLabels: {desk-itsm/store: switchable}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - {protocol: TCP, port: 443}

@@ -71,7 +71,7 @@ What you should see: tool servers answer, portal health check passes, lena and o
 +
 [source,bash]
 ----
-scripts/itsm-smoke.sh secured
+ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured
 ----
 +
 What you should see: the same as the free check, plus: lena's attempt to approve CHG0030014 returns HTTP 403 (gateway refusal), and omar's attempt returns HTTP 200. The script resets the data after the check.
@@ -143,7 +143,7 @@ What you should see: one line per step with its HTTP code, for example `create u
 |The model endpoint may still be starting. Wait 30 seconds and send the prompt again. If the problem continues, check the OpenShift AI model status in the *OpenShift Console* tab.
 
 |Approve button on the secured side gives no refusal chip
-|The MCP gateway may not have loaded its policies yet. In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `scripts/itsm-smoke.sh secured`. If lena's approve call does not return 403, wait one minute and try again. If it still returns 200, check the gateway pod state in the *OpenShift Console* tab.
+|The MCP gateway may not have loaded its policies yet. In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`. If lena's approve call does not return 403, wait one minute and try again. If it still returns 200, check the gateway pod state in the *OpenShift Console* tab.
 
 |Data is not at the starting state after reset
 |Wait for the reset script to print the elapsed time before checking the portal. If the portal still shows changed incident or change data, reload the *Service desk* tabs and wait for the servers to finish starting.
@@ -155,7 +155,7 @@ What you should see: one line per step with its HTTP code, for example `create u
 |Model output is non-deterministic. Reword the prompt slightly, or start a new chat session in the portal. The scene steps note which prompts are most sensitive to wording.
 
 |Lena can approve a change on the secured side, no refusal chip appears
-|The gateway policy for the secured stack has not loaded. Run `scripts/itsm-smoke.sh secured` to confirm: lena's approve must return 403. If it returns 200, check the MCP gateway pod state in the *OpenShift Console* tab.
+|The gateway policy for the secured stack has not loaded. Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` to confirm: lena's approve must return 403. If it returns 200, check the MCP gateway pod state in the *OpenShift Console* tab.
 
 |Sign-in fails or the secured portal shows an authentication error
 |The Keycloak service (the internal identity service) may be restarting. Wait one minute, then reload the *Service desk secured* tab. If lena and omar accounts are missing, run `scripts/itsm-identities.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell].

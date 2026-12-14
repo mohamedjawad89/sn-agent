@@ -145,7 +145,7 @@ What you should see: the assistant calls `start_change_implementation`. The chan
 
 === If it goes wrong
 
-* Lena's *Approve* does not show a red chip: run `scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm the secured servers are healthy and the gateway is enforcing roles.
+* Lena's *Approve* does not show a red chip: run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm the secured servers are healthy and the gateway is enforcing roles.
 * Omar's *Approve* shows no green message: confirm omar is signed in with the right account. Run `scripts/itsm-identities.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm his account and roles are present, then try again.
 * The service map from `get_ci_relationships` is empty or missing: the service map server may not have loaded the dependency data. Run `scripts/itsm-reset.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] and retry from step 8.
 * The second window asks for a sign-in page that does not load inside the tab: open the secured portal URL directly in a new browser tab outside the Showroom, sign in as omar there, then return.

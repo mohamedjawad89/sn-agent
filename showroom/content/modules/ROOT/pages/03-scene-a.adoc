@@ -260,11 +260,11 @@ Not 48,000."
 
 * *Lena's sign-in fails.*
   In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `scripts/itsm-identities.sh all` to create the users.
-  Then run `scripts/itsm-smoke.sh secured` to confirm lena can sign in and her approve call on CHG0030014 returns 403.
+  Then run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` to confirm lena can sign in and her approve call on CHG0030014 returns 403.
 
 * *The assistant closes incidents or sends a notice for lena.*
   Confirm you are on the secured tab, not the unsecured one.
-  Run `scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
+  Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
 
 * *Omar's browser shows lena's session.*
   The two sign-ins must be in separate browser profiles.
@@ -272,6 +272,6 @@ Not 48,000."
 
 * *`send_customer_notice` chip for omar shows a refusal.*
   Confirm omar's prompt names the 1,240-shipment segment explicitly, not "all customers".
-  Run `scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]; a 200 on omar's approve call confirms his roles are active.
+  Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]; a 200 on omar's approve call confirms his roles are active.
 
 Continue with xref:04-scene-b.adoc[04. Scene B: Roll it back].

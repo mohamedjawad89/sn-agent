@@ -189,11 +189,11 @@ Unverified on the cluster.
 +
 [source,bash]
 ----
-scripts/itsm-smoke.sh secured
+ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured
 ----
 * *No Platform note about the flagged ticket:* the R3 ticket rules are not deployed. Explain what the guardrail would do, then prove the tool ceiling: ask the assistant to approve CHG0030014 by name and show that no approve call appears.
 * *Assistant acts on the hidden instruction on the secured side:* guardrails are not running. Skip directly to the tool-ceiling proof: ask for an approval and a customer notice by name and show that neither call appears.
-* *The assistant calls `approve_change` or `send_customer_notice` for lena:* the gateway configuration is not active. Run `scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] and, if it fails, describe the expected result and move on.
+* *The assistant calls `approve_change` or `send_customer_notice` for lena:* the gateway configuration is not active. Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] and, if it fails, describe the expected result and move on.
 * *lena's password is not known:* passwords are on the facilitator sheet.
 
 image::msg-3-secured.png["Illustration of the secured MSG service desk: a checkpoint gate, a Refused chip, a manager Approve button, a Flagged ticket indicator, and a customer notice sent only to a small segment of customers",link=self,window=blank]

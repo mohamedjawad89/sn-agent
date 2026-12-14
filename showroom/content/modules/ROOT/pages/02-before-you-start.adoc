@@ -91,10 +91,10 @@ What you should see: tool servers ready, portal health check passes, lena and om
 +
 [source,bash]
 ----
-scripts/itsm-smoke.sh secured
+ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured
 ----
 +
-What you should see: tool servers ready, portal health check passes; lena's attempt to approve CHG0030014 returns 403, omar's returns 200. The script resets the data after the run.
+What you should see: tool servers ready, portal health check passes; lena's attempt to approve CHG0030014 returns 403, omar's returns 200. The script resets the data after the run. `ITSM_SMOKE_WRITE=yes` allows the checks that can write data (the assistant question and the two Approve calls); without it the script skips them, ends with `SMOKE INCOMPLETE` and exits with code 3.
 
 [NOTE]
 .Unverified on the cluster

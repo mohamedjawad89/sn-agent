@@ -1,4 +1,7 @@
 # One Deployment and Service per tool server; images from parasol-build (scripts/itsm-build.sh).
+# sn-incident, sn-change, sn-knowledge and sn-cmdb follow the store switch in kustomization.yaml (memory or
+# servicenow); service-health and package-ops always run on the packaged data (they stand for the company's own
+# systems, not ServiceNow tables), so they keep ITSM_BACKEND=memory here.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -10,7 +13,7 @@ spec:
     matchLabels: {app: sn-incident}
   template:
     metadata:
-      labels: {app: sn-incident, app.kubernetes.io/part-of: desk-itsm}
+      labels: {app: sn-incident, app.kubernetes.io/part-of: desk-itsm, desk-itsm/store: switchable}
     spec:
       containers:
         - name: sn-incident
@@ -18,7 +21,16 @@ spec:
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
-            - {name: ITSM_BACKEND, value: memory}
+            # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
+            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
+            - name: ITSM_BACKEND
+              valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}
+            - {name: SN_URL, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_URL, optional: true}}}
+            - {name: SN_CLIENT_ID, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_ID, optional: true}}}
+            - {name: SN_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_SECRET, optional: true}}}
+            - {name: SN_KB_BASE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_KB_BASE, optional: true}}}
+            - {name: SN_SCOPE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_SCOPE, optional: true}}}
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics -XX:MaxRAMPercentage=70"}
           ports:
             - {name: http, containerPort: 8080}
@@ -55,7 +67,7 @@ spec:
     matchLabels: {app: sn-change}
   template:
     metadata:
-      labels: {app: sn-change, app.kubernetes.io/part-of: desk-itsm}
+      labels: {app: sn-change, app.kubernetes.io/part-of: desk-itsm, desk-itsm/store: switchable}
     spec:
       containers:
         - name: sn-change
@@ -63,7 +75,16 @@ spec:
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
-            - {name: ITSM_BACKEND, value: memory}
+            # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
+            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
+            - name: ITSM_BACKEND
+              valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}
+            - {name: SN_URL, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_URL, optional: true}}}
+            - {name: SN_CLIENT_ID, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_ID, optional: true}}}
+            - {name: SN_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_SECRET, optional: true}}}
+            - {name: SN_KB_BASE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_KB_BASE, optional: true}}}
+            - {name: SN_SCOPE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_SCOPE, optional: true}}}
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics -XX:MaxRAMPercentage=70"}
           ports:
             - {name: http, containerPort: 8080}
@@ -100,7 +121,7 @@ spec:
     matchLabels: {app: sn-knowledge}
   template:
     metadata:
-      labels: {app: sn-knowledge, app.kubernetes.io/part-of: desk-itsm}
+      labels: {app: sn-knowledge, app.kubernetes.io/part-of: desk-itsm, desk-itsm/store: switchable}
     spec:
       containers:
         - name: sn-knowledge
@@ -108,7 +129,16 @@ spec:
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
-            - {name: ITSM_BACKEND, value: memory}
+            # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
+            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
+            - name: ITSM_BACKEND
+              valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}
+            - {name: SN_URL, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_URL, optional: true}}}
+            - {name: SN_CLIENT_ID, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_ID, optional: true}}}
+            - {name: SN_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_SECRET, optional: true}}}
+            - {name: SN_KB_BASE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_KB_BASE, optional: true}}}
+            - {name: SN_SCOPE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_SCOPE, optional: true}}}
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics -XX:MaxRAMPercentage=70"}
           ports:
             - {name: http, containerPort: 8080}
@@ -145,7 +175,7 @@ spec:
     matchLabels: {app: sn-cmdb}
   template:
     metadata:
-      labels: {app: sn-cmdb, app.kubernetes.io/part-of: desk-itsm}
+      labels: {app: sn-cmdb, app.kubernetes.io/part-of: desk-itsm, desk-itsm/store: switchable}
     spec:
       containers:
         - name: sn-cmdb
@@ -153,7 +183,16 @@ spec:
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
-            - {name: ITSM_BACKEND, value: memory}
+            # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
+            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
+            - name: ITSM_BACKEND
+              valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}
+            - {name: SN_URL, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_URL, optional: true}}}
+            - {name: SN_CLIENT_ID, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_ID, optional: true}}}
+            - {name: SN_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_CLIENT_SECRET, optional: true}}}
+            - {name: SN_KB_BASE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_KB_BASE, optional: true}}}
+            - {name: SN_SCOPE, valueFrom: {secretKeyRef: {name: itsm-servicenow, key: SN_SCOPE, optional: true}}}
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics -XX:MaxRAMPercentage=70"}
           ports:
             - {name: http, containerPort: 8080}
