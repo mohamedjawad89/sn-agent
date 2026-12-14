@@ -28,7 +28,7 @@ The right pane has five tabs. This is the map.
 |The same portal with Keycloak sign-in, MCP gateway role checks and guardrails. link:{portal_secured_url}[Open in a new tab,window=_blank]
 
 |*Identity*
-|The Keycloak admin console. Shows users, roles and sign-in events for the demo realm. link:{keycloak_url}[Open in a new tab,window=_blank]
+|The Keycloak admin console of realm `msg`, the desk's realm. Shows users, roles and sign-in events. link:{keycloak_url}/admin/msg/console/[Open in a new tab,window=_blank]
 
 |*OpenShift Console*
 |Observe (Dashboards, Alerting, Metrics, Traces) and Networking (Gateways). link:{console_url}[Open in a new tab,window=_blank]
@@ -143,7 +143,7 @@ What you should see: the MSG service desk home page signed in as Omar Haddad. Ke
 . Select the *Identity* tab.
 . If the Keycloak admin console asks for credentials, sign in with the admin credentials from the facilitator sheet.
 +
-What you should see: the Keycloak admin console opens. You do not need it during the pre-flight check, but confirm it loads before you start.
+What you should see: the Keycloak admin console opens on realm `msg`. You do not need it during the pre-flight check, but confirm it loads before you start.
 
 === Argo CD tab
 

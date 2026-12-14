@@ -45,7 +45,7 @@ tabs:
   # block that, so scripts/showroom-framing.sh (run by the install) rewrites both headers on the
   # default IngressController to allow this Showroom origin only.
   - name: Identity
-    url: 'https://sso.apps.CLUSTER_DOMAIN/admin/parasol/console/'
+    url: 'https://sso.apps.CLUSTER_DOMAIN/admin/msg/console/'
   - name: OpenShift Console
     url: 'https://console-openshift-console.apps.CLUSTER_DOMAIN'
   - name: Argo CD

@@ -37,7 +37,7 @@ The same portal image runs twice with different platform controls around it.
 
 The portal URL for the unsecured path is `{portal_free_url}`.
 The portal URL for the secured path is `{portal_secured_url}`.
-The Identity tab opens Keycloak at `{keycloak_url}`.
+The Identity tab opens the Keycloak admin console of realm `msg`, the desk's realm, at `{keycloak_url}/admin/msg/console/`.
 The OpenShift Console tab opens at `{console_url}`.
 The Argo CD tab opens at `{argocd_url}`.
 
@@ -279,7 +279,7 @@ package-ops is built in code with its own tests (WP20a, WP20b) but not yet deplo
 |Product |Role in this demo
 
 |Red Hat build of Keycloak
-|Identity for the secured portal. Hosts the sign-in page, issues tokens for lena and omar and validates tokens presented to the MCP gateway. The Identity tab shows the realm, users and their roles.
+|Identity for the secured portal. Hosts the sign-in page, issues tokens for lena and omar and validates tokens presented to the MCP gateway. The Identity tab shows realm `msg`: its users and their roles.
 
 |Red Hat Connectivity Link (MCP gateway)
 |One gateway URL for all six tool servers. Enforces an AuthPolicy per tool: checks that the token carries the right roles for both the person and the agent, and returns HTTP 403 on a mismatch. The portal shows a red chip for every refused call.
