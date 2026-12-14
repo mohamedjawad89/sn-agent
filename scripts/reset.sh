@@ -54,5 +54,3 @@ for gw in gateway-system/mcp-gateway openshift-ingress/maas-default-gateway; do
     oc rollout status deploy/"$d" -n "$ns" --timeout=180s >/dev/null; sleep 15
   done
 done
-# Showcase 4, Marcus's two assistants: scripts/assistant-reset.sh (in the Showroom Terminal, on the assistant-ops runner).
-"$(dirname "$0")/assistant-reset.sh"

@@ -6,8 +6,6 @@ import static com.parasol.mcp.mail.MailMcpTest.session;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,7 +13,6 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,13 +23,13 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
- * The tool definitions the MCP gateway sees on the secured side are the reviewed ones: their sha256 equals the pin
- * parasol.example/tools-sha256 on MCPServerRegistration parasol-mail, read from Git.
+ * The tool definitions are the reviewed ones: their sha256 equals the pin below, the tools-sha256 annotation the
+ * parasol-mail MCPServerRegistration carried while the mail server was deployed (removed from Git with it).
  */
 @QuarkusTest
 class ToolListTest {
 
-    static final Path REGISTRATION = Path.of("../../../gitops/envs/mail/parasol-mail.yaml");
+    static final String REVIEWED_TOOLS_SHA256 = "760c8c62f7b307bfd2d957890aa6fbc52433a150aaa2cc82b42d9ed66c4dc22d";
     private static final ObjectMapper SORTED = new ObjectMapper().configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
 
     static JsonNode tools() throws Exception {
@@ -65,10 +62,6 @@ class ToolListTest {
 
     @Test
     void securedToolDefinitionsMatchTheReviewedPin() throws Exception {
-        var m = Pattern.compile("parasol\\.example/tools-sha256: ([0-9a-f]{64})").matcher(Files.readString(REGISTRATION));
-        if (!m.find()) {
-            throw new AssertionError("no tools-sha256 pin in " + REGISTRATION);
-        }
-        assertEquals(m.group(1), digest(tools()));
+        assertEquals(REVIEWED_TOOLS_SHA256, digest(tools()));
     }
 }
