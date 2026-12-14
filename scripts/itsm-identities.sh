@@ -78,6 +78,10 @@ service-health  itsm-readers         get_service_health
 package-ops     itsm-readers         get_shipment_impact get_shipment list_customer_notices
 package-ops     itsm-change-managers send_customer_notice
 '
+# Realm parasol keeps the desk's knowledge-search role under its earlier name, tool:search_knowledge (as in
+# realm-import.yaml and agent-clients.sh): no search_articles role, grant or ceiling is made there, so the gateway
+# offers the desk's search_articles in realm msg only; in realm parasol the desk's sn-knowledge offers get_article.
+if [ "$ITSM_REALM" != msg ]; then PERMS="${PERMS//search_articles/search_knowledge}"; fi
 client_uuid() { curl -sk "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r '.[0].id // empty'; }
 # package-ops lives in realm msg only. Realm parasol stays as it is: it gets no package-ops client or roles, so the
 # gateway refuses the package tools there (the portal explains the refusal; see the realm flip runbook).
