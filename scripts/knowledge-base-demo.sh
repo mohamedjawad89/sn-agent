@@ -8,10 +8,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 which=${1:-both}
 D=$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')
-ask() {  # ask <portal host> <user> <question>
+ask() {  # ask <portal host> <user> <question>; stops the script if the login fails (never asks without a login:
+         # the portal would answer an anonymous turn with the assistant's own identity)
+  local tok
   echo "--- $2: $3"
+  tok=$(scripts/token.sh "$2") && [ -n "$tok" ] && [ "$tok" != null ] || { echo "could not log in as $2: stopped" >&2; exit 1; }
   curl -sk -m 150 "https://$1/agent/ask" -H 'Content-Type: application/json' \
-    -H "Authorization: Bearer $(scripts/token.sh "$2")" -d "$(jq -nc --arg q "$3" '{question:$q}')" \
+    -H "Authorization: Bearer $tok" -d "$(jq -nc --arg q "$3" '{question:$q}')" \
     | jq -r '"tools: \([.toolCalls[]?.tool] | join(", "))  guardrail: \(.guardrail.action // "-")  trace: \(.traceId // "-")\n\(.answer // .error)"'
 }
 Q1="What is the 2026 restructuring plan for adjuster roles?"

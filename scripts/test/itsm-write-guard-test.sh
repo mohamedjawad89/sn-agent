@@ -3,9 +3,11 @@
 # only way a script may write to the secured side. No cluster, no network: a copy of scripts/ runs with a fake oc
 # (the cluster state of each case; it can change between two guard calls), a fake curl (logs every request that is
 # not a login or a GET as WRITE) and stub token and reset scripts (the reset logs RESET <args>).
-# Every protection of the guard has a case built so that only that protection stops it: the failing oc calls still
-# print a usable answer (only the exit code is wrong), the other servers are clean, and so on. Removing any one
-# protection makes at least one case below fail.
+# Each refusal case is built so that one protection alone stops it: the failing oc calls still print a usable answer
+# (only the exit code is wrong), the other servers are clean, the odd server is the second (sn-change) or the last
+# (sn-cmdb) one the guard reads, the odd pod is the first or the second. The fakes answer like a healthy portal and
+# gateway, so the clean runs pass (exit 0) and a failed reset or a shell abort shows as a changed result. Which
+# removals the cases catch is measured by mutation (one protection removed at a time), not claimed here.
 #  1 the guard alone: each case gives the expected return code (0 allowed, 3 no opt-in, 4 refused) and reason;
 #  2 two guard calls and the primitives: itsm_http and itsm_forced send nothing on the secured side unless the
 #    guard allowed, also after a later refusal; the reset of the first store is still owed after that refusal;
@@ -21,36 +23,46 @@ T=$(mktemp -d "${TMPDIR:-/tmp}/itsm-guard-test.XXXXXX"); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/repo/gitops/envs/secured" "$T/bin"
 cp -R "$SRC/scripts" "$T/repo/scripts"
 cp "$SRC/gitops/envs/secured/itsm-realm.env" "$T/repo/gitops/envs/secured/"
-printf '#!/usr/bin/env bash\necho tok\n' > "$T/repo/scripts/token.sh"
-printf '#!/usr/bin/env bash\necho tok\n' > "$T/repo/scripts/agent-token.sh"
-printf '#!/usr/bin/env bash\necho "RESET $*" >> "$LOG"\n' > "$T/repo/scripts/itsm-reset.sh"
+printf '#!/usr/bin/env bash\necho "tok-$1"\n' > "$T/repo/scripts/token.sh"
+printf '#!/usr/bin/env bash\necho "tok-$1"\n' > "$T/repo/scripts/agent-token.sh"
+# the reset logs RESET <args>; with RESET_FAIL=1 it then fails
+printf '#!/usr/bin/env bash\necho "RESET $*" >> "$LOG"\n[ "${RESET_FAIL:-}" != 1 ]\n' > "$T/repo/scripts/itsm-reset.sh"
 chmod +x "$T/repo/scripts/token.sh" "$T/repo/scripts/agent-token.sh" "$T/repo/scripts/itsm-reset.sh"
 echo '{}' > "$T/manifest.json"
 
-# fake curl: logins answer a token; GET answers lists; any other method or a body is a WRITE (logged with its URL)
+# fake curl, a healthy portal and gateway: logins answer a token; GETs answer lists (the change stays requested); any
+# other method or a body is a WRITE (logged with its URL). /agent/ask answers with successful get_service_health and
+# create_change_request calls; Approve is 403 for lena, 200 approved for omar; a gateway tools/call is 403.
 cat > "$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-m=GET url="" w="" d=0 o="" D=""
+m=GET url="" w="" d=0 o="" D="" auth="" data=""
 while [ $# -gt 0 ]; do
-  case "$1" in -X) m=$2; shift;; -d|--data*) d=1; shift;; -w) w=$2; shift;; -o) o=$2; shift;; -D) D=$2; shift;;
-    -H) shift;; http*) url=$1;; esac; shift
+  case "$1" in -X) m=$2; shift;; -d|--data*) d=1; data=$2; shift;; -w) w=$2; shift;; -o) o=$2; shift;; -D) D=$2; shift;;
+    -H) case "$2" in Authorization:*) auth=$2;; esac; shift;; http*) url=$1;; esac; shift
 done
 case "$url" in *openid-connect/token*) echo '{"access_token":"tok"}'; exit 0;; esac
+code=200
 if [ "$m" != GET ] || [ $d = 1 ]; then
   echo "WRITE $m $url" >> "$LOG"
-  body='{"answer":"ok","calls":[],"approval":"approved","result":{"content":[{"text":"x"}]}}'
+  case "$url" in
+    */agent/ask) body='{"answer":"ok","toolCalls":[{"tool":"get_service_health","outcome":"success"},{"tool":"create_change_request","outcome":"success"}]}' ;;
+    */approve) if [ "$auth" = "Authorization: Bearer tok-lena" ]; then code=403 body='{"error":"forbidden","traceId":"t"}'
+               else body='{"approval":"approved","approvedBy":"omar","traceId":"t"}'; fi ;;
+    *) case "$data" in *tools/call*) code=403 body='{"error":"forbidden"}';; *) body='{}';; esac ;;
+  esac
 else
   body='{"services":[1],"incidents":[1],"changes":[1],"approval":"requested"}'
 fi
 [ -z "$D" ] || printf 'HTTP/1.1 200 OK\r\n\r\n'
 [ -n "$o" ] || printf '%s' "$body"
-[ -z "$w" ] || printf "${w//%\{http_code\}/200}"; exit 0
+[ -z "$w" ] || printf "${w//%\{http_code\}/$code}"; exit 0
 EOF
 # fake oc: the cluster state of $CASE. Phase = how many guard passes have started (a pass reads sn-incident first),
-# so a case can change the cluster between two guard calls. The odd server is sn-change; the other three are clean.
+# so a case can change the cluster between two guard calls. The odd server is $ODD (default sn-change); the other
+# three are clean.
 cat > "$T/bin/oc.py" <<'EOF'
 import json, os, sys
-a = sys.argv[1:]; s = " ".join(a); C = os.environ["CASE"]
+a = sys.argv[1:]; s = " ".join(a); C = os.environ["CASE"]; ODD = os.environ.get("ODD", "sn-change")
 F = os.path.join(os.environ["FAKE_STATE"], "phase." + os.environ["FAKE_RUN"])
 def phase(bump=False):
     n = int(open(F).read()) if os.path.exists(F) else 0
@@ -58,12 +70,12 @@ def phase(bump=False):
     return max(n, 1)
 def store(d, ph):
     if C == "flip" and ph >= 2: return "servicenow"
-    if C == "split" and d == "sn-change": return "servicenow"
+    if C == "split" and d == ODD: return "servicenow"
     if C == "badstore": return "mock"
     return "servicenow" if C.startswith("servicenow") else "memory"
 def deploy(d, ph):
-    odd = d == "sn-change"
-    r = 2 if odd and C in ("notready2", "pending2") else 1
+    odd = d == ODD
+    r = 2 if odd and C in ("notready2", "pending2", "mixed2") else 1
     gen, obs, upd = 2, 2, r
     if odd and (C == "rollout" or (C == "flip-rollout" and ph >= 2)): upd = 0
     if odd and C == "obsgen": obs = 1
@@ -79,7 +91,8 @@ def pod(name, ph="Running", ready="True", term=False):
     if term: p["metadata"]["deletionTimestamp"] = "2026-01-01T00:00:00Z"
     return p
 def pods(d):
-    if d != "sn-change": return [pod(d + "-a")]
+    if d != ODD: return [pod(d + "-a")]
+    if C == "mixed2": return [pod(d + "-a"), pod(d + "-b")]
     return {"nopods": [], "terminating": [pod(d + "-a"), pod(d + "-old", term=True)],
             "terminating1": [pod(d + "-old", term=True)], "notready2": [pod(d + "-a"), pod(d + "-b", ready="False")],
             "pending2": [pod(d + "-a"), pod(d + "-b", ph="Pending")]}.get(C, [pod(d + "-a")])
@@ -90,19 +103,19 @@ if "extract secret/desk-users" in s: out("pw")
 if "app.kubernetes.io/part-of=desk-itsm" in s: out("True\n" * 6)
 if a[:2] == ["get", "deploy"]:
     d = a[2]; ph = phase(bump=(d == "sn-incident"))
-    if d == "sn-change" and C == "empty-deploy": sys.exit(0)
-    out(deploy(d, ph), 1 if d == "sn-change" and C == "fail-deploy" else 0)
+    if d == ODD and C == "empty-deploy": sys.exit(0)
+    out(deploy(d, ph), 1 if d == ODD and C == "fail-deploy" else 0)
 if a[:2] == ["get", "cm"]:
     d = a[2].replace("itsm-backend-", "")
-    out(store(d, phase()), 1 if d == "sn-change" and C == "fail-cm" else 0)
+    out(store(d, phase()), 1 if d == ODD and C == "fail-cm" else 0)
 if a[:2] == ["get", "pods"]:
     d = s.split("app=")[1].split()[0]
-    if d == "sn-change" and C == "empty-pods": sys.exit(0)
-    out({"items": pods(d)}, 1 if d == "sn-change" and C == "fail-pods" else 0)
+    if d == ODD and C == "empty-pods": sys.exit(0)
+    out({"items": pods(d)}, 1 if d == ODD and C == "fail-pods" else 0)
 if a and a[0] == "exec":
     p = a[3]; d = p.rsplit("-", 1)[0]; v = store(d, phase())
-    if d == "sn-change" and C == "mixed": v = "servicenow"
-    out(v, 1 if d == "sn-change" and C == "fail-exec" else 0)
+    if d == ODD and (C == "mixed" or (C == "mixed2" and p.endswith("-b"))): v = "servicenow"
+    out(v, 1 if d == ODD and C == "fail-exec" else 0)
 sys.exit(0)
 EOF
 printf '#!/usr/bin/env bash\nexec python3 "%s" "$@"\n' "$T/bin/oc.py" > "$T/bin/oc"
@@ -153,6 +166,12 @@ guard pending2 4 "sn-change: pods not exactly 2"
 guard fail-exec 4 "cannot read the store of pod sn-change-a"
 guard mixed 4 "pod sn-change-a runs 'servicenow', sn-change declares 'memory'"
 guard split 4 "the servers disagree: memory and servicenow"
+guard mixed2 4 "pod sn-change-b runs 'servicenow', sn-change declares 'memory'"
+# the last server the guard reads as the odd one (every server is read, not only the first ones)
+guard rollout 4 "deploy/sn-cmdb: rollout not complete" ODD=sn-cmdb
+guard mixed 4 "pod sn-cmdb-a runs 'servicenow', sn-cmdb declares 'memory'" ODD=sn-cmdb
+guard mixed2 4 "pod sn-cmdb-b runs 'servicenow', sn-cmdb declares 'memory'" ODD=sn-cmdb
+guard split 4 "the servers disagree: memory and servicenow" ODD=sn-cmdb
 guard servicenow 4 "writes on the packaged data only" --memory-only "${SN_ALL[@]}"
 guard servicenow 4 "the reset needs SN_URL" SN_CLIENT_ID=id SN_CLIENT_SECRET=s ITSM_MANIFEST="$T/manifest.json"
 guard servicenow 4 "the reset needs SN_URL" SN_URL=https://x SN_CLIENT_SECRET=s ITSM_MANIFEST="$T/manifest.json"
@@ -202,21 +221,24 @@ writer() {
     # reaches itsm_http or itsm_forced, whose own refusal is the second line of defence, not the stop)
     none) [ "$w" = 0 ] && [ -z "$r" ] && [ "$rc" = 1 ] && grep -q 'write guard refused' <<<"$out" \
           && ! grep -q 'without the write guard\|not sent (no write guard' <<<"$out" && good=1 ;;
-    memory) [ "$w" -gt 0 ] && [ "$r" = "RESET secured " ] && good=1 ;;
-    servicenow) [ "$w" -gt 0 ] && [ "$r" = "RESET --servicenow " ] && good=1 ;;
+    # allowed: the run passes (exit 0), it wrote, and the right store is reset once
+    memory) [ "$rc" = 0 ] && [ "$w" -gt 0 ] && [ "$r" = "RESET secured " ] && good=1 ;;
+    servicenow) [ "$rc" = 0 ] && [ "$w" -gt 0 ] && [ "$r" = "RESET --servicenow " ] && good=1 ;;
   esac
   if [ $good = 1 ]; then ok "$(printf '%-13s %-38s rc=%s writes=%s %s' "$c" "${cmd[*]}" "$rc" "$w" "$r")"
   else bad "$(printf '%-13s %-38s rc=%s writes=%s %s(expected %s)' "$c" "${cmd[*]}" "$rc" "$w" "$r" "$expect")"
        grep '^WRITE' "$LOG" | head -3 | sed 's/^/       /'; grep -i 'guard\|FAIL' <<<"$out" | head -3 | sed 's/^/       /'; fi
 }
 REFUSE=(fail-deploy empty-deploy rollout obsgen twice emptyval fail-cm badstore fail-pods empty-pods nopods terminating
-        terminating1 notready2 pending2 fail-exec mixed split)
+        terminating1 notready2 pending2 fail-exec mixed mixed2 split)
 SCEN=("scripts/evidence/scenario-a.sh secured" "scripts/evidence/scenario-a.sh forced"
       "scripts/evidence/scenario-b.sh secured" "scripts/evidence/scenario-b.sh forced")
 for w in "scripts/itsm-smoke.sh secured" "${SCEN[@]}"; do
   for c in "${REFUSE[@]}"; do writer $c none $w; done
   writer memory memory $w      # controls: the writes are seen and the memory store is reset
   writer literal memory $w
+  writer mixed none $w -- ODD=sn-cmdb
+  writer mixed2 none $w -- ODD=sn-cmdb
 done
 writer servicenow servicenow scripts/itsm-smoke.sh secured -- "${SN_ALL[@]}"   # control on the instance store
 writer servicenow none scripts/itsm-smoke.sh secured                            # SN_* and manifest missing
@@ -252,6 +274,30 @@ for s in scenario-a scenario-b; do
   w=$(grep -c '^WRITE' "$LOG")
   [ "$w" -le 1 ] && [ "$rc" != 0 ] && ! grep -q '^RESET' "$LOG" && ok "$s all without opt-in: rc=$rc, writes=$w (the free scene only)" \
     || bad "$s all without opt-in: rc=$rc writes=$w"
+done
+# ---- 6 not a pass: a failed reset, a shell abort -----------------------------------------------------------------
+# a reset that fails makes the run fail, after the writes
+for w in "scripts/itsm-smoke.sh secured" "${SCEN[@]}"; do
+  fakeenv memory
+  out=$(cd "$T/repo" && env "${ENVV[@]}" ITSM_SMOKE_WRITE=yes RESET_FAIL=1 bash $w 2>&1); rc=$?
+  [ $rc = 1 ] && [ "$(grep '^RESET' "$LOG")" = "RESET secured" ] && ! grep -q 'SMOKE PASSED' <<<"$out" \
+    && ok "$w, the reset fails: exit 1" || { bad "$w, the reset fails: rc=$rc"; tail -4 <<<"$out" | sed 's/^/       /'; }
+done
+# a shell abort (an unbound variable) injected right before the end, in a copy: the run fails, the reset still runs
+rm -rf "$T/abort"; cp -R "$T/repo" "$T/abort"
+python3 - "$T/abort" <<'PYEOF'
+import sys
+root = sys.argv[1]
+for f, at in (("scripts/itsm-smoke.sh", "completed=1\n"), ("scripts/evidence/scenario-a.sh", "exit $rc\n"),
+              ("scripts/evidence/scenario-b.sh", "exit $rc\n")):
+    p = root + "/" + f; s = open(p).read(); i = s.rindex(at)
+    open(p, "w").write(s[:i] + ': "${TEST_ABORT_UNSET}"\n' + s[i:])
+PYEOF
+for w in "scripts/itsm-smoke.sh secured" "${SCEN[@]}"; do
+  fakeenv memory
+  out=$(cd "$T/abort" && env "${ENVV[@]}" ITSM_SMOKE_WRITE=yes bash $w 2>&1); rc=$?
+  [ $rc != 0 ] && [ "$(grep '^RESET' "$LOG")" = "RESET secured" ] && ! grep -q 'SMOKE PASSED' <<<"$out" \
+    && ok "$w, shell abort before the end: rc=$rc, reset ran, not a pass" || { bad "$w, shell abort: rc=$rc"; tail -4 <<<"$out" | sed 's/^/       /'; }
 done
 [ $fails = 0 ] && echo "WRITE GUARD TEST PASSED ($n checks)" || echo "WRITE GUARD TEST FAILED: $fails of $n"
 exit $([ $fails = 0 ] && echo 0 || echo 1)
