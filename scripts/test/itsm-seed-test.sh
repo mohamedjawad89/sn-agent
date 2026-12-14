@@ -234,5 +234,63 @@ check "and does not take it into the owned list" bash -c "! grep -qx '$ci_line' 
 check "no DELETE request from any script in the whole run" eq "$(deletes)" "$probe_deletes"
 check "foreign records unchanged" eq "$(foreign | jq -c 'map(select(.short_description != "made in the demo"))')" \
   "$(echo "$foreign_before" | jq -c .)"
+echo "--- --check, and a refused call says ServiceNow's reason (no secret, no token, no write)"
+writes() { ctl requests | jq '[.[] | select(test("^(POST|PATCH|PUT|DELETE) /api/"))] | length'; }
+w0="$(writes)"
+if "$ROOT/scripts/itsm-seed.sh" --check > "$W/check1.out" 2>&1; then rc=0; else rc=1; fi
+check "--check on a healthy instance: exit 0, 11 tables OK" eq "$rc:$(grep -c ' OK$' "$W/check1.out")" "0:11"
+check "--check writes nothing" eq "$(writes)" "$w0"
+WRONG='wr0ng-Secret-7Q2x'
+if SN_CLIENT_SECRET="$WRONG" "$ROOT/scripts/itsm-seed.sh" --check > "$W/check2.out" 2>&1; then rc=0; else rc=1; fi
+check "a refused token request prints the token endpoint's error and error_description" eq \
+  "$rc:$(grep -c 'token request refused (status 401) (reason: access_denied: access_denied)' "$W/check2.out")" "1:1"
+check "and not the secret" bash -c "! grep -qF '$WRONG' '$W/check2.out'"
+ctl "deny?table=sys_user" >/dev/null
+if "$ROOT/scripts/itsm-seed.sh" --check > "$W/check3.out" 2>&1; then rc=0; else rc=1; fi
+check "--check names the refused table with the Table API's error.message, the others OK" eq \
+  "$rc:$(grep -c 'sys_user  *status 403 (reason: Operation Failed: insufficient rights)' "$W/check3.out"):$(grep -c ' OK$' "$W/check3.out")" "1:1:10"
+if ITSM_MANIFEST="$W/fresh/manifest.json" "$ROOT/scripts/itsm-seed.sh" > "$W/refused.out" 2>&1; then rc=0; else rc=1; fi
+check "the seed stops at the users with the reason" eq \
+  "$rc:$(grep -c 'GET sys_user failed (status 403) (reason: Operation Failed: insufficient rights)' "$W/refused.out")" "1:1"
+check "the refused runs wrote nothing" eq "$(writes)" "$w0"
+check "no header, token or body in the refused output" bash -c \
+  "! grep -h -i -E 'authorization|bearer|access_token|\"result\"|\"status\"' '$W/check2.out' '$W/check3.out' '$W/refused.out'"
+echo "--- the reason never shows a credential; --check trusts only a Table API answer; an unknown flag runs nothing"
+# sn_reason and seed_check on their own (the script is sourced; no network): an instance that echoes credentials
+U="$W/unit"; mkdir -p "$U"
+unit() {  # unit <bash code>: runs with the seed's functions, a private SN_WORK and known fake credentials
+  env SN_CLIENT_SECRET='Sec-ret+[x]*9' SN_PASSWORD='pw-Zq81' UNIT_WORK="$U" ITSM_DATA_DIR="${UNIT_DATA:-$ROOT/apps/mcp-servers/itsm/sn-common/src/main/resources/itsm-data}" \
+    bash -c '. "$1/scripts/itsm-seed.sh"; SN_WORK="$UNIT_WORK"; set +e; '"$1" _ "$ROOT" 2>&1 || true
+}
+printf 'Authorization: Bearer tok-ABCDEF0123456789\n' > "$U/auth"
+filler="$(printf '%0290d' 0)"
+jq -n --arg f "$filler" '{error:{message:($f + "Sec-ret+[x]*9 and more"), detail:"token tok-ABCDEF0123456789, basic cGFzc3dvcmQ6eA== pw-Zq81"}}' > "$U/resp"
+out="$(unit 'sn_reason')"
+check "a secret echoed across the 300-character cut is not printed, not even in part" bash -c \
+  "! grep -qF 'Sec-ret' <<<'$out' && grep -qF '***' <<<'$out'"
+jq -n '{error:{message:"echo tok-ABCDEF0123456789 / pw-Zq81", detail:null}}' > "$U/resp"
+out="$(unit 'sn_reason')"
+check "an echoed bearer token and password are masked" eq "$out" " (reason: echo *** / ***)"
+printf 'Authorization: Basic dXNlcjpwYXNz\n' > "$U/auth"
+jq -n '{error:{message:"header was Authorization: Basic dXNlcjpwYXNz", detail:null}}' > "$U/resp"
+check "an echoed basic credential is masked" eq "$(unit 'sn_reason')" " (reason: header was Authorization: Basic ***)"
+jq -n '{error:"invalid_client", error_description:"client secret Sec-ret+[x]*9 is wrong"}' > "$U/resp"
+check "the token endpoint's text is masked too" eq "$(unit 'sn_reason')" " (reason: invalid_client: client secret *** is wrong)"
+# --check with a stub transport: an HTML page with 200, a refusal, then a connection failure
+out="$(unit 'sn_init() { :; }; sn() { printf "<html>sign in</html>" > "$SN_WORK/resp"; echo 200; }; seed_check; echo "rc=$?"')"
+check "--check: a 200 HTML page is not OK" eq "$(grep -c ' OK$' <<<"$out"):$(grep -c 'not a Table API answer' <<<"$out"):$(tail -1 <<<"$out")" "0:11:rc=1"
+rm -f "$U/n"
+out="$(unit 'sn_init() { :; }; sn() { echo x >> "$SN_WORK/n"; if [ "$(wc -l < "$SN_WORK/n")" -eq 1 ]; then echo "{\"error\":{\"message\":\"first refusal\"}}" > "$SN_WORK/resp"; echo 403; else echo 000; fi; }; seed_check')"
+check "--check: no reason left over from the previous table after a connection failure" eq \
+  "$(grep -c 'first refusal' <<<"$out"):$(grep -c 'status 000$' <<<"$out")" "1:10"
+mkdir -p "$W/nodata"
+out="$(UNIT_DATA="$W/nodata" unit 'sn_init() { echo SN_INIT; }; seed_check; echo "rc=$?"')"
+check "--check stops when the CI classes cannot be read (before any request)" bash -c \
+  "grep -q 'cannot read the CI classes' <<<'$out' && ! grep -q SN_INIT <<<'$out'"
+apireq() { ctl requests | jq '[.[] | select(test("/api/|oauth_token"))] | length'; }
+r0="$(apireq)"
+if "$ROOT/scripts/itsm-seed.sh" --chek > "$W/badflag.out" 2>&1; then rc=0; else rc=$?; fi
+check "a mistyped flag stops with usage (exit 2) and sends nothing" eq \
+  "$rc:$(grep -c '^usage:' "$W/badflag.out"):$(( $(apireq) - r0 ))" "2:1:0"
 check "no secret or token in any script output" bash -c "! grep -h -i -E 'mock:mock|client_secret|Bearer [0-9a-f]{8}' '$W'/*.out"
 echo "itsm-seed-test: $pass checks passed"

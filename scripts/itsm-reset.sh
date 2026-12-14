@@ -29,7 +29,7 @@ reset_servicenow() {
     table="$(jq -r .table <<<"$rec")"; key="$(jq -r .key <<<"$rec")"; id="$(jq -r .sys_id <<<"$rec")"
     status="$(sn GET "$table/$id?sysparm_fields=correlation_id")"
     if [ "$status" = 404 ]; then warn "$key: gone, skipped"; skipped=$((skipped + 1)); continue; fi
-    [ "$status" = 200 ] || die "$key: read failed (status $status)"
+    [ "$status" = 200 ] || die "$key: read failed (status $status)$(sn_reason)"
     if [ "$(jq -r '.result.correlation_id' "$SN_WORK/resp")" != "$TAG" ]; then
       warn "$key: no longer tagged $TAG, left alone"; skipped=$((skipped + 1)); continue
     fi
@@ -41,19 +41,19 @@ reset_servicenow() {
       (if $t == "incident" then {close_code:"", close_notes:"", rfc:""} else {backout_plan:"", parent:""} end)
       + add | del(.number)' > "$SN_WORK/body.json"
     status="$(sn PATCH "$table/$id" "$SN_WORK/body.json")"
-    [ "$status" = 200 ] || die "$key: reset failed (status $status)"
+    [ "$status" = 200 ] || die "$key: reset failed (status $status)$(sn_reason)"
     sn_note "$table" "$id" "reset to the seed state by itsm-reset.sh"
     patched=$((patched + 1))
     if [ "$table" = change_request ]; then
       echo "$key" >> "$SN_WORK/checked"
       # approval rows added during a run (not in the manifest) are cancelled, not deleted
       status="$(sn GET "sysapproval_approver?sysparm_fields=sys_id&sysparm_query=$(uri "sysapproval=$id")")"
-      [ "$status" = 200 ] || die "$key: approvals read failed (status $status)"
+      [ "$status" = 200 ] || die "$key: approvals read failed (status $status)$(sn_reason)"
       for a in $(jq -r '.result[].sys_id' "$SN_WORK/resp"); do
         if ! jq -e --arg a "$a" '.records[] | select(.sys_id == $a)' "$MANIFEST" >/dev/null; then
           jq -n '{state:"cancelled"}' > "$SN_WORK/appr.json"
           status="$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/appr.json")"
-          [ "$status" = 200 ] || die "approval $a: cancel failed (status $status)"
+          [ "$status" = 200 ] || die "approval $a: cancel failed (status $status)$(sn_reason)"
           extra=$((extra + 1))
         fi
       done
@@ -67,7 +67,7 @@ reset_servicenow() {
     fi
     jq -c '.seed | {state}' <<<"$rec" > "$SN_WORK/appr.json"
     status="$(sn PATCH "sysapproval_approver/$id" "$SN_WORK/appr.json")"
-    if [ "$status" = 200 ]; then approvals=$((approvals + 1)); else warn "$(jq -r .key <<<"$rec"): status $status"; fi
+    if [ "$status" = 200 ]; then approvals=$((approvals + 1)); else warn "$(jq -r .key <<<"$rec"): status $status$(sn_reason)"; fi
   done < <(jq -c '.records[] | select(.table == "sysapproval_approver")' "$MANIFEST")
   echo "reset: $patched records, $approvals approval rows, $extra added approval rows cancelled, $skipped skipped," \
     "in $(( $(date +%s) - start )) s"

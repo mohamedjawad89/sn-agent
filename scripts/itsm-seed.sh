@@ -4,6 +4,12 @@
 #
 # Usage: scripts/itsm-seed.sh            create every record and write the manifest
 #        scripts/itsm-seed.sh --plan     print the records it would create (no network, no credentials)
+#        scripts/itsm-seed.sh --check    get a token, then read one row (limit 1) of every table the seed reads or
+#                                        writes and print OK or the status and ServiceNow's reason per table; writes
+#                                        nothing, needs no manifest. Exit 0 only if every table answers 200
+#
+# Every refused call prints the status and ServiceNow's own reason: error and error_description from the token
+# endpoint, error.message and error.detail from the Table API. Never the token, a secret, a header or the body.
 #
 # Environment (never echoed; nothing here is written to the repository):
 #   SN_URL                     instance base URL (https; SN_ALLOW_HTTP=true lifts that for the local mock only)
@@ -155,7 +161,7 @@ sn_init() {
         --data-urlencode "client_id@$SN_WORK/cid" --data-urlencode "client_secret@$SN_WORK/csec" "$@")" \
         || die "token request failed"
       rm -f "$SN_WORK/cid" "$SN_WORK/csec" "$SN_WORK/scope"
-      [ "$status" = 200 ] || die "token request refused (status $status)"
+      [ "$status" = 200 ] || die "token request refused (status $status)$(sn_reason "$SN_WORK/token.json")"
       (umask 077 && jq -r '"Authorization: Bearer " + .access_token' "$SN_WORK/token.json" > "$SN_WORK/auth")
       rm -f "$SN_WORK/token.json"
       ;;
@@ -165,6 +171,23 @@ sn_init() {
       ;;
     *) die "SN_AUTH must be oauth or basic" ;;
   esac
+}
+
+# sn_reason [FILE]: ServiceNow's reason for a refused call as " (reason: ...)", or nothing. Reads only the fields
+# error and error_description (token endpoint) or error.message and error.detail (Table API) of FILE (default the last
+# answer, $SN_WORK/resp): never the token, a header or the rest of the body. One line, at most 300 characters. The
+# client secret, the password and the credential of the Authorization header (bearer token or basic value) are
+# masked in the whole text first, and only then is it cut, so no part of one is printed.
+sn_reason() {
+  local f="${1:-$SN_WORK/resp}" r s
+  [ -s "$f" ] || return 0
+  r="$(jq -r '[if (.error | type) == "object" then .error.message, .error.detail else .error, .error_description end]
+      | map(select(type == "string" and length > 0)) | join(": ")' "$f" 2>/dev/null | tr -d '\000-\037')" || r=""
+  [ -n "$r" ] || return 0
+  for s in "${SN_CLIENT_SECRET:-}" "${SN_PASSWORD:-}" "$(awk '{print $3}' "${SN_WORK:-/nonexistent}/auth" 2>/dev/null)"; do
+    [ -z "$s" ] || r="${r//"$s"/***}"
+  done
+  printf ' (reason: %s)' "${r:0:300}"
 }
 
 # sn METHOD PATH [BODY_FILE]: the answer goes to $SN_WORK/resp; prints the HTTP status.
@@ -185,7 +208,7 @@ uri() { jq -rn --arg v "$1" '$v | @uri'; }
 sn_rows() {
   local status
   status="$(sn GET "$1?sysparm_fields=$3&sysparm_limit=${4:-1}&sysparm_exclude_reference_link=true&sysparm_query=$(uri "$2")")"
-  [ "$status" = 200 ] || die "GET $1 failed (status $status)"
+  [ "$status" = 200 ] || die "GET $1 failed (status $status)$(sn_reason)"
   jq -c '[.result[] | map_values(if type == "object" then .value else . end)]' "$SN_WORK/resp"
 }
 
@@ -198,7 +221,7 @@ sn_find() {
 sn_note() {
   jq -n --arg t "$3" '{work_notes:$t}' > "$SN_WORK/note.json"
   local status; status="$(sn PATCH "$1/$2" "$SN_WORK/note.json")"
-  [ "$status" = 200 ] || die "work note on $1 failed (status $status)"
+  [ "$status" = 200 ] || die "work note on $1 failed (status $status)$(sn_reason)"
 }
 
 # Resolves a plan line's refs against $SN_WORK/refs.json; prints the body.
@@ -299,7 +322,7 @@ seed_notes() {
     if [ "$status" = 200 ]; then
       have="$(jq -c '[.result[].value]' "$SN_WORK/resp")"
     else
-      warn "$(jq -r .key <<<"$4"): the journal is not readable (status $status); its seeded notes are not added again"
+      warn "$(jq -r .key <<<"$4"): the journal is not readable (status $status)$(sn_reason); its seeded notes are not added again"
       return 0
     fi
   fi
@@ -307,8 +330,32 @@ seed_notes() {
     | while IFS= read -r note; do sn_note "$1" "$2" "$note"; done
 }
 
+# seed_check: one read (limit 1) per table the seed reads or writes; OK or the status and reason; writes nothing.
+# OK only for status 200 with a JSON body whose result is a list (a sign-in or sleep page answers 200 in HTML).
+seed_check() {
+  local t status bad=0 classes
+  classes="$(jq -r '.[].sys_class_name' "$DATA_DIR/services.json" | sort -u)" && [ -n "$classes" ] \
+    || die "cannot read the CI classes from $DATA_DIR/services.json"
+  sn_init
+  for t in sys_user cmdb_rel_type $classes cmdb_rel_ci change_request sysapproval_approver incident \
+      sys_journal_field kb_knowledge; do
+    rm -f "$SN_WORK/resp"   # no reason left over from the previous table
+    status="$(sn GET "$t?sysparm_fields=sys_id&sysparm_limit=1")" || status=000
+    if [ "$status" = 200 ] && jq -e '.result | type == "array"' "$SN_WORK/resp" >/dev/null 2>&1; then
+      printf '  %-22s OK\n' "$t"
+    elif [ "$status" = 200 ]; then printf '  %-22s status 200 but not a Table API answer (no JSON result list)\n' "$t"; bad=1
+    else printf '  %-22s status %s%s\n' "$t" "$status" "$(sn_reason)"; bad=1; fi
+  done
+  [ $bad = 0 ] && echo "check: every table readable" || { echo "check: some tables refused (above)"; return 1; }
+}
+
 seed_main() {
+  case "$#:${1:-}" in
+    0:|1:--plan|1:--check) ;;
+    *) echo "usage: $0 [--plan|--check]" >&2; exit 2 ;;
+  esac
   if [ "${1:-}" = "--plan" ]; then sn_plan; return; fi
+  if [ "${1:-}" = "--check" ]; then seed_check; return; fi
   if [ -e "$MANIFEST" ] && [ "$(jq -r '.state // empty' "$MANIFEST")" != cleaned ]; then
     die "$MANIFEST exists: the data set is already seeded, or a seed stopped part way (run itsm-cleanup.sh --yes first)"
   fi
@@ -329,7 +376,7 @@ seed_main() {
       id="$(jq -r --arg k "$key" '.[$k] // empty' "$SN_WORK/refs.json")"
       [ -n "$id" ] && [ "$(jq 'length' "$SN_WORK/body.json")" -gt 0 ] || continue
       status="$(sn PATCH "$table/$id" "$SN_WORK/body.json")"
-      [ "$status" = 200 ] || die "$key: link failed (status $status)"
+      [ "$status" = 200 ] || die "$key: link failed (status $status)$(sn_reason)"
       jq -c --arg k "$key" --slurpfile b "$SN_WORK/body.json" \
         'if .key == $k then .seed += $b[0] else . end' "$SN_WORK/manifest.jsonl" > "$SN_WORK/m.tmp"
       mv "$SN_WORK/m.tmp" "$SN_WORK/manifest.jsonl"
@@ -365,12 +412,12 @@ seed_main() {
       esac
       if [ "$(jq length "$SN_WORK/patch.json")" -gt 0 ]; then
         status="$(sn PATCH "$table/$id" "$SN_WORK/patch.json")"
-        [ "$status" = 200 ] || die "$key: reuse of $table $id failed (status $status)"
+        [ "$status" = 200 ] || die "$key: reuse of $table $id failed (status $status)$(sn_reason)"
       fi
     else
       reused=false
       status="$(sn POST "$table" "$SN_WORK/body.json")"
-      [ "$status" = 201 ] || [ "$status" = 200 ] || die "$key: create on $table failed (status $status)"
+      [ "$status" = 201 ] || [ "$status" = 200 ] || die "$key: create on $table failed (status $status)$(sn_reason)"
       id="$(jq -r '.result.sys_id | if type == "object" then .value else . end' "$SN_WORK/resp")"
     fi
     if [ "$table" = change_request ]; then
@@ -408,7 +455,7 @@ seed_approvals_left() {
   for a in $(jq -r --slurpfile m <(jq -s . "$SN_WORK/manifest.jsonl") \
       '[.[][] | .sys_id] - [$m[0][] | select(.table == "sysapproval_approver") | .sys_id] | .[]' "$SN_WORK/approvals.json"); do
     status="$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/cancel.json")"
-    [ "$status" = 200 ] || failed="$failed $a(status $status)"
+    [ "$status" = 200 ] || failed="$failed $a(status $status$(sn_reason))"
   done
   # an extra approval row left pending could be approved in the demo: the run is not complete until each is cancelled
   [ -z "$failed" ] || die "approval rows from an earlier run could not be cancelled:$failed (manifest stays complete:false; run itsm-cleanup.sh --yes, then seed again)"

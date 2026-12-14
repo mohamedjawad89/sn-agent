@@ -76,14 +76,14 @@ one() {
   status="$(sn GET "$table/$id?sysparm_fields=correlation_id,state,close_code")"
   if [ "$status" = 404 ]; then what=gone
   else
-    [ "$status" = 200 ] || die "$key: read failed (status $status)"
+    [ "$status" = 200 ] || die "$key: read failed (status $status)$(sn_reason)"
     cp "$SN_WORK/resp" "$SN_WORK/cur.json"
     case "$(jq -r .result.correlation_id "$SN_WORK/cur.json")" in
       "$RETIRED_TAG") what="$(jq -r '.cleanup // "retagged"' <<<"$rec")" ;;
       "$TAG")
         if $yes; then
           what="$(retire "$table" "$id" "$(jq -r .result.state "$SN_WORK/cur.json")")"
-          [ -n "$what" ] || { refused "$key: every update was refused, kept"; what=kept; }
+          [ -n "$what" ] || { refused "$key: every update was refused, kept$(sn_reason)"; what=kept; }
         else
           what="to retire"
         fi ;;
@@ -110,7 +110,7 @@ while IFS= read -r chg; do
   rows="$(sn_rows sysapproval_approver "sysapproval=$chg" sys_id,state 1000)"
   for a in $(jq -r '.[] | select(.state != "cancelled") | .sys_id' <<<"$rows"); do
     if $yes; then
-      [ "$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/cancel.json")" = 200 ] || refused "approval row $a: cancel refused"
+      [ "$(sn PATCH "sysapproval_approver/$a" "$SN_WORK/cancel.json")" = 200 ] || refused "approval row $a: cancel refused$(sn_reason)"
     fi
   done
 done < "$SN_WORK/retired"
@@ -127,11 +127,11 @@ while IFS= read -r rec; do
   key="$(jq -r .key <<<"$rec")"; id="$(jq -r .sys_id <<<"$rec")"
   status="$(sn GET "kb_knowledge/$id?sysparm_fields=workflow_state")"
   if [ "$status" = 404 ]; then what=gone
-  elif [ "$status" != 200 ]; then die "$key: read failed (status $status)"
+  elif [ "$status" != 200 ]; then die "$key: read failed (status $status)$(sn_reason)"
   elif [ "$(jq -r .result.workflow_state "$SN_WORK/resp")" = retired ]; then what=retired
   elif $yes; then
     if [ "$(sn PATCH "kb_knowledge/$id" "$SN_WORK/retire.json")" = 200 ]; then what=retired
-    else refused "$key: retire refused, kept"; what=kept; fi
+    else refused "$key: retire refused, kept$(sn_reason)"; what=kept; fi
   else what="to retire"; fi
   jq -c --arg w "$what" '. + {cleanup:$w}' <<<"$rec" >> "$SN_WORK/done.jsonl"
   echo "kb_knowledge:$what" >> "$SN_WORK/counts"
