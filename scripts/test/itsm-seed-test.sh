@@ -11,8 +11,8 @@ ITSM="$ROOT/apps/mcp-servers/itsm"
 MVN="${MVN:-./mvnw}"
 PORT="${SN_MOCK_PORT:-18080}"
 W="$(mktemp -d "${TMPDIR:-/tmp}/itsm-seed-test.XXXXXX")"
-MOCK_PID=""
-cleanup() { [ -n "$MOCK_PID" ] && kill "$MOCK_PID" 2>/dev/null; rm -rf "$W"; }
+MOCK_PID="" MOCK2_PID=""
+cleanup() { for p in $MOCK_PID $MOCK2_PID; do kill "$p" 2>/dev/null; done; rm -rf "$W"; }
 trap cleanup EXIT
 
 pass=0
@@ -234,6 +234,94 @@ check "and does not take it into the owned list" bash -c "! grep -qx '$ci_line' 
 check "no DELETE request from any script in the whole run" eq "$(deletes)" "$probe_deletes"
 check "foreign records unchanged" eq "$(foreign | jq -c 'map(select(.short_description != "made in the demo"))')" \
   "$(echo "$foreign_before" | jq -c .)"
+echo "--- an instance that refuses an incident created resolved or closed; a seed that stops part way and resumes"
+# a second, empty mock (same options), so this part starts from nothing as on the real instance
+P1_URL="$SN_URL" P1_MANIFEST="$ITSM_MANIFEST"
+java -cp "$ITSM/sn-mock/target/classes:$(cat "$W/cp")" desk.itsm.mock.SnMock "$((PORT + 1))" --foreign --no-delete > "$W/mock2.log" 2>&1 &
+MOCK2_PID=$!
+for _ in $(seq 1 60); do grep -q listening "$W/mock2.log" && break; sleep 0.5; done
+export SN_URL="http://127.0.0.1:$((PORT + 1))" ITSM_MANIFEST="$W/m2/manifest.json"
+mkdir -p "$W/m2"
+ctl "openfirst?on=true" >/dev/null
+check "the mock now refuses an incident created resolved (as the instance did)" eq \
+  "$(api POST incident '{"number":"INC0099999","short_description":"probe","state":"6","close_code":"Solution provided","close_notes":"x"}')" "403"
+# stop part way, at the first incident create (CIs, links, changes and approval rows are made)
+ctl "fail?method=POST&table=incident&status=403" >/dev/null
+if "$ROOT/scripts/itsm-seed.sh" > "$W/part.out" 2>&1; then rc=0; else rc=1; fi
+made="$(jq '.records | length' "$ITSM_MANIFEST")"
+check "the seed stops part way: exit 1, manifest complete:false with the records made so far" eq \
+  "$rc:$(jq -r .complete "$ITSM_MANIFEST"):$([ "$made" -gt 0 ] && echo some)" "1:false:some"
+check "a plain seed refuses the part-way manifest and names --resume" bash -c \
+  "! '$ROOT/scripts/itsm-seed.sh' > '$W/part2.out' 2>&1 && grep -q -- '--resume' '$W/part2.out'"
+counts_before="$(for t in cmdb_ci cmdb_rel_ci change_request sysapproval_approver; do count $t; done | tr '\n' ' ')"
+part_ids="$(jq -r '[.records[] | select(.table == "change_request" or .table == "sysapproval_approver") | .sys_id] | join("|")' "$ITSM_MANIFEST")"
+links="$("$ROOT/scripts/itsm-seed.sh" --plan | jq -s '[.[] | select(.op == "link")] | length')"
+req_before="$(ctl requests | jq length)"
+echo "    resumes that stop, earlier than the run before them and more than once, keep every record"
+M="$ITSM_MANIFEST"
+mn() { echo "$(jq '.records | length' "$M"):$(jq '.records | length' "$M.partial"):$(jq -r .complete "$M")"; }
+# the plan starts with CIs; the mock serves every CI class from cmdb_ci, so a fault there stops the first record read
+first_t=cmdb_ci
+ctl "fail?method=GET&table=$first_t&status=500" >/dev/null
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/stop1.out" 2>&1; then rc=0; else rc=1; fi
+check "a resume that stops at its first record read keeps the manifest and .partial at $made records" eq "$rc:$(mn)" "1:$made:$made:false"
+ctl "fail?method=GET&table=$first_t&status=500" >/dev/null
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/stop2.out" 2>&1; then rc=0; else rc=1; fi
+check "a second stop at the same early point: still $made and $made" eq "$rc:$(mn)" "1:$made:$made:false"
+ctl "fail?method=POST&table=incident&status=403" >/dev/null
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/stop3.out" 2>&1; then rc=0; else rc=1; fi
+check "a third stop, where the first run stopped: still $made and $made" eq "$rc:$(mn)" "1:$made:$made:false"
+jq '.records = []' "$M" > "$W/m2/empty.json" && cp "$W/m2/empty.json" "$M"
+ctl "fail?method=GET&table=$first_t&status=500" >/dev/null
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/stop4.out" 2>&1; then rc=0; else rc=1; fi
+check "a manifest an earlier resume had emptied: .partial is not replaced by fewer records, the manifest is whole again" \
+  eq "$rc:$(mn)" "1:$made:$made:false"
+check "no stopped resume left a .tmp file" bash -c "[ ! -e '$M.tmp' ] && [ ! -e '$M.partial.tmp' ]"
+# an approval row the instance added to a part-way change, older than the seed's row
+appr="$(jq -c '[.records[] | select(.table == "sysapproval_approver")][0] | {key, sys_id, chg: .seed.sysapproval}' "$M")"
+api POST sysapproval_approver "$(jq -c '{sysapproval: .chg, state: "requested", sys_created_on: "2000-01-01 00:00:00"}' <<<"$appr")" >/dev/null
+added="$(snap sysapproval_approver | jq -r --arg c "$(jq -r .chg <<<"$appr")" '.[] | select(.sysapproval == $c and .sys_created_on == "2000-01-01 00:00:00") | .sys_id')"
+"$ROOT/scripts/itsm-seed.sh" --resume > "$W/resume.out" 2>&1
+check "--resume keeps the approval row it recorded and cancels the older one the instance added" eq \
+  "$(jq -r --arg k "$(jq -r .key <<<"$appr")" '.records[] | select(.key == $k) | .sys_id' "$M"):$(snap sysapproval_approver | jq -r --arg a "$added" '.[] | select(.sys_id == $a) | .state')" \
+  "$(jq -r .sys_id <<<"$appr"):cancelled"
+check "--resume completes: 63 records, the $made made before reused" eq \
+  "$(jq -r '"\(.records | length) \(.complete) \([.records[] | select(.reused)] | length)"' "$ITSM_MANIFEST")" "63 true $made"
+check "--resume does not update the changes and approval rows the part-way run made (beyond the $links change links of the plan)" eq \
+  "$(ctl requests | jq --argjson n "$req_before" --arg ids "$part_ids" '[.[$n:][] | select(test("^PATCH /api/now/table/(change_request|sysapproval_approver)/(" + $ids + ")$"))] | length')" "$links"
+check "--resume made no second copy of what existed (CIs, links, changes, approval rows)" eq \
+  "$(for t in cmdb_ci cmdb_rel_ci change_request sysapproval_approver; do count $t; done | tr '\n' ' ')" "$(awk '{$4 += 1} 1' <<<"$counts_before") "
+check "every incident and change number once" eq \
+  "$(snap incident | jq '[.[] | select(.correlation_id == "DEMO-ITSM") | .number] | (length == (unique | length))'):$(snap change_request | jq '[.[] | select(.correlation_id == "DEMO-ITSM") | .number] | (length == (unique | length))')" "true:true"
+# the second mock gives the referenced records other sys_ids: compare without the two reference fields
+noref() { jq -c 'map_values(del(.cmdb_ci, .rfc))'; }
+check "the end-state incidents were created open, then resolved and closed: the same demo state as a plain seed" \
+  eq "$(seedstate | noref)" "$(noref <<<"$seeded")"
+check "INC0010009 resolved and INC0010012 closed, with their close fields" eq \
+  "$(snap incident | jq -r '[.[] | select(.number == "INC0010009" or .number == "INC0010012") | "\(.number):\(.state):\(.close_code != "")"] | sort | join(" ")')" \
+  "INC0010009:6:true INC0010012:7:true"
+echo "    a stop between creating an incident open and resolving it"
+jq '(.records | map(.key) | index("inc:INC0010009")) as $i | .complete = false | .records |= .[:$i + 1]' "$ITSM_MANIFEST" > "$W/m2/cut.json"
+cp "$W/m2/cut.json" "$ITSM_MANIFEST"
+api PATCH "incident/$(sysid incident INC0010009)" '{"state":"2","close_code":"","close_notes":""}' >/dev/null
+"$ROOT/scripts/itsm-seed.sh" --resume > "$W/resume3.out" 2>&1
+check "--resume resolves an incident the part-way run left open" eq \
+  "$(snap incident | jq -r '.[] | select(.number == "INC0010009") | "\(.state):\(.close_code)"'):$(jq -r .complete "$ITSM_MANIFEST")" \
+  "6:Solution provided:true"
+echo "    an incident made but not recorded, still open: resolved, then closed, in steps"
+jq '(.records | map(.key) | index("inc:INC0010012")) as $i | .complete = false | .records |= .[:$i]' "$ITSM_MANIFEST" > "$W/m2/cut2.json"
+cp "$W/m2/cut2.json" "$ITSM_MANIFEST"
+i12="$(sysid incident INC0010012)"
+api PATCH "incident/$i12" '{"state":"2","close_code":"","close_notes":""}' >/dev/null
+req_before="$(ctl requests | jq length)"
+"$ROOT/scripts/itsm-seed.sh" --resume > "$W/resume4.out" 2>&1
+check "--resume brings an unrecorded open incident to closed in three updates (open, resolved, closed)" eq \
+  "$(ctl requests | jq --argjson n "$req_before" --arg i "$i12" '[.[$n:][] | select(. == "PATCH /api/now/table/incident/" + $i)] | length'):$(snap incident | jq -r '.[] | select(.number == "INC0010012") | "\(.state):\(.close_code != "")"'):$(jq -r .complete "$ITSM_MANIFEST")" \
+  "3:7:true:true"
+check "--resume refuses a complete manifest" bash -c "! '$ROOT/scripts/itsm-seed.sh' --resume > '$W/resume2.out' 2>&1"
+check "no DELETE on the second mock" eq "$(deletes)" "0"
+export SN_URL="$P1_URL" ITSM_MANIFEST="$P1_MANIFEST"
+
 echo "--- --check, and a refused call says ServiceNow's reason (no secret, no token, no write)"
 writes() { ctl requests | jq '[.[] | select(test("^(POST|PATCH|PUT|DELETE) /api/"))] | length'; }
 w0="$(writes)"

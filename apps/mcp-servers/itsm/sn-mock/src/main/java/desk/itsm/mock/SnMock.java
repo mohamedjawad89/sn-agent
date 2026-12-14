@@ -102,6 +102,8 @@ public final class SnMock implements AutoCloseable {
     private long delayNext;
     private boolean rejectBearer;
     private boolean noDelete;
+    /** On: an incident cannot be created in an end state (resolved, closed, cancelled), as on instances that refuse it. */
+    private boolean openFirst;
     private long seq;
 
     private SnMock(int port) throws IOException {
@@ -152,6 +154,7 @@ public final class SnMock implements AutoCloseable {
         delayNext = 0;
         rejectBearer = false;
         noDelete = false;
+        openFirst = false;
         for (String u : USERS) {
             ObjectNode n = JSON.createObjectNode();
             n.put("user_name", u);
@@ -175,6 +178,11 @@ public final class SnMock implements AutoCloseable {
     /** Every call on the table answers 403 until reset. */
     public synchronized void deny(String table) {
         denied.add(table);
+    }
+
+    /** On: a POST of an incident in state 6, 7 or 8 answers 403 (it must be created open, then updated). */
+    public synchronized void openFirst(boolean on) {
+        openFirst = on;
     }
 
     /** On: DELETE answers 403 and cancelling follows the state models, as for an integration user without admin. */
@@ -372,7 +380,15 @@ public final class SnMock implements AutoCloseable {
                 ex.getResponseHeaders().add("X-Total-Count", Integer.toString(total));
                 send(ex, 200, out);
             }
-            case "POST" -> send(ex, 201, wrap(render(table, create(table, body), null, display)));
+            case "POST" -> {
+                if (openFirst && "incident".equals(table) && java.util.Set.of("6", "7", "8").contains(body.path("state").asText())) {
+                    ObjectNode e = error("Operation Failed");
+                    ((ObjectNode) e.get("error")).put("detail", "mock: an incident is created open, then resolved");
+                    send(ex, 403, e);
+                    return;
+                }
+                send(ex, 201, wrap(render(table, create(table, body), null, display)));
+            }
             case "PATCH", "PUT" -> {
                 ObjectNode r = table(table).get(sysId);
                 if (r == null) {
@@ -436,6 +452,7 @@ public final class SnMock implements AutoCloseable {
             }
             case "deny" -> deny(q.get("table"));
             case "nodelete" -> noDelete(Boolean.parseBoolean(q.get("on")));
+            case "openfirst" -> openFirst(Boolean.parseBoolean(q.get("on")));
             case "revoke" -> revokeTokens();
             case "reject" -> rejectBearer(Boolean.parseBoolean(q.get("on")));
             case "snapshot" -> out = JSON.valueToTree(snapshot(q.get("table")));

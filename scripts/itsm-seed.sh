@@ -4,6 +4,9 @@
 #
 # Usage: scripts/itsm-seed.sh            create every record and write the manifest
 #        scripts/itsm-seed.sh --plan     print the records it would create (no network, no credentials)
+#        scripts/itsm-seed.sh --resume   continue a seed that stopped part way (manifest complete:false): the records
+#                                        it made are found again by number and tag and reused, the rest is created.
+#                                        Not after itsm-cleanup.sh (then run the seed without --resume)
 #        scripts/itsm-seed.sh --check    get a token, then read one row (limit 1) of every table the seed reads or
 #                                        writes and print OK or the status and ServiceNow's reason per table; writes
 #                                        nothing, needs no manifest. Exit 0 only if every table answers 200
@@ -44,7 +47,8 @@
 # Order: CIs, relations, changes (and their approval rows), incidents, change parents, articles. One token is
 # fetched per run and sent as "Authorization: Bearer"; it lives in a private temp file removed on exit.
 # Incidents are written with impact and urgency (the instance derives priority) and a caller; changes with
-# choice values. The users (approvers, the demo caller desk.caller) must already exist: the seed creates none.
+# choice values. An incident whose seed state is resolved, closed or cancelled is created open, then updated to that
+# state with its close fields (as a person would): instances may refuse an incident created directly in an end state. The users (approvers, the demo caller desk.caller) must already exist: the seed creates none.
 # This file is also sourced by itsm-reset.sh and itsm-cleanup.sh for the shared functions.
 set -euo pipefail
 set +x
@@ -245,10 +249,21 @@ sn_lookup_fixed() {
   [ -n "$id" ] && sn_ref "reltype:Depends on::Used by" "$id" || warn "relationship type 'Depends on::Used by' not found"
 }
 
-# Writes $MANIFEST from the records so far; complete is true only at the end of a full run.
+# Writes $MANIFEST from the records so far; complete is true only at the end of a full run. Under --resume every
+# record of $MANIFEST.partial whose key this run has not reached yet is kept, so a resume that stops earlier than the
+# run before it never drops a record the instance holds. The file is written whole to $MANIFEST.tmp and moved over
+# $MANIFEST only then; a write that would list fewer records than $MANIFEST.partial stops the seed, the old file kept.
 seed_manifest() {
-  jq -s --arg tag "$TAG" --arg at "$SEEDED_AT" --argjson done "$1" '{tag:$tag, seeded_at:$at, complete:$done, records:.}' \
-    "$SN_WORK/manifest.jsonl" > "$MANIFEST.tmp" && mv "$MANIFEST.tmp" "$MANIFEST"
+  local old=/dev/null
+  if $RESUME; then old="$MANIFEST.partial"; fi
+  jq -s --arg tag "$TAG" --arg at "$SEEDED_AT" --argjson done "$1" --slurpfile old "$old" \
+    '. as $new | [$new[].key] as $k | {tag:$tag, seeded_at:$at, complete:$done,
+      records:($new + [($old[0].records // [])[] | select(.key as $x | $k | index($x) | not)])}' \
+    "$SN_WORK/manifest.jsonl" > "$MANIFEST.tmp" || die "the manifest could not be written ($MANIFEST kept as it was)"
+  if $RESUME && [ "$(jq '.records | length' "$MANIFEST.tmp")" -lt "$(jq '.records | length' "$MANIFEST.partial")" ]; then
+    die "the manifest would lose records of $MANIFEST.partial ($MANIFEST kept as it was)"
+  fi
+  mv "$MANIFEST.tmp" "$MANIFEST"
 }
 
 sn_ref() {
@@ -349,15 +364,40 @@ seed_check() {
   [ $bad = 0 ] && echo "check: every table readable" || { echo "check: some tables refused (above)"; return 1; }
 }
 
+# inc_end_state: the seed state in $SN_WORK/body.json is resolved, closed or cancelled
+inc_end_state() {
+  jq -e --argjson m "$(sn_maps)" \
+    '.state as $s | [$m.incident_state.resolved, $m.incident_state.closed, $m.incident_state.cancelled] | index($s)' \
+    "$SN_WORK/body.json" >/dev/null
+}
+
+RESUME=false
 seed_main() {
   case "$#:${1:-}" in
-    0:|1:--plan|1:--check) ;;
-    *) echo "usage: $0 [--plan|--check]" >&2; exit 2 ;;
+    0:|1:--plan|1:--check|1:--resume) ;;
+    *) echo "usage: $0 [--plan|--check|--resume]" >&2; exit 2 ;;
   esac
   if [ "${1:-}" = "--plan" ]; then sn_plan; return; fi
   if [ "${1:-}" = "--check" ]; then seed_check; return; fi
-  if [ -e "$MANIFEST" ] && [ "$(jq -r '.state // empty' "$MANIFEST")" != cleaned ]; then
-    die "$MANIFEST exists: the data set is already seeded, or a seed stopped part way (run itsm-cleanup.sh --yes first)"
+  if [ "${1:-}" = "--resume" ]; then
+    [ -e "$MANIFEST" ] && [ "$(jq -r '.complete' "$MANIFEST")" = false ] && [ -z "$(jq -r '.state // empty' "$MANIFEST")" ] \
+      || die "--resume continues a seed that stopped part way: $MANIFEST must exist with complete:false and no cleanup state"
+    # .partial is the manifest plus any record an earlier .partial holds that the manifest lacks (a manifest written
+    # before this rule could have lost some); it is replaced whole, never by fewer records
+    if [ -e "$MANIFEST.partial" ]; then
+      jq -s '.[0] as $m | [$m.records[].key] as $k
+        | $m + {records: ($m.records + [(.[1].records // [])[] | select(.key as $x | $k | index($x) | not)])}' \
+        "$MANIFEST" "$MANIFEST.partial" > "$MANIFEST.partial.tmp" || die "$MANIFEST.partial could not be merged (kept as it was)"
+    else
+      cp "$MANIFEST" "$MANIFEST.partial.tmp"
+    fi
+    mv "$MANIFEST.partial.tmp" "$MANIFEST.partial"; RESUME=true
+    echo "resuming over the part-way seed (its manifest kept as $MANIFEST.partial)"
+  elif [ -e "$MANIFEST" ] && [ "$(jq -r '.state // empty' "$MANIFEST")" != cleaned ]; then
+    die "$MANIFEST exists: the data set is already seeded, or a seed stopped part way (--resume continues it; itsm-cleanup.sh --yes retires it)"
+  else
+    # a .partial left from an earlier, retired seed belongs to no run of this one
+    rm -f "$MANIFEST.partial"
   fi
   sn_init
   sn_lookup_fixed
@@ -366,7 +406,7 @@ seed_main() {
   : > "$SN_WORK/manifest.jsonl"
   SEEDED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   seed_manifest false
-  local line op table key body status id missing found reused chg n
+  local line op table key body status id missing found reused chg n cur inpartial endstate=false
   while IFS= read -r line; do
     op="$(jq -r .op <<<"$line")"; table="$(jq -r .table <<<"$line")"; key="$(jq -r .key <<<"$line")"
     missing="$(sn_missing_refs "$line")"
@@ -384,12 +424,21 @@ seed_main() {
       continue
     fi
     if [ "$table" = sysapproval_approver ]; then
-      # appr:<change>:<n> takes the n-th row (oldest first) of a reused change, if there is one
+      # appr:<change>:<n> takes the n-th row (oldest first) of a reused change, if there is one. Under --resume only
+      # the row .partial records for this key is taken: a row the instance added is not overwritten (and is
+      # cancelled by seed_approvals_left), and a row made but not recorded is replaced by a new one.
       chg="chg:$(cut -d: -f2 <<<"$key")"; n="$(cut -d: -f3 <<<"$key")"
-      found="$(jq -c --arg c "$chg" --argjson n "$n" '.[$c][$n] // empty' "$SN_WORK/approvals.json" 2>/dev/null || true)"
+      if $RESUME; then
+        found="$(jq -c --arg c "$chg" --slurpfile p "$MANIFEST.partial" --arg k "$key" \
+          '[$p[0].records[] | select(.key == $k) | .sys_id] as $ids | first(.[$c][]? | select(.sys_id as $i | $ids | index($i))) // empty' \
+          "$SN_WORK/approvals.json" 2>/dev/null || true)"
+      else
+        found="$(jq -c --arg c "$chg" --argjson n "$n" '.[$c][$n] // empty' "$SN_WORK/approvals.json" 2>/dev/null || true)"
+      fi
     else
       found="$(seed_existing "$line")"
     fi
+    endstate=false
     if [ -n "$found" ]; then
       reused=true; id="$(jq -r .sys_id <<<"$found")"
       case "$table" in
@@ -410,13 +459,40 @@ seed_main() {
           echo '{}' > "$SN_WORK/patch.json"
         fi ;;
       esac
+      # --resume: a record the part-way run made already holds the seed values and is not updated again (an update
+      # of a closed record may be refused); an incident it left open on the way to an end state is brought there
+      inpartial=false
+      if $RESUME && jq -e --arg k "$key" --arg id "$id" 'any(.records[]; .key == $k and .sys_id == $id)' \
+          "$MANIFEST.partial" >/dev/null; then
+        inpartial=true; echo '{}' > "$SN_WORK/patch.json"
+      fi
+      if [ "$table" = incident ] && inc_end_state; then
+        status="$(sn GET "incident/$id?sysparm_fields=state")"
+        [ "$status" = 200 ] || die "$key: read of incident $id failed (status $status)$(sn_reason)"
+        cur="$(jq -r .result.state "$SN_WORK/resp")"
+        if $inpartial; then
+          [ "$cur" = "$(jq -r .state "$SN_WORK/body.json")" ] || endstate=true
+        elif ! jq -e --argjson m "$(sn_maps)" --arg s "$cur" \
+            '[$m.incident_state.resolved, $m.incident_state.closed, $m.incident_state.cancelled] | index($s)' -n >/dev/null; then
+          # an open incident (one made but not recorded, say) is updated open, then resolved or closed in two steps
+          jq -c 'del(.state, .close_code, .close_notes)' "$SN_WORK/patch.json" > "$SN_WORK/p.tmp"
+          mv "$SN_WORK/p.tmp" "$SN_WORK/patch.json"; endstate=true
+        fi
+      fi
       if [ "$(jq length "$SN_WORK/patch.json")" -gt 0 ]; then
         status="$(sn PATCH "$table/$id" "$SN_WORK/patch.json")"
         [ "$status" = 200 ] || die "$key: reuse of $table $id failed (status $status)$(sn_reason)"
       fi
     else
       reused=false
-      status="$(sn POST "$table" "$SN_WORK/body.json")"
+      # an incident in an end state is created open; seed_end_state sets the state once it is in the manifest
+      if [ "$table" = incident ] && inc_end_state; then
+        endstate=true
+        jq -c 'del(.state, .close_code, .close_notes)' "$SN_WORK/body.json" > "$SN_WORK/open.json"
+        status="$(sn POST "$table" "$SN_WORK/open.json")"
+      else
+        status="$(sn POST "$table" "$SN_WORK/body.json")"
+      fi
       [ "$status" = 201 ] || [ "$status" = 200 ] || die "$key: create on $table failed (status $status)$(sn_reason)"
       id="$(jq -r '.result.sys_id | if type == "object" then .value else . end' "$SN_WORK/resp")"
     fi
@@ -439,12 +515,33 @@ seed_main() {
       --argjson reused "$reused" --slurpfile b "$SN_WORK/body.json" \
       '{table:$t, key:$k, sys_id:$id, tagged:$tagged, reused:$reused, seed:$b[0]}' -n >> "$SN_WORK/manifest.jsonl"
     seed_manifest false
+    if $endstate; then seed_end_state "$key" "$id"; fi
     seed_notes "$table" "$id" "$reused" "$line"
   done < "$SN_WORK/plan.jsonl"
   seed_approvals_left
   seed_manifest true
   echo "seeded (manifest: $MANIFEST):"
   jq -r '.records | group_by(.table)[] | "  \(.[0].table): \(length) (\(map(select(.reused)) | length) reused)"' "$MANIFEST"
+}
+
+# seed_end_state KEY SYS_ID: an incident created open is brought to its seed state from $SN_WORK/body.json: resolved
+# with its close fields, then closed if the seed says closed; cancelled directly. A refusal stops the seed with the
+# reason; the incident is already in the manifest, so --resume or itsm-cleanup.sh finds it.
+seed_end_state() {
+  local m state res clo status
+  m="$(sn_maps)"; state="$(jq -r .state "$SN_WORK/body.json")"
+  res="$(jq -r .incident_state.resolved <<<"$m")"; clo="$(jq -r .incident_state.closed <<<"$m")"
+  if [ "$state" = "$res" ] || [ "$state" = "$clo" ]; then
+    jq -c --arg s "$res" '{state:$s} + ({close_code, close_notes} | with_entries(select(.value != null)))' \
+      "$SN_WORK/body.json" > "$SN_WORK/end.json"
+    status="$(sn PATCH "incident/$2" "$SN_WORK/end.json")"
+    [ "$status" = 200 ] || die "$1: created open, resolving it failed (status $status)$(sn_reason)"
+  fi
+  if [ "$state" != "$res" ]; then
+    jq -c --arg s "$state" '{state:$s}' -n > "$SN_WORK/end.json"
+    status="$(sn PATCH "incident/$2" "$SN_WORK/end.json")"
+    [ "$status" = 200 ] || die "$1: setting state $state failed (status $status)$(sn_reason)"
+  fi
 }
 
 # Rows a reused change has beyond the seeded ones (added during an earlier run) are cancelled, never deleted.

@@ -15,3 +15,6 @@ build/
 # R4: the manifest of scripts/itsm-seed.sh (record ids on an instance; local only)
 .manifest.json
 .manifest.json.owned
+.manifest.json.partial
+.manifest.json.tmp
+.manifest.json.partial.tmp
