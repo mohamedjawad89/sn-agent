@@ -97,7 +97,9 @@ YAML
 # The desk's ServiceNow instance: Secret itsm-servicenow in itsm-secured, read by its four ServiceNow servers. All four
 # values, or none (not set, or still the example's placeholder): none leaves the Secret as it is (made by hand, or
 # absent). The values reach oc only as a manifest on standard input, never as command arguments, and oc's own output
-# is not shown (it could echo the object).
+# is not shown (it could echo the object). Server-side apply with a field manager of its own and without forcing: the
+# install owns only these four keys, keys added by hand (SN_SCOPE) stay, and a key another manager set to a different
+# value is a conflict: the Secret is then left unchanged and a WARN says so.
 servicenow_secret() {
   local v set="" unset=""
   for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do
@@ -109,14 +111,19 @@ servicenow_secret() {
     return 0
   fi
   oc get ns itsm-secured >/dev/null 2>&1 || oc create ns itsm-secured >/dev/null 2>&1 || true
-  if { printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: itsm-servicenow, namespace: itsm-secured}\ntype: Opaque\ndata:\n'
-       for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do   # printf is a builtin: base64 reads the value on stdin
-         printf '  %s: %s\n' "$v" "$(printf '%s' "${!v}" | base64 | tr -d '\n')"
-       done; } | oc apply --server-side --force-conflicts -f - >/dev/null 2>&1; then
+  local err
+  if err=$( { printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: itsm-servicenow, namespace: itsm-secured}\ntype: Opaque\ndata:\n'
+              for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do   # printf is a builtin: base64 reads the value on stdin
+                printf '  %s: %s\n' "$v" "$(printf '%s' "${!v}" | base64 | tr -d '\n')"
+              done; } | oc apply --server-side --field-manager=parasol-install-servicenow -f - 2>&1 >/dev/null ); then
     echo "Secret itsm-servicenow: written from install.env (the servers read it at their next start)"
+  elif printf '%s' "$err" | grep -qi conflict; then
+    echo "WARN: Secret itsm-servicenow left unchanged: it already holds other values for keys of install.env, set by hand or another tool." \
+         "Keep it, or delete it (oc delete secret itsm-servicenow -n itsm-secured), then ./install.sh --step secrets"
   else
     echo "WARN: Secret itsm-servicenow not written (oc apply failed; check oc whoami, then ./install.sh --step secrets)"
   fi
+  err=""
 }
 case "$STEP" in ""|secrets) servicenow_secret;; esac
 
