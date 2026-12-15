@@ -353,7 +353,7 @@ check "--resume refuses a complete manifest" bash -c "! '$ROOT/scripts/itsm-seed
 check "no DELETE on the second mock" eq "$(deletes)" "0"
 export SN_URL="$P1_URL" ITSM_MANIFEST="$P1_MANIFEST"
 
-echo "--- an instance that numbers inserts itself and keeps changes New (change model); --resume by sys_id"
+echo "--- an instance that numbers inserts itself and keeps changes New (change model); --resume by sys_id; admin script"
 # a third, empty mock: inserts get the mock's own numbers (step 2, inside the data set's range), a change is created
 # New and moves only one step at a time; incidents cannot be created resolved (as the real instance)
 java -cp "$ITSM/sn-mock/target/classes:$(cat "$W/cp")" desk.itsm.mock.SnMock "$((PORT + 2))" --foreign --no-delete > "$W/mock3.log" 2>&1 &
@@ -405,6 +405,63 @@ check "--resume by sys_id completes: 63 records, the $made3 made before taken as
 check "--resume sent no change state (only the plan's parent links touch changes)" eq \
   "$(ctl requests | jq --argjson n "$req3" '[.[$n:][] | select(startswith("PATCH /api/now/table/change_request/"))] | length'):$(grep -c 'Check State Transition' "$W/m3-resume.out" || true)" \
   "$links:0"
+if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify1.out" 2>&1; then rc=0; else rc=1; fi
+check "--verify before the admin script: exit 1, the numbers and change states differ" eq \
+  "$rc:$(grep -c '^DIFF chg:CHG0030014: number is ' "$W/m3-verify1.out"):$(grep -c '^NOT VERIFIED' "$W/m3-verify1.out")" "1:1:1"
+w3="$(ctl requests | jq '[.[] | select(test("^(POST|PATCH|PUT|DELETE) /api/"))] | length')"
+"$ROOT/scripts/itsm-seed.sh" --admin-script > "$W/m3-admin.js"
+check "the admin script holds no URL, host or secret, and DRY is true" bash -c \
+  "! grep -q -E 'http|127\\.0\\.0\\.1|mock:mock|$SN_CLIENT_SECRET' '$W/m3-admin.js' && grep -qx 'var DRY = true;' '$W/m3-admin.js'"
+check "the instance was not contacted to make it, and --verify wrote nothing" eq \
+  "$(ctl requests | jq '[.[] | select(test("^(POST|PATCH|PUT|DELETE) /api/"))] | length')" "$w3"
+admin_tables() { for t in incident change_request kb_knowledge sysapproval_approver; do printf '%s\t' "$t"; snap "$t"; echo; done \
+  | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] | fromjson)}) | add' > "$W/m3/tables.json"; }
+admin_run() { # admin_run <out> [env...]: the script against the mock's tables; its updates posted to the mock
+  admin_tables
+  env "${@:2}" node "$ROOT/scripts/test/sn-background-script.js" "$W/m3-admin.js" "$W/m3/tables.json" "$W/m3/updates.json" > "$1"
+  for t in $(jq -r 'keys[]' "$W/m3/updates.json"); do
+    jq -c --arg t "$t" '.[$t]' "$W/m3/updates.json" | curl -sS -X POST "$SN_URL/mock/admin?table=$t" --data-binary @- >/dev/null
+  done
+}
+admin_run "$W/m3-dry.out"
+check "DRY run: lists what it would set (CHG0030014 number and state included) and changes nothing" eq \
+  "$(grep -c '^would set chg:CHG0030014 .*number: CHG00300[0-9]* -> CHG0030014.*state: -5 -> -3' "$W/m3-dry.out"):$(jq -c . "$W/m3/updates.json"):$(grep -c '^DRY RUN, nothing changed' "$W/m3-dry.out")" "1:{}:1"
+# guards: a record outside the manifest holding a demo number; a manifest record without the tag
+foreign_inc="$(snap incident | jq -r '[.[] | select(.correlation_id != "DEMO-ITSM")][0].sys_id')"
+foreign_num="$(snap incident | jq -r --arg i "$foreign_inc" '.[] | select(.sys_id == $i) | .number')"
+echo "[{\"sys_id\":\"$foreign_inc\",\"fields\":{\"number\":\"INC0010001\"}}]" | curl -sS -X POST "$SN_URL/mock/admin?table=incident" --data-binary @- >/dev/null
+admin_run "$W/m3-guard1.out" DRY=false
+check "a demo number held by a record outside the manifest: NOTHING CHANGED, the holder named" eq \
+  "$(grep -c "^NOTHING CHANGED" "$W/m3-guard1.out"):$(grep -c "number INC0010001 is held by incident $foreign_inc" "$W/m3-guard1.out"):$(jq -c . "$W/m3/updates.json")" "1:1:{}"
+echo "[{\"sys_id\":\"$foreign_inc\",\"fields\":{\"number\":\"$foreign_num\"}}]" | curl -sS -X POST "$SN_URL/mock/admin?table=incident" --data-binary @- >/dev/null
+untag="$(jq -r '.records[] | select(.key == "chg:CHG0030010") | .sys_id' "$M")"
+[ -n "$untag" ] || { echo "no chg:CHG0030010 in the manifest" >&2; exit 1; }
+echo "[{\"sys_id\":\"$untag\",\"fields\":{\"correlation_id\":\"\"}}]" | curl -sS -X POST "$SN_URL/mock/admin?table=change_request" --data-binary @- >/dev/null
+admin_run "$W/m3-guard2.out" DRY=false
+check "a manifest change without the tag: NOTHING CHANGED, it asks for ALSO_UNTAGGED" eq \
+  "$(grep -c "chg:CHG0030010: change_request $untag .* is not tagged DEMO-ITSM .*ALSO_UNTAGGED" "$W/m3-guard2.out"):$(jq -c . "$W/m3/updates.json")" "1:{}"
+admin_run "$W/m3-real.out" DRY=false ALSO_UNTAGGED="$untag"
+check "DRY = false with that sys_id in ALSO_UNTAGGED: every record set past the change model, with setWorkflow(false)" eq \
+  "$(grep -c '^done: ' "$W/m3-real.out"):$(jq '[.[] | length] | add' "$W/m3/updates.json")" "1:$(grep -c '^would set ' "$W/m3-dry.out")"
+if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify2.out" 2>&1; then rc=0; else rc=1; fi
+check "--verify after it: exit 0, every record holds the data set's number and state, each number once" eq \
+  "$rc:$(grep -c '^VERIFIED: ' "$W/m3-verify2.out")" "0:1"
+check "the on-stage change: CHG0030014 once, in Assess (-3), approval requested (the data set gives it no approval row)" eq \
+  "$(snap change_request | jq -r '[.[] | select(.number == "CHG0030014")] | "\(length) \(.[0].state) \(.[0].approval)"'):$(snap sysapproval_approver | jq -r --arg c "$(sysid change_request CHG0030014)" '[.[] | select(.sysapproval == $c) | .state] | join(",")')" \
+  "1 -3 requested:"
+admin_run "$W/m3-again.out" DRY=false
+check "running the admin script again changes nothing" eq "$(jq -c . "$W/m3/updates.json"):$(grep -c '^done: 0 of ' "$W/m3-again.out")" "{}:1"
+# reset between takes: a take moves the on-stage change one step on (the change model allows it), the reset cannot
+# move it back over REST; the admin script does, then itsm-reset.sh --servicenow puts back the rest with no state jump
+c14="$(sysid change_request CHG0030014)"
+check "a take moves CHG0030014 from Assess on, and REST cannot move it back (the change model)" eq \
+  "$(api PATCH "change_request/$c14" '{"state":"-2"}'):$(api PATCH "change_request/$c14" '{"state":"-3"}')" "200:403"
+admin_run "$W/m3-reset-admin.out" DRY=false
+"$ROOT/scripts/itsm-reset.sh" --servicenow > "$W/m3-reset.out" 2>&1 && rc=0 || rc=1
+if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify3.out" 2>&1; then rc2=0; else rc2=1; fi
+check "reset between takes: admin script, then itsm-reset.sh --servicenow, then --verify: CHG0030014 back in Assess" eq \
+  "$(grep -c '^set chg:CHG0030014 .*state: -2 -> -3' "$W/m3-reset-admin.out"):$rc:$(grep -c 'Check State Transition' "$W/m3-reset.out" || true):$rc2:$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | .state')" \
+  "1:0:0:0:-3"
 kill "$MOCK3_PID" 2>/dev/null || true
 export SN_URL="$P1_URL" ITSM_MANIFEST="$P1_MANIFEST"
 

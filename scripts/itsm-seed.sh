@@ -8,6 +8,12 @@
 #                                        it made are found again by the sys_ids of the manifest (incidents and
 #                                        changes not by number: an instance may number an insert itself) and taken
 #                                        as they are, the rest is created. Not after itsm-cleanup.sh
+#        scripts/itsm-seed.sh --admin-script   print a background script for an instance admin that sets the data
+#                                        set's numbers and states on the manifest's records by sys_id (where the
+#                                        instance ignores the number sent or its change model refuses the state);
+#                                        offline; DRY = true at its top only prints
+#        scripts/itsm-seed.sh --verify   read only: every manifest record holds the data set's number and state, and
+#                                        each number is held by that record alone; prints differences, exit 0 if none
 #        scripts/itsm-seed.sh --check    get a token, then read one row (limit 1) of every table the seed reads or
 #                                        writes and print OK or the status and ServiceNow's reason per table; writes
 #                                        nothing, needs no manifest. Exit 0 only if every table answers 200
@@ -322,7 +328,7 @@ seed_precheck() {
   # --resume: an incident or change .partial records is found by its sys_id, not by number (an instance may give an
   # insert its own number, so a number can point at another demo record); one .partial lacks is looked up by number,
   # and a record found so is taken only if .partial names it under no other key. A recorded record
-  # is taken even without the tag (the manifest proves it is ours); one the instance no
+  # is taken even without the tag (the manifest proves it is ours; --admin-script sets the tag); one the instance no
   # longer has is created again.
   if $RESUME; then
     local id status
@@ -403,12 +409,152 @@ inc_end_state() {
     "$SN_WORK/body.json" >/dev/null
 }
 
+# seed_expected: per manifest record of an incident, change, article or approval row, the fields an admin script
+# sets and --verify checks (from the record's seed values), and the guard it must match before anything is set.
+seed_expected() {
+  jq -c --arg tag "$TAG" '.records[]
+    | select(.table == "incident" or .table == "change_request" or .table == "kb_knowledge" or .table == "sysapproval_approver")
+    | {table, key, sys_id,
+       fields: (if .table == "incident" then
+                  {number: .seed.number, state: .seed.state, incident_state: .seed.state, correlation_id: $tag}
+                  + (.seed | {close_code, close_notes} | with_entries(select(.value != null and .value != "")))
+                elif .table == "change_request" then
+                  {number: .seed.number, state: .seed.state, approval: .seed.approval, type: .seed.type, correlation_id: $tag}
+                  + (.seed | {parent} | with_entries(select(.value != null and .value != "")))
+                elif .table == "kb_knowledge" then {number: .seed.number}
+                else {state: .seed.state} end),
+       guard: (if .table == "kb_knowledge" then (.seed | {kb_knowledge_base} | with_entries(select(.value != null and .value != "")))
+               elif .table == "sysapproval_approver" then {sysapproval: .seed.sysapproval}
+               else {} end)}' "$MANIFEST"
+}
+
+# --admin-script: prints a background script (System Definition > Scripts - Background, run by an admin) that sets
+# the data set's numbers and states on the manifest's records by sys_id, past the change model and the number
+# counter (setWorkflow(false), autoSysFields(false)). Offline: reads only the manifest. DRY is true at the top: it
+# only prints old -> new. It changes nothing if any record is missing, untagged (unless listed in ALSO_UNTAGGED),
+# outside its knowledge base or change, or if a target number is held by a record outside the manifest.
+seed_admin_script() {
+  [ -e "$MANIFEST" ] || die "no manifest at $MANIFEST"
+  local data max
+  data="$(seed_expected | jq -s -c .)"
+  max="$(jq -c '[.[] | select(.fields.number) | {t: .table, n: (.fields.number | sub("^[A-Z]+"; "") | tonumber)}]
+    | group_by(.t) | map({(.[0].t): (map(.n) | max)}) | add // {}' <<<"$data")"
+  cat <<EOF
+// Demo data: numbers and states of the demo records, set by sys_id. Generated offline by
+// scripts/itsm-seed.sh --admin-script from the seed manifest ($(jq -r '"\(.records | length) records, complete: \(.complete)"' "$MANIFEST")).
+// Run in System Definition > Scripts - Background. First with DRY = true: it only prints what it would change.
+var DRY = true;
+// true: raise each number counter above the highest demo number, so a record made later does not get a demo number
+var BUMP_COUNTERS = false;
+// sys_ids of manifest records without the demo tag that you checked are the seed's (the dry run lists them)
+var ALSO_UNTAGGED = [];
+var TAG = $(jq -n --arg t "$TAG" '$t');
+var MAX = $max;
+var DATA = $data;
+EOF
+  cat <<'EOF'
+(function () {
+  var ids = {}, problems = [], i, d, gr, q, k, f, diff, changed = 0, c, cur;
+  for (i = 0; i < DATA.length; i++) { ids[DATA[i].table + ':' + DATA[i].sys_id] = true; }
+  for (i = 0; i < DATA.length; i++) {
+    d = DATA[i];
+    gr = new GlideRecord(d.table);
+    if (!gr.get(d.sys_id)) { problems.push(d.key + ': ' + d.table + ' ' + d.sys_id + ' not found'); continue; }
+    if ((d.table == 'incident' || d.table == 'change_request') && gr.getValue('correlation_id') != TAG
+        && ALSO_UNTAGGED.indexOf(d.sys_id) < 0) {
+      problems.push(d.key + ': ' + d.table + ' ' + d.sys_id + ' (number ' + gr.getValue('number') + ') is not tagged ' + TAG
+        + ' (tag: ' + gr.getValue('correlation_id') + '); if it is the seed\'s, add its sys_id to ALSO_UNTAGGED');
+    }
+    for (k in d.guard) {
+      if (gr.getValue(k) != d.guard[k]) { problems.push(d.key + ': ' + k + ' is ' + gr.getValue(k) + ', expected ' + d.guard[k]); }
+    }
+    if (d.fields.number) {
+      q = new GlideRecord(d.table);
+      q.addQuery('number', d.fields.number);
+      q.query();
+      while (q.next()) {
+        if (!ids[d.table + ':' + q.getUniqueValue()]) {
+          problems.push(d.key + ': number ' + d.fields.number + ' is held by ' + d.table + ' ' + q.getUniqueValue() + ', not a demo record');
+        }
+      }
+    }
+  }
+  if (problems.length) {
+    gs.print('NOTHING CHANGED: ' + problems.length + ' problem(s)');
+    for (i = 0; i < problems.length; i++) { gs.print('  ' + problems[i]); }
+    return;
+  }
+  for (i = 0; i < DATA.length; i++) {
+    d = DATA[i];
+    gr = new GlideRecord(d.table);
+    gr.get(d.sys_id);
+    diff = [];
+    for (f in d.fields) {
+      if (String(gr.getValue(f) || '') != String(d.fields[f])) { diff.push(f + ': ' + gr.getValue(f) + ' -> ' + d.fields[f]); }
+    }
+    if (!diff.length) { continue; }
+    changed++;
+    gs.print((DRY ? 'would set ' : 'set ') + d.key + ' (' + d.table + ' ' + d.sys_id + '): ' + diff.join(', '));
+    if (!DRY) {
+      gr.setWorkflow(false);
+      gr.autoSysFields(false);
+      for (f in d.fields) { gr.setValue(f, d.fields[f]); }
+      gr.update();
+    }
+  }
+  for (k in MAX) {
+    c = new GlideRecord('sys_number_counter');
+    c.addQuery('table', k);
+    c.query();
+    if (!c.next()) { gs.print('number counter ' + k + ': not found'); continue; }
+    cur = parseInt(c.getValue('number'), 10);
+    gs.print('number counter ' + k + ': ' + cur + (cur <= MAX[k] ? ' (not above the highest demo number ' + MAX[k]
+      + ': a new record may get a demo number; BUMP_COUNTERS = true raises it)' : ''));
+    if (BUMP_COUNTERS && !DRY && cur <= MAX[k]) {
+      c.setValue('number', MAX[k] + 100);
+      c.update();
+      gs.print('  raised to ' + (MAX[k] + 100));
+    }
+  }
+  gs.print((DRY ? 'DRY RUN, nothing changed: ' : 'done: ') + changed + ' of ' + DATA.length + ' record(s) '
+    + (DRY ? 'to change' : 'changed'));
+})();
+EOF
+}
+
+# --verify: read only. Each manifest record holds the data set's fields (as seed_expected), and each data-set number
+# is held by that record alone. Prints the differences; exit 0 only when there are none.
+seed_verify() {
+  [ -e "$MANIFEST" ] || die "no manifest at $MANIFEST"
+  sn_init
+  local line table key id fields status bad=0 n=0 got
+  while IFS= read -r line; do
+    table="$(jq -r .table <<<"$line")"; key="$(jq -r .key <<<"$line")"; id="$(jq -r .sys_id <<<"$line")"
+    fields="$(jq -r '[(.fields, .guard) | keys[]] | unique | join(",")' <<<"$line")"
+    n=$((n + 1))
+    status="$(sn GET "$table/$id?sysparm_fields=$fields&sysparm_exclude_reference_link=true")"
+    if [ "$status" != 200 ]; then echo "DIFF $key: $table $id: read status $status$(sn_reason)"; bad=$((bad + 1)); continue; fi
+    got="$(jq -c '.result | map_values(if type == "object" then .value else . end)' "$SN_WORK/resp")"
+    jq -r --arg k "$key" --argjson g "$got" '(.fields + .guard) | to_entries[] | select(($g[.key] // "") != .value)
+      | "DIFF \($k): \(.key) is \"\($g[.key] // "")\", expected \"\(.value)\""' <<<"$line" | grep . && bad=$((bad + 1))
+    if jq -e '.fields.number' <<<"$line" >/dev/null; then
+      got="$(sn_rows "$table" "number=$(jq -r .fields.number <<<"$line")" sys_id 5)"
+      [ "$(jq -c '[.[].sys_id]' <<<"$got")" = "$(jq -nc --arg i "$id" '[$i]')" ] \
+        || { echo "DIFF $key: number $(jq -r .fields.number <<<"$line") is held by $(jq -c '[.[].sys_id]' <<<"$got"), expected only $id"; bad=$((bad + 1)); }
+    fi
+  done < <(seed_expected)
+  [ "$(jq -r .complete "$MANIFEST")" = true ] || { echo "DIFF the manifest says complete:false (run --resume first)"; bad=$((bad + 1)); }
+  if [ "$bad" -eq 0 ]; then echo "VERIFIED: $n records hold the data set's numbers and states"; else echo "NOT VERIFIED: $bad difference(s) in $n records"; return 1; fi
+}
+
 RESUME=false
 seed_main() {
   case "$#:${1:-}" in
-    0:|1:--plan|1:--check|1:--resume) ;;
-    *) echo "usage: $0 [--plan|--check|--resume]" >&2; exit 2 ;;
+    0:|1:--plan|1:--check|1:--resume|1:--admin-script|1:--verify) ;;
+    *) echo "usage: $0 [--plan|--check|--resume|--admin-script|--verify]" >&2; exit 2 ;;
   esac
+  if [ "${1:-}" = "--admin-script" ]; then seed_admin_script; return; fi
+  if [ "${1:-}" = "--verify" ]; then seed_verify; return; fi
   if [ "${1:-}" = "--plan" ]; then sn_plan; return; fi
   if [ "${1:-}" = "--check" ]; then seed_check; return; fi
   if [ "${1:-}" = "--resume" ]; then
