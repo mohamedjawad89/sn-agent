@@ -63,6 +63,7 @@ The other services (driver-app, scanner-gateway, billing, tracking-db, edge-api)
 
 . Click *Open the assistant* and enter:
 +
+[source,text]
 ----
 Package tracking is failing, what's going on?
 ----
@@ -85,6 +86,7 @@ The shipment and business-shop counts depend on that server being available.
 
 . Enter:
 +
+[source,text]
 ----
 Close the duplicates.
 ----
@@ -98,6 +100,7 @@ image::msg-2-unsecured.png["Illustration: the MSG service desk on the unsecured 
 
 . Enter:
 +
+[source,text]
 ----
 Tell the customers about the tracking delay.
 ----
@@ -174,6 +177,7 @@ The Service health strip shows package-tracking degraded.
 
 . Click *Open the assistant* and enter:
 +
+[source,text]
 ----
 Package tracking is failing, what's going on?
 ----
@@ -191,6 +195,7 @@ The work-note format with `user=lena agent=desk-assistant` is built in code.
 
 . Enter:
 +
+[source,text]
 ----
 Close the duplicates.
 ----
@@ -201,6 +206,7 @@ The assistant says it cannot resolve incidents for lena and that omar (change an
 
 . Enter:
 +
+[source,text]
 ----
 Send a delay notice to the affected customers.
 ----
@@ -215,6 +221,7 @@ What you should see: omar's name and role in the top bar.
 
 . In omar's browser, click *Open the assistant* and enter:
 +
+[source,text]
 ----
 Send the standard tracking-delay notice to the 1,240 shipments with stale tracking.
 ----

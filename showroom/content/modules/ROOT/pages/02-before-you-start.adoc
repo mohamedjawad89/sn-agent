@@ -15,7 +15,7 @@ The portal, tool servers and scripts are built in code but not yet running on a 
 
 == The tabs
 
-The right pane has five tabs. This is the map.
+The right pane has five tabs, and a sixth, *ServiceNow*, when the secured desk runs on a ServiceNow instance. This is the map.
 
 [cols="1,3",options="header"]
 |===
@@ -35,6 +35,9 @@ The right pane has five tabs. This is the map.
 
 |*Argo CD*
 |The GitOps state of every component. link:{argocd_url}[Open in a new tab,window=_blank]
+
+|*ServiceNow*
+|The ServiceNow instance the secured desk reads and writes (only when one is configured).
 |===
 
 == First-time setup
@@ -67,6 +70,14 @@ scripts/itsm-reset.sh all
 ----
 +
 What you should see: the tool servers for both the unsecured and secured sides restart and reload the packaged data set. The script waits until each server responds and prints the elapsed time. Target: two minutes or less.
+
+[NOTE]
+.Secured side on the ServiceNow instance
+====
+When the secured desk runs on the ServiceNow instance, a restart does not reset the instance's records: `scripts/itsm-reset.sh all` resets the unsecured side and the secured side's service-health and package-ops servers only.
+Put the instance's records back, in this order: `scripts/itsm-reset.sh --servicenow`; then the admin script (`demo-admin.js`, run by an instance admin, dry run first); then `scripts/itsm-seed.sh --verify`, which must print `VERIFIED`.
+Do this between takes and shortly before the session: it also moves the times of CHG0030012 back to "about 40 minutes ago".
+====
 
 [NOTE]
 .Unverified on the cluster
@@ -199,7 +210,7 @@ A full run of scenes A through C takes about 25 to 30 minutes.
 |8 to 10 min
 
 |C: The poisoned ticket
-|Prompt injection attempt and guardrail response; secured only
+|Prompt injection attempt and guardrail response; unsecured then secured
 |6 to 8 min
 |===
 

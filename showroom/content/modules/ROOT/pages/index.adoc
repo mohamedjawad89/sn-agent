@@ -112,6 +112,9 @@ The guide is on the left. Every step names the tab on the right to use.
 
 |*Argo CD*
 |GitOps deployment state of every component.
+
+|*ServiceNow*
+|The ServiceNow instance the secured desk reads and writes (only when one is configured).
 |===
 
 Presenters sign in to the secured side: lena in the main browser profile, omar in a second browser profile or private window. Passwords are in the facilitator sheet, not in this guide.

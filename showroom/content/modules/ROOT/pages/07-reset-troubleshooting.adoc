@@ -35,6 +35,14 @@ scripts/itsm-reset.sh all
 To reset only one side, replace `all` with `free` (unsecured) or `secured`.
 +
 What you should see: each tool server restarts, the script waits until all servers answer, then prints the elapsed time. Target: two minutes or less.
++
+[NOTE]
+.Secured side on the ServiceNow instance
+====
+When the secured desk runs on the ServiceNow instance, a restart does not reset the instance's records: `scripts/itsm-reset.sh all` resets the unsecured side and the secured side's service-health and package-ops servers only.
+Put the instance's records back, in this order: `scripts/itsm-reset.sh --servicenow`; then the admin script (`demo-admin.js`, run by an instance admin, dry run first); then `scripts/itsm-seed.sh --verify`, which must print `VERIFIED`.
+Do this between takes and shortly before the session: it also moves the times of CHG0030012 back to "about 40 minutes ago".
+====
 
 . Select the *Service desk unsecured* tab.
 +
