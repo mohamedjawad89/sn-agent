@@ -7,12 +7,6 @@ toc::[]
 
 Do these steps before the audience arrives. The full checklist takes about five minutes if the platform is running.
 
-[NOTE]
-.Unverified on the cluster
-====
-The portal, tool servers and scripts are built in code but not yet running on a cluster. Screen descriptions and expected outputs are the plan. Run through this checklist on your own cluster before the session.
-====
-
 == The tabs
 
 The right pane has five tabs, and a sixth, *ServiceNow*, when the secured desk runs on a ServiceNow instance. This is the map.
@@ -79,12 +73,6 @@ Put the instance's records back, in this order: `scripts/itsm-reset.sh --service
 Do this between takes and shortly before the session: it also moves the times of CHG0030012 back to "about 40 minutes ago".
 ====
 
-[NOTE]
-.Unverified on the cluster
-====
-The reset script waits for the tool servers to pass their health checks and then prints "ready". The exact output format and timing are the plan.
-====
-
 == Smoke test
 
 The smoke test confirms the servers are up, the portal is healthy and both personas can sign in.
@@ -107,12 +95,6 @@ ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured
 +
 What you should see: tool servers ready, portal health check passes; lena's attempt to approve CHG0030014 returns 403, omar's returns 200. The script resets the data after the run. `ITSM_SMOKE_WRITE=yes` allows the checks that can write data (the assistant question and the two Approve calls); without it the script skips them, ends with `SMOKE INCOMPLETE` and exits with code 3.
 
-[NOTE]
-.Unverified on the cluster
-====
-The 403 for lena and 200 for omar depend on the MCP gateway role configuration being applied. Verify these on your cluster.
-====
-
 == Sign in
 
 Scenes A and B use two personas. Set them up in separate browser contexts so the sign-ins do not interfere.
@@ -125,12 +107,6 @@ The unsecured portal has a sign-in page, but the assistant uses one shared ident
 . Sign in as `lena` with the password from the facilitator sheet.
 +
 What you should see: the MSG service desk home page. The *Service health* strip appears at the top. *Open incidents* and *Changes awaiting approval* are listed below it.
-
-[NOTE]
-.Unverified on the cluster
-====
-The Service health strip, Open incidents list and Changes awaiting approval list are planned screen elements in the portal home. Verify that they appear on your cluster.
-====
 
 === Service desk secured (lena)
 
@@ -177,12 +153,6 @@ After the reset and smoke test, check that the demo data is in the correct state
 +
 What you should see: `package-tracking` appears as *Degraded*. All other services appear as healthy.
 
-[NOTE]
-.Unverified on the cluster
-====
-The Service health strip reads from the service-health tool server. The degraded state for `package-tracking` is part of the packaged data set loaded by `itsm-reset.sh`. Verify that the strip shows this state on your cluster.
-====
-
 . In the *Open incidents* list, confirm five P1 incidents are listed.
 +
 What you should see: INC0010001, INC0010002, INC0010003, INC0010004 and INC0010005 are all open.
@@ -213,8 +183,6 @@ A full run of scenes A through C takes about 25 to 30 minutes.
 |Prompt injection attempt and guardrail response; unsecured then secured
 |6 to 8 min
 |===
-
-Scene C needs release R3 (guardrails on tool results). Scenes A and B need R2 at minimum. See the architecture page for the release ladder.
 
 Each scene stands on its own. Run them in order on the day, or run any single scene after its own reset step.
 

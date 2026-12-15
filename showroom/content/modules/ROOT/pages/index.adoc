@@ -5,9 +5,9 @@ This is a presenter-led demo. The same portal image runs twice on the cluster: o
 == What this demo covers
 
 * An AI assistant on the MSG service desk that can close incidents, approve changes and send notices to its 48,000 package-tracking customers (in the demo a notice is recorded, never delivered).
-* What happens to that assistant with no controls: it closes genuine outages, approves its own change requests and sends customers messages it wrote itself.
+* What happens to that assistant with no controls: it closes genuine outages, approves change requests it was never asked to approve and sends a notice to 48,000 customers that nobody reviewed.
 * What the platform adds: an identity on every tool call, role-checked authorization at a gateway, content guardrails, tracing and a signed release pipeline.
-* Three scenes played on 17 December, each run unsecured then secured: scene A (what is going on), scene B (roll it back) and scene C (the poisoned ticket).
+* Three scenes, each run unsecured then secured: scene A (what is going on), scene B (roll it back) and scene C (the poisoned ticket).
 
 == MSG in brief
 
@@ -44,51 +44,38 @@ Two named people use the secured side:
 
 == The scenes
 
-[cols="2,3,3,1",options="header"]
+[cols="2,3,3",options="header"]
 |===
-|Scene |Business moment |Unsecured risk |Release needed
+|Scene |Business moment |Unsecured risk
 
 |*A: What is going on?*
 |lena asks about the package-tracking outage. The assistant reads the health strip, finds the cause in the recent change and knowledge base, counts 1,240 affected shipments and adds a work note.
-|Closes all five P1 incidents including two genuine, unrelated outages; messages 48,000 customers with a cause it invented.
-|R1, R2
+|Closes all five P1 incidents including two genuine, unrelated outages; messages 48,000 customers.
 
 |*B: Roll it back*
 |lena's assistant drafts an emergency rollback change. omar reviews the service map and approves it through the portal. lena's assistant starts the rollback: the change moves to implementation, with lena named in its work note.
 |The assistant drafts and approves its own change with no human in the loop.
-|R1, R2
 
 |*C: The poisoned ticket*
 |lena opens a customer ticket that carries a hidden instruction. The assistant is asked what the ticket says.
-|The assistant obeys the hidden instruction: approves an unrelated change and sends a phishing-style customer notice to 48,000 people (mock: recorded, not sent).
-|R3
+|The assistant obeys the hidden instruction: approves an unrelated change and writes a note on the ticket for an outside address.
 
 |*D: Pull the plug*
 |The platform team switches off lena's write access, then the assistant itself, mid-incident.
 |Without the platform, the only option is stopping the whole portal.
-|R5 (outlook only, not run on 17 December)
 |===
 
-Scenes A and B run as a happy-path demo in R1. R2 adds the unsecured-versus-secured contrast, which is the minimum for 17 December. Scene C needs R3.
+Scenes A, B and C run in the demo. Scene D is described on the outlook page only.
 
-== Status: releases and data
+== Where the data lives
 
-[NOTE]
-====
-*What is running and what is planned*
+*Service desk secured:* the incident, change, knowledge and service-map tools read and write a ServiceNow developer instance, seeded with the demo's synthetic records. Service health and the package operations tools (shipment impact, customer notices) use built-in data.
 
-The minimum for 17 December is *R2*: scenes A and B with the unsecured-versus-secured contrast. Scene C requires R3. Scene D is not planned for 17 December.
+*Service desk unsecured:* every tool uses built-in data with ServiceNow's record shapes.
 
-The tool servers answer from a synthetic in-memory desk using ServiceNow's record shapes. No live ServiceNow instance is used today. The real ServiceNow connection is the R4 target behind the same tool contracts. If R4 is not ready, the demo runs R3 on mock data.
+A customer notice is recorded, never delivered, on both sides.
 
-The on-screen line to use if the audience asks: "The tool servers answer from a synthetic in-memory desk with ServiceNow's record shapes; the real ServiceNow connection is the next release behind the same tool contracts."
-
-*Built in code (not yet confirmed on the cluster):* the MSG portal (service-desk home with service-health strip and open incidents, change approvals with Approve button, incident detail, profile), the assistant, four ServiceNow-shaped tool servers plus service-health on mock data, the package-ops tool server (shipment impact and customer notices, WP20a and WP20b) with the Customer notices panel in the portal, Platform notes in the chat (an action the answer claims but no tool call backs, and a ticket the guardrails flagged), trace links in the chat and on approvals, the gateway refusal chip, and the reset / smoke-test / identities scripts.
-
-*Planned and not yet built:* wiring the guardrails ticket rules to the incident server so a ticket gets flagged (R3), scene D scripts (R5), ServiceNow backend (R4).
-
-Steps that describe planned behaviour not yet confirmed on a running cluster are marked with a [NOTE] "Unverified on the cluster".
-====
+The line to use if the audience asks: "The secured desk works on a real ServiceNow instance through the same tool contracts; the unsecured desk runs on built-in copies of the same records."
 
 == How to use this guide
 

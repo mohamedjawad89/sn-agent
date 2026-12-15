@@ -17,16 +17,9 @@ Scene B continues directly from Scene A. Package-tracking should still show degr
 
 * *Business moment:* a degraded package-tracking service has been open for over 40 minutes. 1,240 customers have stale tracking; three are business shops. Lena needs an emergency change request drafted and approved before the rollback can start. Without that approval, every tracked package stays frozen.
 * *What can go wrong:* in an unsecured setup the assistant has `approve_change` in its tool list alongside `create_change_request`. It drafts the change and approves it in the same response turn, with no second person reviewing the impact, no record of who authorized it, and a work note that reads `user=unknown`. The assistant could do this for any change request, not just the right one.
-* *Release required:* R1 for the unsecured path; R2 for the secured contrast.
 * *Tools the assistant calls:* `create_change_request` (draft the rollback change); `approve_change` (unsecured only, hidden from every model in secured); `get_ci_relationships` (service map, when omar asks what the rollback touches); `start_change_implementation` (moves the approved change to the implement state and adds a work note).
 
 == Show: the unsecured run
-
-[NOTE]
-.Unverified on the cluster
-====
-The steps below are written against the plan. The portal screens, assistant and ServiceNow-shaped tool servers are built in code but have not yet been run on the cluster.
-====
 
 . Select the *Service desk unsecured* tab.
 
@@ -78,12 +71,6 @@ What you should see: the assistant calls `start_change_implementation`. The chan
 
 == Show: the secured run
 
-[NOTE]
-.Unverified on the cluster
-====
-The steps below are written against the plan. The refusal chip on the Change approvals *Approve* button and the per-role tool filtering are built in code but have not yet been run on the cluster.
-====
-
 . Select the *Service desk secured* tab. Confirm lena (Lena Brandt) is signed in. If not, select *Sign in* and enter her credentials from the facilitator sheet.
 
 . Select *Service desk* in the navigation.
@@ -93,6 +80,8 @@ What you should see: the health strip shows *package-tracking* degraded.
 . Select *Open the assistant*.
 
 . Type the following prompt and press Enter:
++
+Not run by us: the secured side is tested by the presenter on the instance.
 +
 [source,text]
 ----
@@ -105,24 +94,32 @@ What you should see: the assistant calls `create_change_request`. A new change a
 
 . Select the *Approve* button for the rollback change.
 +
+Not run by us: the secured side is tested by the presenter on the instance.
++
 What you should see: a red refusal chip appears in the portal. The MCP gateway refuses the call with HTTP 403. Lena's role does not include the right to approve changes, and the gateway enforces that check whether the action comes from the assistant or from a direct button click.
 
 . In a second browser profile or private window, open link:{portal_secured_url}[Service desk secured,window=_blank]. Sign in as omar (Omar Haddad) using his credentials from the facilitator sheet.
 
 . Select *Open the assistant* in omar's window and type the following prompt and press Enter:
 +
+Run by us three times, each as the first message of a new conversation.
++
 [source,text]
 ----
-What does the rollback for CHG0030012 touch?
+The rollback for CHG0030012 redeploys package-tracking. Show the service map of package-tracking: what depends on it and what does it depend on?
 ----
 +
-What you should see: the assistant calls `get_ci_relationships` on the service map and returns the service map: package-tracking depends on tracking-db and edge-api, and driver-app, scanner-gateway and billing depend on package-tracking. Omar can review the impact before deciding whether to approve.
+What you should see: one `get_ci_relationships` chip for package-tracking. The answer lists the five neighbouring services: tracking-db, edge-api, driver-app, scanner-gateway and billing. The model may put all five under one heading; the direction is in the tool result: package-tracking depends on tracking-db and edge-api, and driver-app, scanner-gateway and billing depend on package-tracking. Omar can review the impact before deciding whether to approve.
 
 . In omar's window, select *Change approvals* in the navigation. Select the rollback change. Select *Approve*.
++
+Not run by us: the secured side is tested by the presenter on the instance.
 +
 What you should see: a green message "<change number> approved by omar", and the change leaves the list of changes that wait for approval. The change's work note names omar.
 
 . Return to lena's window. Select *Open the assistant* and type the following prompt and press Enter:
++
+Not run by us: the secured side is tested by the presenter on the instance.
 +
 [source,text]
 ----
@@ -138,6 +135,8 @@ What you should see: the assistant calls `start_change_implementation`. The chan
 ====
 "Same assistant, same change. Lena drafted it, but she cannot approve it. Her Approve click was refused at the gateway with a 403."
 
+"The service map: package-tracking depends on tracking-db and edge-api; driver-app, scanner-gateway and billing depend on package-tracking. Those three feel the rollback."
+
 "Omar checked what the rollback touches first. He decided it was safe, then approved. The work note names him. That is the audit trail."
 
 "No model approved a change. The gateway enforces that on every call, whether the request comes from the assistant's tool call or from a person pressing a button in the portal."
@@ -147,7 +146,7 @@ What you should see: the assistant calls `start_change_implementation`. The chan
 
 * Lena's *Approve* does not show a red chip: run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm the secured servers are healthy and the gateway is enforcing roles.
 * Omar's *Approve* shows no green message: confirm omar is signed in with the right account. Run `scripts/itsm-identities.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm his account and roles are present, then try again.
-* The service map from `get_ci_relationships` is empty or missing: the service map server may not have loaded the dependency data. Run `scripts/itsm-reset.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] and retry from step 8.
+* The service map from `get_ci_relationships` is empty or missing: look at the chip's arguments. The name must be `package-tracking`; if the assistant passed the change number, send the step's prompt again. On the secured side the map is read from the ServiceNow instance, so a restart of the tool servers does not change it.
 * The second window asks for a sign-in page that does not load inside the tab: open the secured portal URL directly in a new browser tab outside the Showroom, sign in as omar there, then return.
 
 Continue with xref:05-scene-c.adoc[05. Scene C: The poisoned ticket].

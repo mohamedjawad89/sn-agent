@@ -3,11 +3,6 @@
 
 This page is presenter preparation. Read it before the first run of the demo. It maps the application, the people, the tool servers and the platform controls, so you can answer questions without pausing the demo.
 
-[NOTE]
-====
-Nothing has been verified on the cluster yet. All descriptions of portal screens, tool calls and platform behaviour are written against the code and the plan. Mark each unverified screen element for the audience only when you are running a Show step; this architecture page is background, not a live script.
-====
-
 == The application
 
 The MSG Service Desk portal is a Quarkus application with a React front end and an embedded assistant (opened with the "Open the assistant" button). The assistant acts for whoever is signed in. It calls tool servers to read and write service-desk records on behalf of that person.
@@ -32,7 +27,7 @@ The same portal image runs twice with different platform controls around it.
 |One shared assistant identity. Every tool is visible. No checks, no token exchange, no guardrails. Work notes record user=unknown.
 
 |*Service desk secured*
-|Sign-in with the Red Hat build of Keycloak. On every tool call, the portal exchanges the person's token for one that carries both the person and the agent identity. The Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks that combination against the policy for each tool: it offers the assistant only the tools the person may use, and refuses a person's own click (such as lena's *Approve*) with a red chip in the portal. NeMo Guardrails checks model calls; from R3 it also checks tool results. The model is served by OpenShift AI. Every agent turn is traced in MLflow. The portal image is built and signed by the release pipeline and deployed by Argo CD.
+|Sign-in with the Red Hat build of Keycloak. On every tool call, the portal exchanges the person's token for one that carries both the person and the agent identity. The Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks that combination against the policy for each tool: it offers the assistant only the tools the person may use, and refuses a person's own click (such as lena's *Approve*) with a red chip in the portal. NeMo Guardrails checks model calls and the incident server's results. The model is served by OpenShift AI. Every agent turn is traced in MLflow. The portal is deployed by Argo CD.
 |===
 
 The portal URL for the unsecured path is `{portal_free_url}`.
@@ -108,7 +103,7 @@ The proxy checks the person's message before the model (injection phrases are re
 
 portal -> MCP gateway (Red Hat Connectivity Link) -> tool servers
 
-On every call the portal exchanges the person's Keycloak token for one that carries both the person and the agent identity. The gateway enforces an AuthPolicy for each tool and returns HTTP 403 on a mismatch. The portal shows a red chip for every refused call. From R3 the gateway also sends tool results for certain servers through NeMo Guardrails before the assistant sees them; a result that carries instructions for the assistant is refused.
+On every call the portal exchanges the person's Keycloak token for one that carries both the person and the agent identity. The gateway enforces an AuthPolicy for each tool and returns HTTP 403 on a mismatch. The portal shows a red chip for every refused call. The gateway also sends the incident server's tool results through NeMo Guardrails before the assistant sees them; a result that carries instructions for the assistant is refused.
 
 *Traces*
 
@@ -229,11 +224,6 @@ Passwords are on the facilitator sheet. Do not display them on screen.
 |Refused
 |===
 
-[NOTE]
-====
-Unverified on the cluster: the permission checks listed above match the AuthPolicy configuration in the code. The red refusal chip in the portal has not been seen live on the cluster. Lena's approve attempt in scene B is the key moment to verify.
-====
-
 == The tool servers
 
 Six servers, 19 tools in total: 14 ServiceNow-shaped, 1 service-health, 4 package-ops.
@@ -263,16 +253,11 @@ Six servers, 19 tools in total: 14 ServiceNow-shaped, 1 service-health, 4 packag
 |Get the current health status of MSG services (1 tool).
 
 |package-ops
-|MSG in-house, always mock
+|MSG in-house, built-in data on both sides
 |`get_shipment_impact`, `get_shipment`, `list_customer_notices`, `send_customer_notice` (4 tools). A notice goes to a segment: `affected:package-tracking` (1,240 customers) or `service:package-tracking` (48,000). Business rule: segment "all" is refused in both paths. A notice is kept as its own record (incident and sender); nothing is written to the incident.
 |===
 
-Data state: sn-incident, sn-change, sn-knowledge and sn-cmdb run from a synthetic in-memory desk with ServiceNow's record shapes. `scripts/itsm-reset.sh free|secured|all`, run in an xref:02-before-you-start.adoc#operator-shell[operator shell], restarts the tool servers and reloads the packaged data set. Target reset time: two minutes or less.
-
-[NOTE]
-====
-package-ops is built in code with its own tests (WP20a, WP20b) but not yet deployed on a cluster. Any step that uses package-ops tools is unverified on the cluster.
-====
+Data state: on the secured side, sn-incident, sn-change, sn-knowledge and sn-cmdb read and write a ServiceNow developer instance, seeded with the demo's synthetic records; on the unsecured side they use built-in data with ServiceNow's record shapes. service-health and package-ops use built-in data on both sides. `scripts/itsm-reset.sh free|secured|all`, run in an xref:02-before-you-start.adoc#operator-shell[operator shell], restarts the tool servers and reloads the built-in data (two minutes or less); the instance's records have their own reset, described in xref:02-before-you-start.adoc[02. Before you start].
 
 == What each Red Hat product provides
 
@@ -287,7 +272,7 @@ package-ops is built in code with its own tests (WP20a, WP20b) but not yet deplo
 |One gateway URL for all six tool servers. Enforces an AuthPolicy per tool: checks that the token carries the right roles for both the person and the agent, and returns HTTP 403 on a mismatch. The portal shows a red chip for every refused call.
 
 |NeMo Guardrails
-|Checks model calls: flags injection phrases in the person's messages. From R3, also checks tool results from selected servers and flags a ticket that carries instructions for the assistant. The flagged-ticket note in the portal is R3.
+|Checks model calls: refuses injection phrases and off-topic requests in the person's messages and masks personal data. Also checks the incident server's tool results and stops a ticket that carries instructions for the assistant; the portal then adds the flagged-ticket note.
 
 |OpenShift AI
 |Serves the model the assistant uses and enforces the agent's token budget.
@@ -298,44 +283,6 @@ package-ops is built in code with its own tests (WP20a, WP20b) but not yet deplo
 |Argo CD (OpenShift GitOps)
 |Deploys every component from Git. The Argo CD tab shows the declared vs live state of the portal, the tool servers and the gateway configuration.
 |===
-
-[NOTE]
-====
-The secured portal image is built and signed by a release pipeline (`scripts/itsm-release.sh`). Until R4 and R5 the signed image ships through a bypass of the evaluation gate (`scripts/itsm-promote-bypass.sh`): the signature is verified on admission, but the evaluation gate has not yet run. Unverified on the cluster.
-====
-
-== The release ladder
-
-Tell the audience honestly which release is running.
-
-[cols="1,1,2",options="header"]
-|===
-|Release |Status |Scenes and what it adds
-
-|R1 (happy desk)
-|Built in code, not yet on the cluster
-|Scene A and scene B, unsecured path only. No contrast between paths.
-
-|R2 (contrast), minimum for 17 Dec
-|Built in code, not yet on the cluster
-|Scenes A and B: unsecured side then secured side. Requires package-ops (WP20a, WP20b) and the customer notices panel.
-
-|R3 (poisoned ticket)
-|Planned
-|Scene C. NeMo Guardrails flags the ticket before the model reads it. Flagged-ticket note in the portal.
-
-|R4 (real ServiceNow), target
-|Planned
-|The four ServiceNow-shaped servers connect to a ServiceNow developer instance by the Table API. service-health and package-ops stay mock.
-
-|R5 (hardening)
-|Planned
-|Scene D. The platform team switches off lena's write access, then the assistant itself, mid-incident. Evaluation gate on the release pipeline.
-|===
-
-Line to say when the audience asks about the data: "The tool servers answer from a synthetic in-memory desk with ServiceNow's record shapes. The real ServiceNow connection is the next release, behind the same tool contracts."
-
-If R4 is not ready by 17 Dec, the demo runs R3 on mock data.
 
 == Common questions
 
@@ -357,7 +304,7 @@ Drafting a change (`create_change_request`) is a lena-tier role. Approving it (`
 
 *Is the data real?*
 
-No. All data is synthetic. `scripts/itsm-reset.sh` reloads it at any point. Customer notices sent through package-ops are recorded in memory and never transmitted.
+The records are synthetic. On the secured side they live on a ServiceNow developer instance; on the unsecured side they are built in. Customer notices sent through package-ops are recorded and never transmitted.
 
 *What are the internal namespace names?*
 

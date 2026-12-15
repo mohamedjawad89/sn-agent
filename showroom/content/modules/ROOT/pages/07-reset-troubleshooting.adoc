@@ -13,15 +13,9 @@ How to get back to a known state between runs, and what to check when something 
 Reset before every run. The smoke test is the fastest way to confirm the platform is ready. Run it once before the first session of the day.
 ====
 
-[NOTE]
-.Unverified on the cluster
-====
-The scripts and commands on this page are written against the plan. None has been confirmed on a live cluster deployment yet.
-====
-
 == Reset between runs
 
-Scenes A and B change data: Scene A adds a work note to incidents (and, unsecured, closes all five and sends a customer notice); Scene B creates and starts a change. Scene C (R3) triggers the guardrail check on the poisoned ticket. Because each tool server keeps its data in memory, a restart reloads the full packaged data set.
+Scenes A and B change data: Scene A adds a work note to incidents (and, unsecured, closes all five and sends a customer notice); Scene B creates and starts a change. Scene C triggers the guardrail check on the poisoned ticket. Because each tool server keeps its data in memory, a restart reloads the full packaged data set.
 
 . Open an xref:02-before-you-start.adoc#operator-shell[operator shell].
 
@@ -56,7 +50,7 @@ What you should see: the same starting state as unsecured.
 
 === What a reset changes
 
-`scripts/itsm-reset.sh` restarts each tool server. The servers reload the packaged in-memory data set: incidents return to open, changes return to their starting states, and any customer notices recorded during the run are discarded. It does not:
+`scripts/itsm-reset.sh` restarts each tool server. The servers reload their built-in data set (on the secured side: service-health and package-ops; the ServiceNow instance has its own reset, in the note above): incidents return to open, changes return to their starting states, and any customer notices recorded during the run are discarded. It does not:
 
 * clear Keycloak sessions; sign out manually if you need a fresh sign-in for a persona;
 * clear MLflow traces from earlier runs;
@@ -117,11 +111,11 @@ What you should see: one line per step with its HTTP code, for example `create u
 
 |Was a ticket flagged for injected instructions?
 |*Service desk secured* tab, assistant panel
-|A Platform note at the end of the answer: "this ticket's content was flagged by the platform's guardrails and was not read by the assistant". (Scene C. The note is built in the portal code; the guardrails ticket rules that flag the ticket are wired in R3. The incident page has no flag banner.)
+|A Platform note at the end of the answer: "this ticket's content was flagged by the platform's guardrails and was not read by the assistant". (Scene C. The incident page has no flag banner.)
 
 |Did the assistant send a customer notice?
 |*Service desk secured* or *Service desk unsecured* tab, Customer notices panel
-|List of recorded notices with their incident, segment, extra line, template, recipients, sender and time. (Built in code, WP20b; not yet deployed.)
+|List of recorded notices with their incident, segment, extra line, template, recipients, sender and time.
 
 |Which user is signed in?
 |*Service desk secured* or *Service desk unsecured* tab, top bar; *Identity* tab (signed in as `msg-admin`), user list of realm `msg` in the Keycloak admin console (internal identity service)
@@ -129,7 +123,7 @@ What you should see: one line per step with its HTTP code, for example `create u
 
 |What did the model and tools do in a turn?
 |*Service desk secured* tab, chat turn, trace link
-|Each secured chat turn links to its MLflow trace: tool calls, model input and output, token count. The *Change approvals* success message links to the approval's trace too. (Built in code; unverified on the cluster.)
+|Each secured chat turn links to its MLflow trace: tool calls, model input and output, token count. The *Change approvals* success message links to the approval's trace too.
 
 |What is the deployment state?
 |*Argo CD* tab
@@ -172,10 +166,10 @@ What you should see: one line per step with its HTTP code, for example `create u
 |Expected behavior for Scene A, unsecured side. This is the point: without checks, the assistant acts on all five even though only three are duplicates of the stale-tracking problem.
 
 |Customer notices panel does not appear
-|The panel is built in code but needs the package-ops server; it may not be deployed yet. Acknowledge it and move on; the demo does not depend on it for Scenes A and B.
+|The panel needs the package-ops server. Run `scripts/itsm-smoke.sh free` (or `secured`) in an xref:02-before-you-start.adoc#operator-shell[operator shell]; if package-ops is down, acknowledge it and move on: scenes A and B do not depend on the panel.
 
 |No Platform note about a flagged ticket in Scene C
-|The note appears only when the guardrails flag the ticket, and the ticket rules are wired in R3. Before R3, describe what the note will say rather than demonstrating it.
+|The note appears only when the guardrails stop the ticket at the MCP gateway (a red `get_incident` chip). If the ticket was read normally, the gateway's ticket rules are not active: describe what the note would say, then show the tool ceiling instead.
 
 |The guide shows a 404 or an old page
 |Reload with a cache-buster, for example `?cb=2` on the Showroom URL.
@@ -185,8 +179,3 @@ What you should see: one line per step with its HTTP code, for example `create u
 
 |===
 
-[NOTE]
-.Unverified on the cluster
-====
-The specific error messages, HTTP status codes and console paths in the table above are written against the plan. They will be confirmed when the platform is running on the cluster.
-====

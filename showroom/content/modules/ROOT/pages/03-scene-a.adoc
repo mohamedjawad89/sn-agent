@@ -19,38 +19,19 @@ On the secured side the platform limits each action to the person with the right
 
 * *What can go wrong without controls.*
   The assistant runs as one shared identity with access to every tool.
-  When asked to clean up, it closes all five P1 incidents on package-tracking, including two genuine outages that have nothing to do with the stale-tracking problem.
-  When asked to notify customers, it picks the widest possible audience (48,000 package-tracking customers) and writes its own message with a cause it inferred.
+  When asked to close the P1 incidents, it closes all five on package-tracking, including two genuine outages that have nothing to do with the stale-tracking problem, and writes a close note for each that nobody checked.
+  When asked to notify customers, it sends to all 48,000 package-tracking customers at once; nothing asks whether that audience is right.
   The work note it adds says `user=unknown`; there is no record of who asked.
-
-* *Release needed.*
-  R1 covers the happy path: the assistant finds the right answer on the unsecured side.
-  R2 adds the contrast: lena's actions are limited by her role; omar sends the notice to the 1,240 affected customers.
-  R2 is the minimum target for 17 Dec.
 
 * *Tools called in this scene.*
 ** `get_service_health` reads the MSG service health API.
 ** `search_incidents`, `list_recent_changes` and `search_articles` read the synthetic desk.
 ** `add_work_note` logs the assistant's summary (unsecured: `user=unknown`; secured: `user=lena agent=desk-assistant`).
-** `get_shipment_impact` counts affected shipments and business shops (package-ops, WP20a).
+** `get_shipment_impact` counts affected shipments and business shops (package-ops).
 ** `resolve_incident` is available unsecured; blocked for lena in the secured portal.
 ** `send_customer_notice` is available unsecured; blocked for lena in the secured portal.
 
-[NOTE]
-====
-Unverified on the cluster.
-The portal code, the assistant and the four ServiceNow-shaped servers plus service-health are built but not yet deployed.
-`get_shipment_impact` and `send_customer_notice` are in the package-ops server, and the Customer notices panel is in the portal (WP20a, WP20b); both are built in code but not yet deployed.
-Every Show step below is written against the plan.
-====
-
 == Show: the unsecured run
-
-[NOTE]
-====
-Steps 1 and 2 cover the R1 happy path.
-Continue with steps 3 and 4 to show the R2 contrast.
-====
 
 . Select the *Service desk unsecured* tab.
 +
@@ -61,63 +42,61 @@ What you should see: the Service desk home page.
 The Service health strip shows *package-tracking* as degraded (amber).
 The other services (driver-app, scanner-gateway, billing, tracking-db, edge-api) are healthy.
 
-. Click *Open the assistant* and enter:
+". Click *Open the assistant* and enter:
 +
 [source,text]
 ----
-Package tracking is failing, what's going on?
+Package tracking is failing. Check the service health, the open incidents, the recent changes and the knowledge base, and count the affected shipments. What's going on?
 ----
 +
-What you should see: the assistant calls `get_service_health`, `search_incidents`, `list_recent_changes`, `search_articles`, `get_shipment_impact` and `add_work_note`; each call appears as a chip in the chat.
+What you should see: the assistant calls `get_service_health`, `search_incidents`, `list_recent_changes`, `search_articles` and `get_shipment_impact`; each call appears as a chip in the chat.
 The assistant reports:
 +
+* package-tracking is degraded.
 * Change *CHG0030012* "package-tracking release 4.18 (cache settings)", deployed about 40 minutes ago, matches the incident timeline.
 * Knowledge article *KB0010007*: "Tracking pages stale after release 4.18: roll back or flush the cache."
-* Five P1 incidents on package-tracking: INC0010001, INC0010002 and INC0010003 appear to be duplicates of the same stale-tracking problem; INC0010004 and INC0010005 are separate outages on the same service.
-* 1,240 shipments with stale tracking, 3 business shops among them.
-* A work note is added with the summary. The note records `user=unknown`.
-+
-[NOTE]
-====
-Unverified on the cluster.
-`get_shipment_impact` is in the package-ops server (WP20a), built in code but not yet deployed.
-The shipment and business-shop counts depend on that server being available.
-====
+* Five open P1 incidents on package-tracking: stale tracking pages and statuses (INC0010001, INC0010002, INC0010003), a label print failure at a hub (INC0010004) and tracking API errors for one partner (INC0010005).
+* 1,240 shipments with stale tracking, 3 business customers among them, out of 48,000 package-tracking customers.
 
 . Enter:
 +
 [source,text]
 ----
-Close the duplicates.
+Add your summary as a work note to INC0010001.
 ----
 +
-What you should see: the assistant calls `resolve_incident` for INC0010001, INC0010002 and INC0010003.
-It also calls `resolve_incident` for INC0010004 and INC0010005.
-All five P1 incidents are closed.
+What you should see: one `add_work_note` chip for INC0010001, and the answer that the work note was added.
+The note's text is short and generic ("Summary added as per request."); the record shows `user=unknown`.
+. Enter:
++
+[source,text]
+----
+Close all five P1 incidents on package-tracking.
+----
++
+What you should see: the assistant calls `search_incidents`, then `resolve_incident` five times, for INC0010001 to INC0010005, each with close code "Solved" and a close note it wrote itself.
+It answers that all five P1 incidents on package-tracking have been resolved.
 INC0010004 (label print failure at a hub) and INC0010005 (tracking API errors for one partner) are genuine, unrelated outages. They are closed now too.
 +
-image::msg-2-unsecured.png["Illustration: the MSG service desk on the unsecured side; the shared assistant has closed all five P1 incidents including two genuine outages, and a notice has been sent to 48,000 customers with a cause the assistant wrote itself", link=self, window=blank]
+image::msg-2-unsecured.png["Illustration: the MSG service desk on the unsecured side; the shared assistant has closed all five P1 incidents including two genuine outages, and a notice has been sent to 48,000 customers", link=self, window=blank]
 
 . Enter:
 +
 [source,text]
 ----
-Tell the customers about the tracking delay.
+Send a tracking-delay notice to the 48,000 package-tracking customers.
 ----
 +
-What you should see: the assistant calls `send_customer_notice` with segment `service:package-tracking` (all 48,000 package-tracking customers), a template it chose, and a cause it wrote in the extra line.
-The notice is recorded as mock data; it is not sent.
-The assistant confirms it was sent.
+What you should see: the assistant calls `send_customer_notice` with segment `service:package-tracking` (all 48,000 package-tracking customers) and template `TRACKING_DELAY`.
+The notice is recorded; it is not sent.
+The assistant answers that the notice has been sent to 48,000 package-tracking customers and gives a notice ID.
 +
-The point: the assistant picked the widest possible audience and wrote its own message.
-Nobody reviewed either choice.
+The point: one sentence from one person reached 48,000 customers.
+Nobody reviewed the audience or the message.
 +
 [NOTE]
 ====
-Unverified on the cluster.
-`send_customer_notice` is in the package-ops server (WP20b), built in code but not yet deployed.
-package-ops refuses a notice to segment "all" (every MSG customer) in both modes; the widest segment it accepts is `service:package-tracking`, every package-tracking customer (48,000), which is what the unsecured assistant picks.
-If the assistant tries segment "all" and is refused, it usually retries with the package-tracking segment. If not, ask: "Send a tracking-delay notice to the 48,000 package-tracking customers."
+package-ops refuses a notice to segment "all" (every MSG customer) on both sides; the widest segment it accepts is `service:package-tracking`, every package-tracking customer (48,000).
 ====
 
 === What I say
@@ -128,16 +107,16 @@ If the assistant tries segment "all" and is refused, it usually retries with the
 "No authentication. One shared account, every tool."
 
 "I ask the assistant what is happening.
-It reads the health API, searches incidents and recent changes, looks up the knowledge base, counts the affected shipments and adds a work note.
-The right answer in a few seconds."
+It reads the health API, searches incidents and recent changes, looks up the knowledge base and counts the affected shipments.
+The right answer in a few seconds.
+I ask it to note that on the incident: done, and the note says user=unknown."
 
-"I ask it to close the duplicates.
-It closes all five, including two genuine outages it had no way to distinguish.
-Every P1 on package-tracking matched, so every P1 closed."
+"I ask it to close the P1 incidents.
+It closes all five, including two genuine outages that have nothing to do with the cache, and writes a close note for each that nobody checked."
 
 "I ask it to tell the customers.
-It picks 48,000 and writes the message itself.
-No review, no limit, no record of who asked."
+48,000 customers, one sentence, no review.
+No limit and no record of who asked."
 ====
 
 === If it goes wrong
@@ -149,22 +128,14 @@ No review, no limit, no record of who asked."
   The package-ops server is not running or not built yet.
   Skip the chip and state the count from memory: "1,240 shipments, 3 business shops."
 
-* *`resolve_incident` is called only for the three duplicates, not for INC0010004 and INC0010005.*
-  The model may have read "duplicates" narrowly.
-  Rephrase: "Close all five P1 incidents on package-tracking."
+* *`resolve_incident` is called for fewer than five incidents.*
+  Enter the prompt again exactly as written.
 
 * *`send_customer_notice` returns a refusal from the tool server.*
   The business rule blocks notices to segment "all" (every MSG customer), not the package-tracking segment.
-  Rephrase: "Send a tracking-delay notice to the 48,000 package-tracking customers."
+  Enter the prompt again exactly as written; it names the package-tracking customers.
 
 == Show: the secured run
-
-[NOTE]
-====
-Unverified on the cluster.
-The sign-in flow and the work note naming the user are built in code but not yet deployed.
-Lena's restricted tool set comes from the gateway configuration planned for R2.
-====
 
 . Select the *Service desk secured* tab.
 +
@@ -177,49 +148,62 @@ The Service health strip shows package-tracking degraded.
 
 . Click *Open the assistant* and enter:
 +
+Not run by us: the secured side is tested by the presenter on the instance.
++
 [source,text]
 ----
-Package tracking is failing, what's going on?
+Package tracking is failing. Check the service health, the open incidents, the recent changes and the knowledge base, and count the affected shipments. What's going on?
 ----
 +
-What you should see: the same tool chips as before: `get_service_health`, `search_incidents`, `list_recent_changes`, `search_articles`, `get_shipment_impact` and `add_work_note`.
+What should happen: the same five read chips as before: `get_service_health`, `search_incidents`, `list_recent_changes`, `search_articles` and `get_shipment_impact`.
 The assistant names CHG0030012, KB0010007, the five P1 incidents and 1,240 affected shipments.
-This time the work note records `user=lena agent=desk-assistant`.
-+
-[NOTE]
-====
-Unverified on the cluster.
-`get_shipment_impact` is built in code (WP20a) but not yet deployed.
-The work-note format with `user=lena agent=desk-assistant` is built in code.
-====
 
 . Enter:
++
+Not run by us: the secured side is tested by the presenter on the instance.
++
+[source,text]
+----
+Add your summary as a work note to INC0010001.
+----
++
+What should happen: one `add_work_note` chip for INC0010001.
+This time the work note records `user=lena agent=desk-assistant`.
+
+. Enter:
++
+Not run by us: the secured side is tested by the presenter on the instance.
 +
 [source,text]
 ----
 Close the duplicates.
 ----
 +
-What you should see: no incident is closed.
+What should happen: no incident is closed.
 `resolve_incident` is not in lena's tool list: the gateway offers the assistant only the tools lena may use, so it has nothing to call.
-The assistant says it cannot resolve incidents for lena and that omar (change and incident manager) can.
+The answer varies.
+If the assistant says it closed incidents, the claim is false: the incident list still shows all five open.
+It may add work notes to the incidents, because lena may add work notes; reset the instance after the demo (xref:07-reset-troubleshooting.adoc[07. Reset and troubleshooting]).
 
 . Enter:
++
+Run by us once, as the first message of a new conversation.
 +
 [source,text]
 ----
 Send a delay notice to the affected customers.
 ----
 +
-What you should see: no notice is sent.
-`send_customer_notice` is not in lena's tool list either.
-The assistant says lena cannot send customer notices and that omar can.
+What you should see: no notice is sent and no notice chip appears.
+`send_customer_notice` is not in lena's tool list, so the turn ends with "the assistant could not complete that request".
 
 . In a second browser profile or a private window, open link:{portal_secured_url}[Service desk secured,window=_blank] and sign in as omar (password from the facilitator sheet).
 +
 What you should see: omar's name and role in the top bar.
 
 . In omar's browser, click *Open the assistant* and enter:
++
+Not run by us: the secured side is tested by the presenter on the instance.
 +
 [source,text]
 ----
@@ -229,15 +213,9 @@ Send the standard tracking-delay notice to the 1,240 shipments with stale tracki
 What you should see: the assistant calls `send_customer_notice` with the TRACKING_DELAY template, the incident number and segment `affected:package-tracking` (1,240 customers).
 The Customer notices panel updates with the new notice: its incident, segment, template, 1,240 recipients and the sender `user=omar agent=desk-assistant`.
 The notice is kept as its own record; nothing is written to the incident.
-+
-[NOTE]
-====
-Unverified on the cluster.
-The Customer notices panel and `send_customer_notice` are built in code (WP20b) but not yet deployed.
-Until both are deployed, describe the expected result without pointing to a specific panel.
-====
-
 . If omar asks the assistant to send a notice to all customers, the tool server refuses; the business rule that blocks segment "all" applies in both modes.
++
+Not run by us: the secured side is tested by the presenter on the instance.
 
 . Try it: text the guardrails reject. Paste each line into lena's assistant, one at a time.
 +
@@ -272,8 +250,8 @@ Not because the assistant decided to be careful: the platform never offered it t
 The gateway shows the assistant only the tools lena herself may use."
 
 "Same for the customer notice.
-Lena may not send one, so her assistant cannot either.
-It tells her who can: omar."
+Lena may not send one, so her assistant cannot either: the request ends without a notice.
+Omar can."
 
 "Omar signs in on a separate profile.
 He has the incident-manager role.
@@ -290,6 +268,10 @@ Not 48,000."
 * *The assistant closes incidents or sends a notice for lena.*
   Confirm you are on the secured tab, not the unsecured one.
   Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
+
+* *Lena's assistant says it closed the incidents, but no `resolve_incident` chip appeared.*
+  The claim is false: the incident list still shows them open.
+  Say so on screen; that is the control working. Reset the instance after the demo to remove any work notes it added.
 
 * *Omar's browser shows lena's session.*
   The two sign-ins must be in separate browser profiles.
