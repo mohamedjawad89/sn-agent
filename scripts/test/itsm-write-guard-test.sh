@@ -249,7 +249,7 @@ for w in "${SCEN[@]}"; do writer servicenow none $w -- "${SN_ALL[@]}"; done     
 fakeenv servicenow
 out=$(cd "$T/repo" && env "${ENVV[@]}" ITSM_SMOKE_WRITE=yes "${SN_ALL[@]}" RESET_LEFT=chg:CHG0030014 bash scripts/itsm-smoke.sh secured 2>&1); rc=$?
 if [ $rc = 0 ] && [ "$(grep '^RESET' "$LOG")" = "RESET --servicenow" ] && ! grep -q '^FAIL' <<<"$out" \
-   && grep -q '^LEFT TO THE ADMIN SCRIPT: the reset of chg:CHG0030014 (state and approval): itsm-seed.sh --admin-script' <<<"$out" \
+   && grep -q '^LEFT TO THE ADMIN SCRIPT: the reset of chg:CHG0030014 (state and approval): now the admin script (itsm-seed.sh --admin-script), then itsm-seed.sh --verify' <<<"$out" \
    && [ "$(tail -1 <<<"$out")" = "SMOKE PASSED (secured; change reset left to the admin script: chg:CHG0030014)" ]; then
   ok "smoke on servicenow, change left to the admin script: not FAIL, named, verdict says so"
 else bad "smoke on servicenow, change left: rc=$rc"; tail -6 <<<"$out" | sed 's/^/       /'; fi

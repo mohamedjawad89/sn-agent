@@ -61,7 +61,7 @@ cleanup() {
     printf '%s\n' "$out"
     [ $rc = 0 ] || { echo "FAIL reset of the secured side ($ITSM_RESET_STORE)"; fail=1; }
     left=$(printf '%s\n' "$out" | sed -n 's/^LEFT TO THE ADMIN SCRIPT: *//p')
-    [ -z "$left" ] || echo "LEFT TO THE ADMIN SCRIPT: the reset of $left (state and approval): itsm-seed.sh --admin-script, then itsm-reset.sh --servicenow"
+    [ -z "$left" ] || echo "LEFT TO THE ADMIN SCRIPT: the reset of $left (state and approval): now the admin script (itsm-seed.sh --admin-script), then itsm-seed.sh --verify"
     return 0
   fi
   [ "$approved" = 1 ] || return 0

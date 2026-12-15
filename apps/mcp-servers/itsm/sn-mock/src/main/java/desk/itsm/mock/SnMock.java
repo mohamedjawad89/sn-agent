@@ -205,6 +205,7 @@ public final class SnMock implements AutoCloseable {
         openFirst = on;
     }
 
+    /** On: number prefixes and new-change defaults on POST, the change model's state steps, and a closed incident (7) refuses any update (403 ACL), as on an instance. */
     public synchronized void instanceLike(boolean on) {
         instanceLike = on;
     }
@@ -438,6 +439,10 @@ public final class SnMock implements AutoCloseable {
                         && !stepAllowed(r.path("state").asText(""), body.path("state").asText(""))) {
                     send(ex, 403, error("Operation Failed: Operation against file change_request was aborted by Business Rule"
                             + " Change Model: Check State Transition"));
+                    return;
+                }
+                if (instanceLike && "incident".equals(table) && "7".equals(r.path("state").asText(""))) {
+                    send(ex, 403, error("Operation Failed: ACL Exception Update Failed due to security constraints"));
                     return;
                 }
                 if (noDelete && cancelRefused(table, r, body)) {

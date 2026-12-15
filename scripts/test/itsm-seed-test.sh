@@ -120,8 +120,8 @@ check "state after reset equals seed, but for CHG0030014's state and approval (n
 check "CHG0030014 keeps the take's state and approval, the reset says so and names it alone" eq \
   "$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | "\(.state) \(.approval)"'):$(grep -c '^changes: state and approval not sent' "$W/reset.out"):$(grep '^LEFT TO THE ADMIN SCRIPT:' "$W/reset.out")" \
   "-2 approved:1:LEFT TO THE ADMIN SCRIPT: chg:CHG0030014"
-check "a reset note on each of the 30 seeded incidents and changes" eq \
-  "$(snap sys_journal_field | jq '[.[] | select(.value == "reset to the seed state by itsm-reset.sh")] | length')" 30
+check "a reset note on each of the 30 seeded incidents and changes but the closed INC0010012 (not sent, named)" eq \
+  "$(snap sys_journal_field | jq '[.[] | select(.value == "reset to the seed state by itsm-reset.sh")] | length'):$(grep -c '^inc:INC0010012: closed, as in the seed: not sent' "$W/reset.out")" "29:1"
 check "the added approval row is cancelled, not deleted" eq \
   "$(snap sysapproval_approver | jq -r '[.[] | select(.state == "cancelled")] | length'):$(count sysapproval_approver)" "1:8"
 check "times re-anchored: CHG0030012 started within the last hour" eq \
@@ -471,17 +471,25 @@ check "the on-stage change: CHG0030014 once, in Assess (-3), approval requested 
 admin_run "$W/m3-again.out" DRY=false
 check "running the admin script again changes nothing" eq "$(jq -c . "$W/m3/updates.json"):$(grep -c '^done: 0 of ' "$W/m3-again.out")" "{}:1"
 # reset between takes: a take moves the on-stage change one step on (the change model allows it), the reset cannot
-# move it back over REST; the admin script does, then itsm-reset.sh --servicenow puts back the rest with no state jump
+# move it back over REST and an update with the rules on may recompute its approval; so itsm-reset.sh --servicenow
+# first, then the admin script, then --verify. The closed incident refuses any update (ACL): the reset does not send it
 c14="$(sysid change_request CHG0030014)"
 check "a take moves CHG0030014 from Assess on, and REST cannot move it back (the change model)" eq \
   "$(api PATCH "change_request/$c14" '{"state":"-2"}'):$(api PATCH "change_request/$c14" '{"state":"-3"}')" "200:403"
-admin_run "$W/m3-reset-admin.out" DRY=false
+i12="$(sysid incident INC0010012)"
+check "the closed incident INC0010012 refuses any update on the instance-like mock (403 ACL)" eq \
+  "$(snap incident | jq -r '.[] | select(.number == "INC0010012") | .state'):$(api PATCH "incident/$i12" '{"short_description":"x"}')" "7:403"
+reqr="$(ctl requests | jq length)"
 "$ROOT/scripts/itsm-reset.sh" --servicenow > "$W/m3-reset.out" 2>&1 && rc=0 || rc=1
+check "the reset: exit 0, the closed incident named and not sent (no PATCH to it), no ACL refusal" eq \
+  "$rc:$(grep -c '^inc:INC0010012: closed, as in the seed: not sent' "$W/m3-reset.out"):$(grep -c '1 closed incident(s) not sent' "$W/m3-reset.out"):$(ctl requests | jq --argjson n "$reqr" --arg i "$i12" '[.[$n:][] | select(startswith("PATCH /api/now/table/incident/" + $i))] | length'):$(grep -c 'ACL Exception' "$W/m3-reset.out" || true)" \
+  "0:1:1:0:0"
+admin_run "$W/m3-reset-admin.out" DRY=false
 if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify3.out" 2>&1; then rc2=0; else rc2=1; fi
-check "reset between takes: admin script, then itsm-reset.sh --servicenow, then --verify: CHG0030014 back in Assess" eq \
-  "$(grep -c '^set chg:CHG0030014 .*state: -2 -> -3' "$W/m3-reset-admin.out"):$rc:$(grep -c 'Check State Transition' "$W/m3-reset.out" || true):$rc2:$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | .state'):$(grep -c '^LEFT TO THE ADMIN SCRIPT' "$W/m3-reset.out" || true)" \
-  "1:0:0:0:-3:0"
-# the other order: the reset alone after a take sends no change state (no refusal), names the change, and leaves it
+check "reset between takes: itsm-reset.sh --servicenow, then the admin script, then --verify: CHG0030014 back in Assess, VERIFIED" eq \
+  "$(grep -c '^LEFT TO THE ADMIN SCRIPT: chg:CHG0030014' "$W/m3-reset.out"):$(grep -c '^set chg:CHG0030014 .*state: -2 -> -3' "$W/m3-reset-admin.out"):$rc2:$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | "\(.state) \(.approval)"')" \
+  "1:1:0:-3 requested"
+# a second take: the reset alone sends no change state (no refusal), names the change, and leaves it
 check "a take moves CHG0030014 on again" eq "$(api PATCH "change_request/$c14" '{"state":"-2"}')" 200
 "$ROOT/scripts/itsm-reset.sh" --servicenow > "$W/m3-reset-alone.out" 2>&1 && rc=0 || rc=1
 check "the reset alone on the change-model mock: exit 0, no Check State Transition, CHG0030014 left to the admin script" eq \

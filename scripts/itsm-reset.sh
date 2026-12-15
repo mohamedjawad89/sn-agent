@@ -8,8 +8,10 @@
 #        during a run are cancelled. A record no longer tagged ITSM_TAG is left alone, and so are the approval
 #        rows of such a change. Refused after itsm-cleanup.sh (seed again instead). Same environment as itsm-seed.sh.
 #        A change's state and approval are not sent: an instance's change model refuses a step back (403 Check State
-#        Transition), so the admin script (itsm-seed.sh --admin-script, run before this) resets those; the changes
-#        that still differ from the seed are listed on a line "LEFT TO THE ADMIN SCRIPT: <keys>".
+#        Transition), and an update with the rules on may recompute a change's approval; so the admin script
+#        (itsm-seed.sh --admin-script, run AFTER this, then itsm-seed.sh --verify) resets those; the changes that
+#        differ from the seed are listed on a line "LEFT TO THE ADMIN SCRIPT: <keys>". A closed incident that is
+#        still closed is not sent (an instance's ACL refuses updates to a closed incident).
 set -euo pipefail
 
 reset_servicenow() {
@@ -26,15 +28,22 @@ reset_servicenow() {
   jq -c '[.records[] | {(.key): .sys_id}] | add + $r[0]' --slurpfile r "$SN_WORK/refs.json" "$MANIFEST" > "$SN_WORK/refs.tmp"
   mv "$SN_WORK/refs.tmp" "$SN_WORK/refs.json"
   sn_plan > "$SN_WORK/plan.jsonl"
-  local rec table key id status line patched=0 skipped=0 approvals=0 extra=0 left=""
+  local rec table key id status line patched=0 skipped=0 closed=0 approvals=0 extra=0 left=""
+  local CLOSED; CLOSED="$(jq -r '.incident_state.closed' <<<"$(sn_maps)")"
   : > "$SN_WORK/checked"   # keys of the changes that passed the tag check; only their approval rows are reset
   while IFS= read -r rec; do
     table="$(jq -r .table <<<"$rec")"; key="$(jq -r .key <<<"$rec")"; id="$(jq -r .sys_id <<<"$rec")"
-    status="$(sn GET "$table/$id?sysparm_fields=correlation_id")"
+    status="$(sn GET "$table/$id?sysparm_fields=correlation_id,state")"
     if [ "$status" = 404 ]; then warn "$key: gone, skipped"; skipped=$((skipped + 1)); continue; fi
     [ "$status" = 200 ] || die "$key: read failed (status $status)$(sn_reason)"
     if [ "$(jq -r '.result.correlation_id' "$SN_WORK/resp")" != "$TAG" ]; then
       warn "$key: no longer tagged $TAG, left alone"; skipped=$((skipped + 1)); continue
+    fi
+    # a closed incident that is still closed is not sent: no tool closes or reopens one, and an instance's ACL
+    # refuses any update to a closed incident (403 ACL Exception Update Failed)
+    if [ "$table" = incident ] && [ "$(jq -r '.result.state' "$SN_WORK/resp")" = "$CLOSED" ] \
+       && [ "$(jq -r --arg k "$key" '.records[] | select(.key == $k) | .seed.state' "$MANIFEST")" = "$CLOSED" ]; then
+      echo "$key: closed, as in the seed: not sent"; closed=$((closed + 1)); continue
     fi
     : > "$SN_WORK/body.json"
     jq -c --arg k "$key" 'select(.key == $k)' "$SN_WORK/plan.jsonl" | while IFS= read -r line; do
@@ -77,9 +86,9 @@ reset_servicenow() {
     status="$(sn PATCH "sysapproval_approver/$id" "$SN_WORK/appr.json")"
     if [ "$status" = 200 ]; then approvals=$((approvals + 1)); else warn "$(jq -r .key <<<"$rec"): status $status$(sn_reason)"; fi
   done < <(jq -c '.records[] | select(.table == "sysapproval_approver")' "$MANIFEST")
-  echo "reset: $patched records, $approvals approval rows, $extra added approval rows cancelled, $skipped skipped," \
-    "in $(( $(date +%s) - start )) s"
-  echo "changes: state and approval not sent (the change model refuses a step back); the admin script resets them"
+  echo "reset: $patched records, $closed closed incident(s) not sent, $approvals approval rows," \
+    "$extra added approval rows cancelled, $skipped skipped, in $(( $(date +%s) - start )) s"
+  echo "changes: state and approval not sent (the change model refuses a step back); the admin script, run after this, resets them"
   if [ -n "$left" ]; then echo "LEFT TO THE ADMIN SCRIPT:$left"; fi
 }
 
