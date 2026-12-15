@@ -2,7 +2,10 @@
 // from sn-mock, with a small GlideRecord stand-in (get, getValue, setValue, addQuery, query, next, getUniqueValue,
 // update, setWorkflow, autoSysFields) and gs.print. Writes the updates it made, per table, as
 // {"<table>": [{"sys_id": ..., "fields": {...}}]} to the file named by the third argument; the test posts them to
-// the mock's admin control. Options: DRY=false|true overrides the script's DRY; ALSO_UNTAGGED=<id,...>.
+// the mock's admin control, in the order made. As an instance with a unique number per table: an update() that would
+// give a record a number another record of its table holds is refused (returns null, nothing written); a successful
+// one returns the sys_id. Options: DRY=false|true overrides the script's DRY; ALSO_UNTAGGED=<id,...>;
+// FAIL_UPDATE_AT=<n> refuses the n-th update() of the run (1-based), as an instance rule might.
 // Usage: node sn-background-script.js <script.js> <tables.json> <updates.json>
 'use strict';
 const fs = require('fs');
@@ -10,6 +13,7 @@ const vm = require('vm');
 const [script, tablesFile, outFile] = process.argv.slice(2);
 const tables = JSON.parse(fs.readFileSync(tablesFile, 'utf8')); // {"<table>": [record, ...]}
 const updates = {};
+let nUpdates = 0;
 
 class GlideRecord {
   constructor(table) { this.t = table; this.rows = tables[table] || []; this.qs = []; this.res = []; this.i = -1; this.cur = null; }
@@ -24,9 +28,14 @@ class GlideRecord {
   autoSysFields(on) { if (on === false) this.autoOff = true; }
   update() {
     if (this.t !== 'sys_number_counter' && !(this.wfOff && this.autoOff)) throw new Error('update without setWorkflow(false) and autoSysFields(false)');
-    Object.assign(this.cur, this.pending);
-    (updates[this.t] = updates[this.t] || []).push({ sys_id: this.cur.sys_id, fields: this.pending });
+    nUpdates++;
+    const p = this.pending;
     this.pending = {};
+    if (String(nUpdates) === process.env.FAIL_UPDATE_AT) return null;
+    if ('number' in p && this.rows.some(r => r !== this.cur && String(r.number ?? '') === p.number)) return null;
+    Object.assign(this.cur, p);
+    (updates[this.t] = updates[this.t] || []).push({ sys_id: this.cur.sys_id, fields: p });
+    return this.cur.sys_id;
   }
 }
 

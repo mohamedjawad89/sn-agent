@@ -431,8 +431,12 @@ seed_expected() {
 # --admin-script: prints a background script (System Definition > Scripts - Background, run by an admin) that sets
 # the data set's numbers and states on the manifest's records by sys_id, past the change model and the number
 # counter (setWorkflow(false), autoSysFields(false)). Offline: reads only the manifest. DRY is true at the top: it
-# only prints old -> new. It changes nothing if any record is missing, untagged (unless listed in ALSO_UNTAGGED),
-# outside its knowledge base or change, or if a target number is held by a record outside the manifest.
+# only prints the plan. It changes nothing if any record is missing, an incident or change is untagged (unless listed
+# in ALSO_UNTAGGED), an article is outside its knowledge base (checked only when the seed had SN_KB_BASE), a row is
+# outside its change, or a target number is held by a record outside the manifest. Numbers move in two phases, so
+# chains and swaps among the demo records cannot collide: first every record whose number changes takes a temporary
+# number (DEMOTMP-<its target>), then every record gets its final fields. Each update() is checked and the record
+# read back; the first failure stops the script, which prints what was done and not done. A re-run finishes it.
 seed_admin_script() {
   [ -e "$MANIFEST" ] || die "no manifest at $MANIFEST"
   local data max
@@ -451,10 +455,11 @@ var ALSO_UNTAGGED = [];
 var TAG = $(jq -n --arg t "$TAG" '$t');
 var MAX = $max;
 var DATA = $data;
+var TMP = 'DEMOTMP-';
 EOF
   cat <<'EOF'
 (function () {
-  var ids = {}, problems = [], i, d, gr, q, k, f, diff, changed = 0, c, cur;
+  var ids = {}, problems = [], i, d, gr, q, k, f, diff, changed = 0, moved = 0, c, cur, seen, why, moves = [], sets = [];
   for (i = 0; i < DATA.length; i++) { ids[DATA[i].table + ':' + DATA[i].sys_id] = true; }
   for (i = 0; i < DATA.length; i++) {
     d = DATA[i];
@@ -479,11 +484,29 @@ EOF
       }
     }
   }
+  // two records of one table may not share a target number; a temporary number held outside the manifest stops too
+  seen = {};
+  for (i = 0; i < DATA.length; i++) {
+    d = DATA[i];
+    if (!d.fields.number) { continue; }
+    k = d.table + ':' + d.fields.number;
+    if (seen[k]) { problems.push(d.key + ': target number ' + d.fields.number + ' is also the target of ' + seen[k]); }
+    seen[k] = d.key;
+    q = new GlideRecord(d.table);
+    q.addQuery('number', TMP + d.fields.number);
+    q.query();
+    while (q.next()) {
+      if (!ids[d.table + ':' + q.getUniqueValue()]) {
+        problems.push(d.key + ': temporary number ' + TMP + d.fields.number + ' is held by ' + d.table + ' ' + q.getUniqueValue() + ', not a demo record');
+      }
+    }
+  }
   if (problems.length) {
     gs.print('NOTHING CHANGED: ' + problems.length + ' problem(s)');
     for (i = 0; i < problems.length; i++) { gs.print('  ' + problems[i]); }
     return;
   }
+  // the plan: phase 1 moves, phase 2 sets (the same plan is printed with DRY)
   for (i = 0; i < DATA.length; i++) {
     d = DATA[i];
     gr = new GlideRecord(d.table);
@@ -493,13 +516,48 @@ EOF
       if (String(gr.getValue(f) || '') != String(d.fields[f])) { diff.push(f + ': ' + gr.getValue(f) + ' -> ' + d.fields[f]); }
     }
     if (!diff.length) { continue; }
-    changed++;
-    gs.print((DRY ? 'would set ' : 'set ') + d.key + ' (' + d.table + ' ' + d.sys_id + '): ' + diff.join(', '));
+    cur = String(gr.getValue('number') || '');
+    if (d.fields.number && cur != d.fields.number && cur != TMP + d.fields.number) { moves.push({d: d, from: cur}); }
+    sets.push({d: d, diff: diff});
+  }
+  function write(d, vals) {
+    var g = new GlideRecord(d.table), x, back;
+    if (!g.get(d.sys_id)) { return 'not found'; }
+    g.setWorkflow(false);
+    g.autoSysFields(false);
+    for (x in vals) { g.setValue(x, vals[x]); }
+    if (!g.update()) { return 'update() refused'; }
+    back = new GlideRecord(d.table);
+    back.get(d.sys_id);
+    for (x in vals) {
+      if (String(back.getValue(x) || '') != String(vals[x])) { return x + ' is ' + back.getValue(x) + ' after the update, not ' + vals[x]; }
+    }
+    return '';
+  }
+  function stop(what, d, why) {
+    var j, left = [];
+    gs.print('STOPPED in ' + what + ' at ' + d.key + ' (' + d.table + ' ' + d.sys_id + '): ' + why);
+    gs.print('so far: ' + moved + ' of ' + moves.length + ' number move(s), ' + changed + ' of ' + sets.length + ' record(s) set');
+    for (j = changed; j < sets.length; j++) { left.push(sets[j].d.key); }
+    gs.print('not done: ' + left.join(' '));
+    gs.print('Nothing is lost: run the same script again (DRY first); it continues from here.');
+  }
+  for (i = 0; i < moves.length; i++) {
+    d = moves[i].d;
+    gs.print((DRY ? 'would move ' : 'move ') + d.key + ' (' + d.table + ' ' + d.sys_id + '): number ' + moves[i].from + ' -> ' + TMP + d.fields.number);
     if (!DRY) {
-      gr.setWorkflow(false);
-      gr.autoSysFields(false);
-      for (f in d.fields) { gr.setValue(f, d.fields[f]); }
-      gr.update();
+      why = write(d, {number: TMP + d.fields.number});
+      if (why) { stop('phase 1 (temporary numbers)', d, why); return; }
+      moved++;
+    }
+  }
+  for (i = 0; i < sets.length; i++) {
+    d = sets[i].d;
+    gs.print((DRY ? 'would set ' : 'set ') + d.key + ' (' + d.table + ' ' + d.sys_id + '): ' + sets[i].diff.join(', '));
+    if (!DRY) {
+      why = write(d, d.fields);
+      if (why) { stop('phase 2 (final fields)', d, why); return; }
+      changed++;
     }
   }
   for (k in MAX) {
@@ -512,12 +570,13 @@ EOF
       + ': a new record may get a demo number; BUMP_COUNTERS = true raises it)' : ''));
     if (BUMP_COUNTERS && !DRY && cur <= MAX[k]) {
       c.setValue('number', MAX[k] + 100);
-      c.update();
+      if (!c.update()) { gs.print('  number counter ' + k + ': update() refused, left as it was'); continue; }
       gs.print('  raised to ' + (MAX[k] + 100));
     }
   }
-  gs.print((DRY ? 'DRY RUN, nothing changed: ' : 'done: ') + changed + ' of ' + DATA.length + ' record(s) '
-    + (DRY ? 'to change' : 'changed'));
+  gs.print(DRY ? 'DRY RUN, nothing changed: ' + sets.length + ' of ' + DATA.length + ' record(s) to change, '
+    + moves.length + ' number move(s) first' : 'done: ' + changed + ' of ' + DATA.length + ' record(s) changed, '
+    + moved + ' number move(s) first');
 })();
 EOF
 }

@@ -452,8 +452,11 @@ admin_run "$W/m3-guard2.out" DRY=false
 check "a manifest change without the tag: NOTHING CHANGED, it asks for ALSO_UNTAGGED" eq \
   "$(grep -c "chg:CHG0030010: change_request $untag .* is not tagged DEMO-ITSM .*ALSO_UNTAGGED" "$W/m3-guard2.out"):$(jq -c . "$W/m3/updates.json")" "1:{}"
 admin_run "$W/m3-real.out" DRY=false ALSO_UNTAGGED="$untag"
-check "DRY = false with that sys_id in ALSO_UNTAGGED: every record set past the change model, with setWorkflow(false)" eq \
-  "$(grep -c '^done: ' "$W/m3-real.out"):$(jq '[.[] | length] | add' "$W/m3/updates.json")" "1:$(grep -c '^would set ' "$W/m3-dry.out")"
+check "the real-shaped numbers are chains (a target held by a demo record that moves too): the dry run moves numbers first" bash -c \
+  "[ \$(grep -c '^would move ' '$W/m3-dry.out') -gt 0 ] && grep -q 'would move chg:CHG0030012 .*number CHG0030002 -> DEMOTMP-CHG0030012' '$W/m3-dry.out'"
+check "DRY = false with that sys_id in ALSO_UNTAGGED: every move and set made, numbers unique throughout, past the change model" eq \
+  "$(grep -c '^done: ' "$W/m3-real.out"):$(grep -c '^STOPPED' "$W/m3-real.out" || true):$(jq '[.[] | length] | add' "$W/m3/updates.json")" \
+  "1:0:$(( $(grep -c '^would set ' "$W/m3-dry.out") + $(grep -c '^would move ' "$W/m3-dry.out") ))"
 if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify2.out" 2>&1; then rc=0; else rc=1; fi
 check "--verify after it: exit 0, every record holds the data set's number and state, each number once" eq \
   "$rc:$(grep -c '^VERIFIED: ' "$W/m3-verify2.out")" "0:1"
@@ -473,6 +476,39 @@ if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify3.out" 2>&1; then rc2=0;
 check "reset between takes: admin script, then itsm-reset.sh --servicenow, then --verify: CHG0030014 back in Assess" eq \
   "$(grep -c '^set chg:CHG0030014 .*state: -2 -> -3' "$W/m3-reset-admin.out"):$rc:$(grep -c 'Check State Transition' "$W/m3-reset.out" || true):$rc2:$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | .state')" \
   "1:0:0:0:-3"
+# a true swap cycle: two demo changes hold each other's numbers (made through the mock's admin control, which keeps
+# numbers unique, so in three steps)
+make_swap() {
+  local a b; a="$(sysid change_request CHG0030010)"; b="$(sysid change_request CHG0030011)"
+  printf '[{"sys_id":"%s","fields":{"number":"X-SWAP"}},{"sys_id":"%s","fields":{"number":"CHG0030010"}},{"sys_id":"%s","fields":{"number":"CHG0030011"}}]' \
+    "$a" "$b" "$a" | curl -sS -X POST "$SN_URL/mock/admin?table=change_request" --data-binary @- >/dev/null
+}
+check "the mock refuses an admin update that would duplicate a number (409)" eq \
+  "$(printf '[{"sys_id":"%s","fields":{"number":"CHG0030011"}}]' "$(sysid change_request CHG0030010)" \
+    | curl -sS -o /dev/null -w '%{http_code}' -X POST "$SN_URL/mock/admin?table=change_request" --data-binary @-)" "409"
+make_swap
+admin_run "$W/m3-swap-dry.out"
+admin_run "$W/m3-swap-real.out" DRY=false
+check "a swap cycle: DRY prints the same plan the real run makes (2 moves, then 2 sets), and the real run finishes it" eq \
+  "$(sed -n -E 's/^would (move|set) /\1 /p' "$W/m3-swap-dry.out"):$(grep -c '^done: 2 of .* changed, 2 number move(s) first' "$W/m3-swap-real.out")" \
+  "$(grep -E '^(move|set) ' "$W/m3-swap-real.out"):1"
+check "the swap plan: both moved to temporary numbers before either gets its final number" eq \
+  "$(grep -E '^(move|set) ' "$W/m3-swap-real.out" | cut -c1-4 | tr '\n' ' ')" "move move set  set  "
+if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify4.out" 2>&1; then rc=0; else rc=1; fi
+check "--verify after the swap: VERIFIED" eq "$rc" 0
+# a stop between the phases: the first update of phase 2 refused (the 3rd update: 2 moves come first)
+make_swap
+admin_run "$W/m3-stop.out" DRY=false FAIL_UPDATE_AT=3
+check "a refused update() stops the script: STOPPED in phase 2, not counted, not done listed, no done line" eq \
+  "$(grep -c -E '^STOPPED in phase 2 \(final fields\) at chg:CHG00300(10|11) .*update\(\) refused' "$W/m3-stop.out"):$(grep -c '^so far: 2 of 2 number move(s), 0 of 2 record(s) set' "$W/m3-stop.out"):$(grep -c -E '^not done: (chg:CHG0030011 chg:CHG0030010|chg:CHG0030010 chg:CHG0030011)$' "$W/m3-stop.out"):$(grep -c '^done: ' "$W/m3-stop.out" || true)" \
+  "1:1:1:0"
+check "and leaves both on their temporary numbers; --verify says NOT VERIFIED" eq \
+  "$(snap change_request | jq -r '[.[] | select(.number | startswith("DEMOTMP-")) | .number] | sort | join(" ")'):$("$ROOT/scripts/itsm-seed.sh" --verify 2>&1 | grep -c '^NOT VERIFIED')" \
+  "DEMOTMP-CHG0030010 DEMOTMP-CHG0030011:1"
+admin_run "$W/m3-rerun.out" DRY=false
+if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify5.out" 2>&1; then rc=0; else rc=1; fi
+check "the re-run finishes it (no move left, 2 set) and --verify says VERIFIED" eq \
+  "$(grep -c '^move ' "$W/m3-rerun.out" || true):$(grep -c '^done: 2 of .* changed, 0 number move(s) first' "$W/m3-rerun.out"):$rc" "0:1:0"
 kill "$MOCK3_PID" 2>/dev/null || true
 export SN_URL="$P1_URL" ITSM_MANIFEST="$P1_MANIFEST"
 

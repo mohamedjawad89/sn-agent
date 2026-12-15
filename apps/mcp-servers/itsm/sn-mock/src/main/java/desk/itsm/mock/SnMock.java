@@ -524,6 +524,13 @@ public final class SnMock implements AutoCloseable {
                             send(ex, 404, error("No Record found " + u.path("sys_id").asText()));
                             return;
                         }
+                        // a number is unique per table, as on the instance: an update that would duplicate one is refused
+                        String num = u.path("fields").path("number").asText(null);
+                        if (num != null && table(q.get("table")).values().stream()
+                                .anyMatch(o -> o != r && num.equals(o.path("number").asText()))) {
+                            send(ex, 409, error("Unique key violation: number " + num));
+                            return;
+                        }
                         u.path("fields").fields().forEachRemaining(e -> r.put(e.getKey(), e.getValue().asText()));
                     }
                 }
