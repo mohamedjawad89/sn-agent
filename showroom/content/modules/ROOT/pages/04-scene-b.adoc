@@ -10,7 +10,7 @@ The cause of the outage is known: CHG0030012 broke the tracking cache 40 minutes
 [NOTE]
 .Before you run this scene
 ====
-Scene B continues directly from Scene A. Package-tracking should still show degraded on the health strip. If you are starting from scratch, run `scripts/itsm-reset.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell] first.
+Scene B continues directly from Scene A. Package-tracking should still show degraded on the health strip. If you are starting from scratch or repeating the scene, run `scripts/itsm-reset.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell] first. That does not restore the ServiceNow instance's records (approvals and the times of CHG0030012): when the secured desk runs on the instance, also run the full instance reset in xref:07-reset-troubleshooting.adoc#reset-between-runs[07. Reset between runs].
 ====
 
 == Know

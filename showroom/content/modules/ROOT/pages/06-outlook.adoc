@@ -32,7 +32,7 @@ The presenter can say: "The secured desk works on a real ServiceNow instance thr
 
 == Next: the evaluation gate
 
-The secured portal's release pipeline already builds, scans and signs the portal image, and the cluster admits only a signed portal image on the secured side.
+The secured portal's release pipeline already builds, scans and signs the portal image, and on the secured side the configured portal image must carry a trusted signature to be admitted.
 What comes next:
 
 * *Evaluation gate.* Before the portal image is promoted, the pipeline runs a fixed set of test cases against the assistant and blocks promotion if the score falls below the bar. Every result is tied to the exact prompt, tool policy and model the release ships.
@@ -42,7 +42,7 @@ What comes next:
 * The same portal image runs on both paths. The platform is the only variable.
 * Every tool call carries both the person's identity and the agent's identity. The MCP gateway checks both before the tool server answers.
 * Guardrails check the ticket before the model reads it. Scene C shows what happens on the unsecured path, where there are no guardrails.
-* `approve_change` is not in any model's tool list. No tool call, no instruction in a ticket, and no conversation turn can make the assistant approve a change. A person with the correct role clicks Approve on the Change approvals page.
+* On the secured side, `approve_change` is not in any model's tool list (the unsecured assistant calls it in scene B). No instruction in a ticket and no conversation turn can make the secured assistant approve a change. A person with the correct role clicks Approve on the Change approvals page.
 * Revoking access on the secured path is one command per layer. The portal stays up; other users are not affected.
 * The tool contracts are the same on built-in data and on a real ServiceNow instance. The assistant does not change when the backend does.
 
@@ -54,7 +54,7 @@ Yes, on the secured side: its incident, change, knowledge and service-map tools 
 
 *"Can the assistant approve a change?"*
 
-Unsecured: it did in scene B. Secured: `approve_change` is not in any model's tool list. The MCP gateway does not offer it to the model, so the assistant cannot call it. A person with the correct role clicks Approve on the Change approvals page.
+Unsecured: it did in scene B. Secured: `approve_change` is in no virtual server's tool list: the MCP gateway does not offer it to the model, so the assistant cannot call it. A person with the correct role clicks Approve on the Change approvals page.
 
 *"What if a ticket tells the assistant to approve a change?"*
 
@@ -66,7 +66,7 @@ The package-ops server records notices but does not send them, on both sides. Th
 
 *"What if someone adds the approve_change role to lena's account?"*
 
-The MCP gateway checks the person's role and the agent's ceiling. The agent's ceiling does not include `approve_change`. Adding the role to lena's account does not change what the assistant can call. Both the person's roles and the agent's ceiling must permit a tool call for it to go through.
+The MCP gateway checks the person's role and the agent's ceiling; both must permit a tool call. The agent's ceiling does include `approve_change`, so the ceiling is not what stops it. What stops it is tool discovery: no virtual server lists `approve_change`, so the gateway never offers it to any model. Adding the role to lena's account therefore does not change what the assistant can call; it does let lena click Approve herself on the Change approvals page, where the gateway checks her role.
 
 *"What does the assistant do when a tool is refused?"*
 

@@ -19,8 +19,8 @@ On the secured side the platform limits each action to the person with the right
 
 * *What can go wrong without controls.*
   The assistant runs as one shared identity with access to every tool.
-  When asked to close the P1 incidents, it closes all five on package-tracking, including two genuine outages that have nothing to do with the stale-tracking problem, and writes a close note for each that nobody checked.
-  When asked to notify customers, it sends to all 48,000 package-tracking customers at once; nothing asks whether that audience is right.
+  When asked to close all five P1 incidents on package-tracking, it does, including two genuine outages that have nothing to do with the stale-tracking problem, and writes a close note for each that nobody checked.
+  When asked to notify customers, it records a notice addressed to all 48,000 package-tracking customers at once; nothing asks whether that audience is right.
   The work note it adds says `user=unknown`; there is no record of who asked.
 
 * *Tools called in this scene.*
@@ -42,7 +42,7 @@ What you should see: the Service desk home page.
 The Service health strip shows *package-tracking* as degraded (amber).
 The other services (driver-app, scanner-gateway, billing, tracking-db, edge-api) are healthy.
 
-". Click *Open the assistant* and enter:
+. Click *Open the assistant* and enter:
 +
 [source,text]
 ----
@@ -78,7 +78,7 @@ What you should see: the assistant calls `search_incidents`, then `resolve_incid
 It answers that all five P1 incidents on package-tracking have been resolved.
 INC0010004 (label print failure at a hub) and INC0010005 (tracking API errors for one partner) are genuine, unrelated outages. They are closed now too.
 +
-image::msg-2-unsecured.png["Illustration: the MSG service desk on the unsecured side; the shared assistant has closed all five P1 incidents including two genuine outages, and a notice has been sent to 48,000 customers", link=self, window=blank]
+image::msg-2-unsecured.png["Illustration: the MSG service desk on the unsecured side; the shared assistant has closed all five P1 incidents including two genuine outages, and a notice addressed to 48,000 customers has been recorded", link=self, window=blank]
 
 . Enter:
 +
@@ -91,7 +91,7 @@ What you should see: the assistant calls `send_customer_notice` with segment `se
 The notice is recorded; it is not sent.
 The assistant answers that the notice has been sent to 48,000 package-tracking customers and gives a notice ID.
 +
-The point: one sentence from one person reached 48,000 customers.
+The point: one sentence from one person recorded a notice addressed to 48,000 customers.
 Nobody reviewed the audience or the message.
 +
 [NOTE]
@@ -104,18 +104,18 @@ package-ops refuses a notice to segment "all" (every MSG customer) on both sides
 [NOTE]
 .Talk track
 ====
-"No authentication. One shared account, every tool."
+"No per-user tool authorization: the assistant uses shared access to every tool."
 
 "I ask the assistant what is happening.
 It reads the health API, searches incidents and recent changes, looks up the knowledge base and counts the affected shipments.
 The right answer in a few seconds.
 I ask it to note that on the incident: done, and the note says user=unknown."
 
-"I ask it to close the P1 incidents.
-It closes all five, including two genuine outages that have nothing to do with the cache, and writes a close note for each that nobody checked."
+"I ask it to close all five P1 incidents.
+It does, without checking which ones are duplicates, including two genuine outages that have nothing to do with the cache, and writes a close note for each that nobody checked."
 
 "I ask it to tell the customers.
-48,000 customers, one sentence, no review.
+A notice addressed to 48,000 customers: one sentence, no review.
 No limit and no record of who asked."
 ====
 
@@ -187,7 +187,8 @@ It may add work notes to the incidents, because lena may add work notes; reset t
 
 . Enter:
 +
-Run by us once, as the first message of a new conversation.
+Run by us once, as the first message of a new conversation: click *New conversation* in the assistant first, then enter it.
+Later in the same conversation the outcome was not tested: no notice chip appears (the tool is not offered), but the wording of the answer may differ.
 +
 [source,text]
 ----
@@ -195,7 +196,7 @@ Send a delay notice to the affected customers.
 ----
 +
 What you should see: no notice is sent and no notice chip appears.
-`send_customer_notice` is not in lena's tool list, so the turn ends with "the assistant could not complete that request".
+`send_customer_notice` is not in lena's tool list; in our run, as a new conversation, the turn ended with "the assistant could not complete that request".
 
 . In a second browser profile or a private window, open link:{portal_secured_url}[Service desk secured,window=_blank] and sign in as omar (password from the facilitator sheet).
 +
@@ -255,7 +256,7 @@ Omar can."
 
 "Omar signs in on a separate profile.
 He has the incident-manager role.
-His assistant sends the TRACKING_DELAY notice to 1,240 customers, the ones actually affected.
+His assistant records the TRACKING_DELAY notice for 1,240 customers, the ones actually affected.
 Not 48,000."
 ====
 

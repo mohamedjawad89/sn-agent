@@ -13,6 +13,7 @@ How to get back to a known state between runs, and what to check when something 
 Reset before every run. The smoke test is the fastest way to confirm the platform is ready. Run it once before the first session of the day.
 ====
 
+[#reset-between-runs]
 == Reset between runs
 
 Scenes A and B change data: Scene A adds a work note to incidents (and, unsecured, closes all five and sends a customer notice); Scene B creates and starts a change. Scene C triggers the guardrail check on the poisoned ticket. Because each tool server keeps its data in memory, a restart reloads the full packaged data set.

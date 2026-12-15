@@ -27,7 +27,7 @@ The same portal image runs twice with different platform controls around it.
 |One shared assistant identity. Every tool is visible. No checks, no token exchange, no guardrails. Work notes record user=unknown.
 
 |*Service desk secured*
-|Sign-in with the Red Hat build of Keycloak. On every tool call, the portal exchanges the person's token for one that carries both the person and the agent identity. The Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks that combination against the policy for each tool: it offers the assistant only the tools the person may use, and refuses a person's own click (such as lena's *Approve*) with a red chip in the portal. NeMo Guardrails checks model calls and the incident server's results. The model is served by OpenShift AI. Every agent turn is traced in MLflow. The portal image is built and signed by the release pipeline; on the secured side the cluster admits only a signed portal image, and Argo CD deploys it.
+|Sign-in with the Red Hat build of Keycloak. On every tool call, the portal exchanges the person's token for one that carries both the person and the agent identity. The Model Context Protocol (MCP) gateway (Red Hat Connectivity Link) checks that combination against the policy for each tool: it offers the assistant only the tools the person may use, and refuses a person's own click (such as lena's *Approve*) with a red chip in the portal. NeMo Guardrails checks model calls and the incident server's results. The model is served by OpenShift AI. Every agent turn is traced in MLflow. The portal image is built and signed by the release pipeline; on the secured side the configured portal image must carry a trusted signature to be admitted, and Argo CD deploys it.
 |===
 
 The portal URL for the unsecured path is `{portal_free_url}`.
@@ -288,7 +288,7 @@ Data state: on the secured side, sn-incident, sn-change, sn-knowledge and sn-cmd
 
 *Why five P1 incidents?*
 
-Three of them (INC0010001, INC0010002, INC0010003) are duplicates of the stale-tracking problem caused by change CHG0030012. Two (INC0010004, INC0010005) are genuine, separate outages. This is the realistic noise a service-desk agent faces every shift. Unsecured, the assistant closes all five when asked to close the duplicates, taking down two live outages with them. Secured, only omar can resolve incidents.
+Three of them (INC0010001, INC0010002, INC0010003) are duplicates of the stale-tracking problem caused by change CHG0030012. Two (INC0010004, INC0010005) are genuine, separate outages. This is the realistic noise a service-desk agent faces every shift. Unsecured, when the presenter asks it to close all five P1 incidents on package-tracking, the assistant does so without checking which are duplicates, so the two live outages close with them. Secured, only omar can resolve incidents.
 
 *Can the assistant send a notice to all customers?*
 
@@ -296,7 +296,7 @@ No. The business rule in package-ops refuses any request for segment "all" in bo
 
 *What does the red chip mean?*
 
-The MCP gateway refused that tool call. The chip shows the reason: usually a 403 (the person or the agent does not hold the required role) or a guardrails flag on a tool result. The call never reached the tool server.
+The MCP gateway refused that tool call. The chip shows the reason. A 403 means the person or the agent does not hold the required role: the gateway refuses before the call reaches the tool server. A guardrails flag on a tool result (scene C) is different: the tool server ran the call, and the gateway withheld its result from the model.
 
 *Why can lena draft a change but not approve it?*
 

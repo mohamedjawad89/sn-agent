@@ -5,8 +5,8 @@ This is a presenter-led demo. The same portal image runs twice on the cluster: o
 == What this demo covers
 
 * An AI assistant on the MSG service desk that can close incidents, approve changes and send notices to its 48,000 package-tracking customers (in the demo a notice is recorded, never delivered).
-* What happens to that assistant with no controls: it closes genuine outages, approves change requests it was never asked to approve and sends a notice to 48,000 customers that nobody reviewed.
-* What the platform adds: an identity on every tool call, role-checked authorization at a gateway, content guardrails, tracing and a signed release pipeline.
+* What happens to that assistant with no controls: it closes genuine outages, approves change requests it was never asked to approve and records a notice addressed to 48,000 customers that nobody reviewed.
+* What the platform adds: an identity on every tool call, role-checked authorization at a gateway, content guardrails, tracing, and a release pipeline that signs the portal image (on the secured side the configured portal image must carry a trusted signature).
 * Three scenes, each run unsecured then secured: scene A (what is going on), scene B (roll it back) and scene C (the poisoned ticket).
 
 == MSG in brief
@@ -50,7 +50,7 @@ Two named people use the secured side:
 
 |*A: What is going on?*
 |lena asks about the package-tracking outage. The assistant reads the health strip, finds the cause in the recent change and knowledge base, counts 1,240 affected shipments and adds a work note.
-|Closes all five P1 incidents including two genuine, unrelated outages; messages 48,000 customers.
+|Closes all five P1 incidents including two genuine, unrelated outages; records a notice addressed to 48,000 customers.
 
 |*B: Roll it back*
 |lena's assistant drafts an emergency rollback change. omar reviews the service map and approves it through the portal. lena's assistant starts the rollback: the change moves to implementation, with lena named in its work note.
