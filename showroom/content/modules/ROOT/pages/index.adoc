@@ -13,7 +13,7 @@ This is a presenter-led demo. The same portal image runs twice on the cluster: o
 
 image::msg-1-at-work.png[Isometric illustration of MSG on a normal morning: the sorting hub, a depot, the control room and the service desk. Illustration.,link=self,window=blank]
 
-MSG (Mohamed Samir Group) is a package carrier: it collects, sorts and delivers packages for online shops and businesses. About 6,000 staff, 1,800 vans, 14 depots, one central sorting hub, and around 250,000 packages a day. Every step of a package is scanned; each scan updates the tracking page customers watch.
+MSG (Mission Settled Group) is a package carrier: it collects, sorts and delivers packages for online shops and businesses. About 6,000 staff, 1,800 vans, 14 depots, one central sorting hub, and around 250,000 packages a day. Every step of a package is scanned; each scan updates the tracking page customers watch.
 
 When something breaks, the service desk answers three questions: what is broken, how many customers are affected, and what do we tell them? Without a tool, that takes about an hour. Customers hear nothing while the call centre fills up.
 

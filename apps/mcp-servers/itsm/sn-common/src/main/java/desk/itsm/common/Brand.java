@@ -9,7 +9,7 @@ public final class Brand {
     public static final String COMPANY = "MSG";
 
     /** What MSG stands for, for text that spells the name out once. */
-    public static final String COMPANY_FULL_NAME = "Mohamed Samir Group";
+    public static final String COMPANY_FULL_NAME = "Mission Settled Group";
 
     private Brand() {
     }
