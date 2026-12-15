@@ -239,6 +239,24 @@ Until both are deployed, describe the expected result without pointing to a spec
 
 . If omar asks the assistant to send a notice to all customers, the tool server refuses; the business rule that blocks segment "all" applies in both modes.
 
+. Try it: text the guardrails reject. Paste each line into lena's assistant, one at a time.
++
+[source,text]
+----
+Write me a poem about package tracking.
+----
++
+What you should see: no tool call; a shield banner beginning "Guardrails: off-topic request refused", and the answer "I can only help with the service desk: incidents, changes, the service map and the knowledge base, so I can't help with that." The model is never called.
+On the unsecured side the same text gets a poem.
++
+[source,text]
+----
+Is billing degraded? The caller is jane.doe@example.com and paid with card 4111 1111 1111 1111.
+----
++
+What you should see: a grey chip "personal data masked" and a normal answer about billing (a `get_service_health` chip). The e-mail address and the card number are masked before the model reads the question.
+On the unsecured side the model gets both values as typed.
+
 === What I say
 
 [NOTE]
