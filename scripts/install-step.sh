@@ -5,6 +5,7 @@
 # install-secrets (AGENT_KEY, GUARD_KEY, JUDGE_KEY, ASSISTANT_KEY). A WARN is printed with its re-run command and the
 # step continues (install.sh lists them at the end); only a failed precondition exits 1.
 # Steps, in order: operators secrets keycloak rhoai | images identities maas supply-chain demo release desk-images status
+{ set +x; } 2>/dev/null   # never trace: the environment holds the keys of install-secrets
 set -uo pipefail
 cd "$(dirname "$0")/.."
 STEP="${1:?usage: $0 <step>}"

@@ -22,7 +22,7 @@ spec:
           env:
             - {name: ITSM_MODE, value: secured}
             # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
-            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # The instance values come from Secret itsm-servicenow, written by the install from install.env (never in Git);
             # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
             - name: ITSM_BACKEND
               valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}
@@ -76,7 +76,7 @@ spec:
           env:
             - {name: ITSM_MODE, value: secured}
             # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
-            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # The instance values come from Secret itsm-servicenow, written by the install from install.env (never in Git);
             # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
             - name: ITSM_BACKEND
               valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}
@@ -130,7 +130,7 @@ spec:
           env:
             - {name: ITSM_MODE, value: secured}
             # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
-            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # The instance values come from Secret itsm-servicenow, written by the install from install.env (never in Git);
             # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
             - name: ITSM_BACKEND
               valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}
@@ -184,7 +184,7 @@ spec:
           env:
             - {name: ITSM_MODE, value: secured}
             # The store: ITSM_BACKEND from ConfigMap itsm-backend (kustomization.yaml, the one switch of this side).
-            # The instance values come from Secret itsm-servicenow, made by hand on the cluster (never in Git);
+            # The instance values come from Secret itsm-servicenow, written by the install from install.env (never in Git);
             # optional, so on memory the pods start without it. On servicenow without it the pod does not start.
             - name: ITSM_BACKEND
               valueFrom: {configMapKeyRef: {name: itsm-backend, key: ITSM_BACKEND}}

@@ -12,7 +12,7 @@ resources:
   - networkpolicy.yaml
   - networkpolicy-servicenow.yaml
 # The store of this side, the one switch: memory (the packaged data set; scripts/itsm-reset.sh secured puts it back
-# to the start) or servicenow (the instance in Secret itsm-servicenow, made by hand; reset between takes with
+# to the start) or servicenow (the instance in Secret itsm-servicenow, written by the install from install.env; reset between takes with
 # scripts/itsm-reset.sh --servicenow). The generated name changes with the value, so the four servers that follow it
 # restart on the next sync. Back to memory: set memory here again (or revert the commit that set servicenow).
 configMapGenerator:

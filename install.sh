@@ -12,6 +12,9 @@
 #                                Applications from the root Application (no step runs; promoted image pins are kept)
 # Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The four keys go to the
 # Secret install-secrets in namespace parasol-install, never to Git; everything else is a value of the root Application.
+# The ServiceNow values, when set, go from here straight to Secret itsm-servicenow (a full run and --step secrets):
+# they reach no step Job and no other Secret.
+{ set +x; } 2>/dev/null   # never trace: install.env holds credentials (bash -x install.sh traces nothing past here)
 set -euo pipefail
 cd "$(dirname "$0")"
 NS=parasol-install GNS=openshift-gitops
@@ -90,6 +93,32 @@ spec:
       volumes: [{name: work, emptyDir: {}}]
 YAML
 }
+
+# The desk's ServiceNow instance: Secret itsm-servicenow in itsm-secured, read by its four ServiceNow servers. All four
+# values, or none (not set, or still the example's placeholder): none leaves the Secret as it is (made by hand, or
+# absent). The values reach oc only as a manifest on standard input, never as command arguments, and oc's own output
+# is not shown (it could echo the object).
+servicenow_secret() {
+  local v set="" unset=""
+  for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do
+    case "${!v:-}" in ""|*"<"*">"*) unset="$unset $v";; *) set="$set $v";; esac
+  done
+  if [ -z "$set" ]; then echo "Secret itsm-servicenow: skipped (no ServiceNow values in install.env)"; return 0; fi
+  if [ -n "$unset" ]; then
+    echo "WARN: Secret itsm-servicenow not written: install.env sets$set but not$unset (fill in all four, then ./install.sh --step secrets)"
+    return 0
+  fi
+  oc get ns itsm-secured >/dev/null 2>&1 || oc create ns itsm-secured >/dev/null 2>&1 || true
+  if { printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: itsm-servicenow, namespace: itsm-secured}\ntype: Opaque\ndata:\n'
+       for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do   # printf is a builtin: base64 reads the value on stdin
+         printf '  %s: %s\n' "$v" "$(printf '%s' "${!v}" | base64 | tr -d '\n')"
+       done; } | oc apply --server-side --force-conflicts -f - >/dev/null 2>&1; then
+    echo "Secret itsm-servicenow: written from install.env (the servers read it at their next start)"
+  else
+    echo "WARN: Secret itsm-servicenow not written (oc apply failed; check oc whoami, then ./install.sh --step secrets)"
+  fi
+}
+case "$STEP" in ""|secrets) servicenow_secret;; esac
 
 if [ -n "$STEP" ]; then   # one step, as a Job of its own; the settings are those of the last install.sh run
   oc get cm install-values -n $NS >/dev/null 2>&1 || { echo "install.sh: run ./install.sh first" >&2; exit 1; }
