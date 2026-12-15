@@ -32,8 +32,12 @@ antora:
 # The upper-case placeholders in the urls below are replaced at pod start (deployment.yaml, init container uiconfig)
 # from ConfigMap showroom-cluster, which the platform-showroom Argo Application sets.
 tabs:
-  # No Terminal tab: the demo's scripts need admin rights, so the presenter runs them in their own shell
-  # (page 02, operator shell). The ttyd sidecar stays in deployment.yaml for the hidden fallback pages.
+  # Terminal first: served by the ttyd sidecar, reverse-proxied at /wetty/ on the Route host.
+  # Its own ServiceAccount has no rights in the desk namespaces: the presenter signs in there with
+  # `oc login` as a cluster administrator before running the demo's scripts (page 02, operator shell).
+  - name: Terminal
+    path: /wetty/
+    port: 443
 
   # The two paths of the MSG Service Desk portal: our own app, framed inline.
   - name: Service desk unsecured

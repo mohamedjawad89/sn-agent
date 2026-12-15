@@ -9,11 +9,14 @@ Do these steps before the audience arrives. The full checklist takes about five 
 
 == The tabs
 
-The right pane has five tabs, and a sixth, *ServiceNow*, when the secured desk runs on a ServiceNow instance. This is the map.
+The right pane has six tabs, and a seventh, *ServiceNow*, when the secured desk runs on a ServiceNow instance. This is the map.
 
 [cols="1,3",options="header"]
 |===
 |Tab |What it shows
+
+|*Terminal*
+|A shell inside the Showroom with `oc`, `bash`, `curl`, `jq`, `git` and `python3`, opened in a checkout of the demo repository (branch `demo/brightline`). It has no cluster rights of its own: sign in with `oc login` first (see _Operator shell_ below).
 
 |*Service desk unsecured*
 |The MSG service desk portal with a shared assistant identity. No role checks, no audit. link:{portal_free_url}[Open in a new tab,window=_blank]
@@ -37,7 +40,19 @@ The right pane has five tabs, and a sixth, *ServiceNow*, when the secured desk r
 == First-time setup
 
 [#operator-shell]
-*Operator shell.* The presenter runs the identity, reset and smoke scripts (`scripts/itsm-identities.sh all`, `scripts/itsm-reset.sh all`, `scripts/itsm-smoke.sh free|secured`) *before the session*, from their own admin shell: their workstation, in a checkout of the demo repository, with `oc` signed in as a cluster administrator. The scripts restart deployments and read the identity service's admin and user Secrets, so the Showroom has no Terminal tab for them. The same shell serves for the fixes under _If it goes wrong_.
+*Operator shell.* The scripts restart deployments and read the identity service's admin and user Secrets, so they need a cluster administrator. Use the *Terminal* tab:
+
+. Select the *Terminal* tab. Its first line names the repository checkout it opened in.
+. Sign in as a cluster administrator: `oc login` with the API server address and your administrator credentials. Do this before the audience arrives or while the screen is not shared, and never paste a token or password into the guide or the chat.
+. Check: `oc whoami` names your administrator, not `system:serviceaccount:parasol-showroom:showroom-terminal`.
+
+From then on, run the guide's commands there: `scripts/itsm-identities.sh all`, `scripts/itsm-reset.sh free|secured|all` and `scripts/itsm-smoke.sh free`. The same shell serves for the fixes under _If it goes wrong_.
+
+* The sign-in lasts until the Showroom pod restarts: its home folder is not kept, so after a restart sign in again. A new Terminal session in the same pod keeps it.
+* Anyone who can open this Showroom can use that shell while you are signed in. Run `oc logout` at the end of the session.
+* The checkout is fetched from `demo/brightline` when a session opens; it has no install values.
+
+So the ServiceNow steps run from your own workstation, in a checkout of the demo repository with its install values: `scripts/itsm-reset.sh --servicenow`, `scripts/itsm-seed.sh --verify` and the secured write smoke (`ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`). The instance's admin script runs in the ServiceNow browser tab.
 
 Skip this section if the users already exist on the cluster.
 
@@ -69,7 +84,7 @@ What you should see: the tool servers for both the unsecured and secured sides r
 .Secured side on the ServiceNow instance
 ====
 When the secured desk runs on the ServiceNow instance, a restart does not reset the instance's records: `scripts/itsm-reset.sh all` resets the unsecured side and the secured side's service-health and package-ops servers only.
-Put the instance's records back, in this order: `scripts/itsm-reset.sh --servicenow`; then the admin script (`demo-admin.js`, run by an instance admin, dry run first); then `scripts/itsm-seed.sh --verify`, which must print `VERIFIED`.
+Put the instance's records back from your own workstation (not the Terminal tab: it has no install values), in this order: `scripts/itsm-reset.sh --servicenow`; then the admin script (`demo-admin.js`, run by an instance admin, dry run first); then `scripts/itsm-seed.sh --verify`, which must print `VERIFIED`.
 Do this between takes and shortly before the session: it also moves the times of CHG0030012 back to "about 40 minutes ago".
 ====
 

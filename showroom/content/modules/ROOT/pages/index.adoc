@@ -85,6 +85,9 @@ The guide is on the left. Every step names the tab on the right to use.
 |===
 |Tab |What it shows
 
+|*Terminal*
+|A shell in the Showroom with `oc` and a checkout of the demo repository. Sign in with `oc login` first (page 02).
+
 |*Service desk unsecured*
 |The MSG service desk with a shared assistant identity and no authorization checks. The sign-in only labels the screen.
 
