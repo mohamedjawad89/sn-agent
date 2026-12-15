@@ -294,23 +294,28 @@ seed_existing() {
 # Before anything is written: every incident and change number of the data set that is already on the instance
 # must be a demo record (tagged ITSM_TAG or ITSM_RETIRED_TAG); those are reused. A knowledge article has no tag:
 # one already holding a data-set number is reused only if an earlier run made it: the cleaned manifest lists its sys_id
-# (ours) or the owned list names it; any other stops the seed. Writes $SN_WORK/existing.json.
+# (ours) or the owned list names it; any other stops the seed. Under --resume, an article whose create this seed sent
+# but whose answer it never recorded (the owned list notes "kb_knowledge-sent <number>" before each create) is taken
+# too, if it is the only article with that number. Writes $SN_WORK/existing.json.
 seed_precheck() {
-  local line key table number rows tag q ours='[]' clash=""
+  local line key table number rows tag q ours='[]' sent='[]' clash=""
   echo '{}' > "$SN_WORK/existing.json"
   [ ! -e "$MANIFEST" ] || ours="$(jq -c '[.records[]? | select(.table == "kb_knowledge") | .sys_id]' "$MANIFEST")"
   [ ! -e "$OWNED" ] || ours="$(awk '$1 == "kb_knowledge" {print $2}' "$OWNED" | jq -R . | jq -s -c --argjson o "$ours" '$o + .')"
+  if $RESUME && [ -e "$OWNED" ]; then sent="$(awk '$1 == "kb_knowledge-sent" {print $2}' "$OWNED" | jq -R . | jq -s -c .)"; fi
   while IFS= read -r line; do
     key="$(jq -r .key <<<"$line")"; number="$(jq -r .body.number <<<"$line")"
     q="number=$number"; [ -z "${SN_KB_BASE:-}" ] || q="$q^kb_knowledge_base=$SN_KB_BASE"
     rows="$(sn_rows kb_knowledge "$q" sys_id 2)"
     [ "$(jq length <<<"$rows")" -gt 0 ] || continue
     if [ "$(jq length <<<"$rows")" -eq 1 ] && { [ "${ITSM_ADOPT_ARTICLES:-}" = yes ] \
-         || jq -e --argjson o "$ours" '.[0].sys_id as $id | $o | index($id)' <<<"$rows" >/dev/null; }; then
+         || jq -e --argjson o "$ours" '.[0].sys_id as $id | $o | index($id)' <<<"$rows" >/dev/null \
+         || jq -e --argjson s "$sent" --arg n "$number" '$s | index($n)' -n >/dev/null; }; then
       jq -c --arg k "$key" --argjson r "$rows" '. + {($k): $r[0]}' "$SN_WORK/existing.json" > "$SN_WORK/e.tmp"
       mv "$SN_WORK/e.tmp" "$SN_WORK/existing.json"
     else
-      clash="$clash $number(article not made by this seed)"
+      clash="$clash $number(article not made by this seed$(jq -e --argjson s "$sent" --arg n "$number" '$s | index($n)' -n >/dev/null \
+        && echo ': more than one with this number' || true))"
     fi
   done < <(jq -c 'select(.op == "create" and .table == "kb_knowledge")' "$SN_WORK/plan.jsonl")
   while IFS= read -r line; do
@@ -387,7 +392,8 @@ seed_main() {
     if [ -e "$MANIFEST.partial" ]; then
       jq -s '.[0] as $m | [$m.records[].key] as $k
         | $m + {records: ($m.records + [(.[1].records // [])[] | select(.key as $x | $k | index($x) | not)])}' \
-        "$MANIFEST" "$MANIFEST.partial" > "$MANIFEST.partial.tmp" || die "$MANIFEST.partial could not be merged (kept as it was)"
+        "$MANIFEST" "$MANIFEST.partial" > "$MANIFEST.partial.tmp" \
+        || die "$MANIFEST.partial could not be merged (kept as it was): if jq cannot read it, it was changed outside this script; keep a copy (mv $MANIFEST.partial $MANIFEST.partial.bad) and run --resume again, which then starts from $MANIFEST alone"
     else
       cp "$MANIFEST" "$MANIFEST.partial.tmp"
     fi
@@ -491,6 +497,11 @@ seed_main() {
         jq -c 'del(.state, .close_code, .close_notes)' "$SN_WORK/body.json" > "$SN_WORK/open.json"
         status="$(sn POST "$table" "$SN_WORK/open.json")"
       else
+        # an article is noted as sent before its create, so a resume can take it if the answer is lost
+        if [ "$table" = kb_knowledge ]; then
+          grep -qx "kb_knowledge-sent $(jq -r .number "$SN_WORK/body.json")" "$OWNED" 2>/dev/null \
+            || echo "kb_knowledge-sent $(jq -r .number "$SN_WORK/body.json")" >> "$OWNED"
+        fi
         status="$(sn POST "$table" "$SN_WORK/body.json")"
       fi
       [ "$status" = 201 ] || [ "$status" = 200 ] || die "$key: create on $table failed (status $status)$(sn_reason)"

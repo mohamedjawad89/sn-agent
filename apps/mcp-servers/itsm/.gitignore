@@ -18,3 +18,4 @@ build/
 .manifest.json.partial
 .manifest.json.tmp
 .manifest.json.partial.tmp
+.manifest.json.partial.bad

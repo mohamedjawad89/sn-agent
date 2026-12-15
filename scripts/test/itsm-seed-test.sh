@@ -75,8 +75,10 @@ check "cleanup keeps the partial CIs and relations for reuse; manifest cleaned, 
   "6:10:cleaned 16"
 check "foreign records unchanged by the partial run" eq "$(foreign)" "$foreign_before"
 
+echo '{"stale":true}' > "$ITSM_MANIFEST.partial"   # left by a part-way seed that cleanup has since retired
 echo "--- seed"
 "$ROOT/scripts/itsm-seed.sh" > "$W/seed.out"
+check "a plain seed over a cleaned manifest removes a .partial left from the retired seed" bash -c "[ ! -e '$ITSM_MANIFEST.partial' ]"
 cat "$W/seed.out"
 check "incidents: 20 seeded + 1 foreign" eq "$(count incident)" 21
 check "changes: 10 seeded + 2 foreign" eq "$(count change_request)" 12
@@ -308,9 +310,38 @@ api PATCH "incident/$(sysid incident INC0010009)" '{"state":"2","close_code":"",
 check "--resume resolves an incident the part-way run left open" eq \
   "$(snap incident | jq -r '.[] | select(.number == "INC0010009") | "\(.state):\(.close_code)"'):$(jq -r .complete "$ITSM_MANIFEST")" \
   "6:Solution provided:true"
+echo "    an article created but its answer lost; a damaged .partial"
+O="$ITSM_MANIFEST.owned"
+read -r akey aid anum <<<"$(jq -r '[.records[] | select(.table == "kb_knowledge")][-1] | "\(.key) \(.sys_id) \(.seed.number)"' "$ITSM_MANIFEST")"
+check "the owned list notes each article as sent before its create" bash -c "grep -qx 'kb_knowledge-sent $anum' '$O'"
+lose_answer() { # the manifest and the owned list as after a stop between the article's create and its record
+  jq --arg k "$akey" '.complete = false | .records |= map(select(.key != $k))' "$ITSM_MANIFEST" > "$W/m2/cut3.json"
+  cp "$W/m2/cut3.json" "$ITSM_MANIFEST"
+  grep -vx "kb_knowledge $aid" "$O" > "$W/m2/owned.tmp"; cp "$W/m2/owned.tmp" "$O"
+}
+lose_answer
+kb_before="$(count kb_knowledge)"
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/resume5.out" 2>&1; then rc=0; else rc=1; fi
+check "--resume takes the article whose create was sent (no second article, the same sys_id, complete)" eq \
+  "$rc:$(count kb_knowledge):$(jq -r --arg k "$akey" '.records[] | select(.key == $k) | .sys_id' "$ITSM_MANIFEST"):$(jq -r .complete "$ITSM_MANIFEST")" \
+  "0:$kb_before:$aid:true"
+lose_answer
+grep -vx "kb_knowledge-sent $anum" "$O" > "$W/m2/owned.tmp"; cp "$W/m2/owned.tmp" "$O"
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/resume6.out" 2>&1; then rc=0; else rc=1; fi
+check "without the sent note the same article stops --resume (not made by this seed)" eq \
+  "$rc:$(grep -c "$anum(article not made by this seed)" "$W/resume6.out")" "1:1"
+echo "kb_knowledge-sent $anum" >> "$O"
+echo 'not json' > "$ITSM_MANIFEST.partial"
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/resume7.out" 2>&1; then rc=0; else rc=1; fi
+check "a damaged .partial stops --resume, is kept as it was, and the message says what to do" eq \
+  "$rc:$(cat "$ITSM_MANIFEST.partial"):$(grep -c 'partial.bad) and run --resume again' "$W/resume7.out")" "1:not json:1"
+mv "$ITSM_MANIFEST.partial" "$ITSM_MANIFEST.partial.bad"
+"$ROOT/scripts/itsm-seed.sh" --resume > "$W/resume8.out" 2>&1
+check "after moving it aside, --resume completes from the manifest" eq "$(jq -r '"\(.records | length) \(.complete)"' "$ITSM_MANIFEST")" "63 true"
 echo "    an incident made but not recorded, still open: resolved, then closed, in steps"
 jq '(.records | map(.key) | index("inc:INC0010012")) as $i | .complete = false | .records |= .[:$i]' "$ITSM_MANIFEST" > "$W/m2/cut2.json"
 cp "$W/m2/cut2.json" "$ITSM_MANIFEST"
+rm -f "$ITSM_MANIFEST.partial" "$ITSM_MANIFEST.partial.bad"   # recorded nowhere, not in an earlier .partial either
 i12="$(sysid incident INC0010012)"
 api PATCH "incident/$i12" '{"state":"2","close_code":"","close_notes":""}' >/dev/null
 req_before="$(ctl requests | jq length)"
