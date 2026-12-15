@@ -83,7 +83,7 @@ call() {  # call "<step>" "<codes>" curl-args...
 }
 
 group_id() { curl -sk "${AUTH[@]}" -G "$API/groups" --data-urlencode "search=$1" | jq -r ".[] | select(.name==\"$1\") | .id" | head -1; }
-user_id()  { curl -sk "${AUTH[@]}" "$API/users?username=$1&exact=true" | jq -r '.[0].id // empty'; }
+user_id()  { curl -sk "${AUTH[@]}" "$API/users?username=$1&exact=true" | jq -r 'if type == "array" then .[0].id // empty else empty end'; }
 
 # --- roles (R2): the permission table, per server: group -> tools ---
 PERMS='
@@ -102,7 +102,8 @@ package-ops     itsm-change-managers send_customer_notice
 # Realm parasol also keeps the desk's earlier knowledge-search role tool:search_knowledge (realm-import.yaml): it is
 # created and granted there next to search_articles, never removed.
 if [ "$ITSM_REALM" != msg ]; then PERMS="${PERMS//search_articles get_article/search_knowledge search_articles get_article}"; fi
-client_uuid() { curl -sk "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r '.[0].id // empty'; }
+# an error answer (an expired token: {"error": ...}) gives empty, so the caller says what is missing, not a jq error
+client_uuid() { curl -sk "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r 'if type == "array" then .[0].id // empty else empty end'; }
 # package-ops lives in realm msg only. Realm parasol stays as it is: it gets no package-ops client or roles, so the
 # gateway refuses the package tools there (the portal explains the refusal; see the realm flip runbook).
 SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health"
@@ -157,6 +158,7 @@ roles() {
       -X POST "$API/clients/$acuuid/scope-mappings/clients/$cuuid" -H 'Content-Type: application/json' -d @-
     return 0
   fi
+  fresh_auth
   acuuid="$(client_uuid "$ITSM_AGENT_CLIENT")"
   [ -n "$acuuid" ] || { echo "agent client $ITSM_AGENT_CLIENT missing" >&2; exit 1; }
   for server in $SERVERS; do
