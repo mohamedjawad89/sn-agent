@@ -114,7 +114,12 @@ check "state differs before reset" bash -c '[ "$1" != "$2" ]' _ "$(seedstate)" "
 
 echo "--- reset"
 "$ROOT/scripts/itsm-reset.sh" --servicenow | tee "$W/reset.out"
-check "state after reset equals seed" eq "$(seedstate)" "$seeded"
+nochg() { jq -c '.CHG0030014 |= del(.state, .approval)'; }
+check "state after reset equals seed, but for CHG0030014's state and approval (not sent: the change model's part)" eq \
+  "$(seedstate | nochg)" "$(nochg <<<"$seeded")"
+check "CHG0030014 keeps the take's state and approval, the reset says so and names it alone" eq \
+  "$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | "\(.state) \(.approval)"'):$(grep -c '^changes: state and approval not sent' "$W/reset.out"):$(grep '^LEFT TO THE ADMIN SCRIPT:' "$W/reset.out")" \
+  "-2 approved:1:LEFT TO THE ADMIN SCRIPT: chg:CHG0030014"
 check "a reset note on each of the 30 seeded incidents and changes" eq \
   "$(snap sys_journal_field | jq '[.[] | select(.value == "reset to the seed state by itsm-reset.sh")] | length')" 30
 check "the added approval row is cancelled, not deleted" eq \
@@ -474,8 +479,17 @@ admin_run "$W/m3-reset-admin.out" DRY=false
 "$ROOT/scripts/itsm-reset.sh" --servicenow > "$W/m3-reset.out" 2>&1 && rc=0 || rc=1
 if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify3.out" 2>&1; then rc2=0; else rc2=1; fi
 check "reset between takes: admin script, then itsm-reset.sh --servicenow, then --verify: CHG0030014 back in Assess" eq \
-  "$(grep -c '^set chg:CHG0030014 .*state: -2 -> -3' "$W/m3-reset-admin.out"):$rc:$(grep -c 'Check State Transition' "$W/m3-reset.out" || true):$rc2:$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | .state')" \
-  "1:0:0:0:-3"
+  "$(grep -c '^set chg:CHG0030014 .*state: -2 -> -3' "$W/m3-reset-admin.out"):$rc:$(grep -c 'Check State Transition' "$W/m3-reset.out" || true):$rc2:$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | .state'):$(grep -c '^LEFT TO THE ADMIN SCRIPT' "$W/m3-reset.out" || true)" \
+  "1:0:0:0:-3:0"
+# the other order: the reset alone after a take sends no change state (no refusal), names the change, and leaves it
+check "a take moves CHG0030014 on again" eq "$(api PATCH "change_request/$c14" '{"state":"-2"}')" 200
+"$ROOT/scripts/itsm-reset.sh" --servicenow > "$W/m3-reset-alone.out" 2>&1 && rc=0 || rc=1
+check "the reset alone on the change-model mock: exit 0, no Check State Transition, CHG0030014 left to the admin script" eq \
+  "$rc:$(grep -c 'Check State Transition' "$W/m3-reset-alone.out" || true):$(grep '^LEFT TO THE ADMIN SCRIPT:' "$W/m3-reset-alone.out"):$(snap change_request | jq -r '.[] | select(.number == "CHG0030014") | .state')" \
+  "0:0:LEFT TO THE ADMIN SCRIPT: chg:CHG0030014:-2"
+admin_run "$W/m3-reset-admin2.out" DRY=false
+if "$ROOT/scripts/itsm-seed.sh" --verify > "$W/m3-verify3b.out" 2>&1; then rc2=0; else rc2=1; fi
+check "then the admin script puts it back: VERIFIED" eq "$rc2" 0
 # a true swap cycle: two demo changes hold each other's numbers (made through the mock's admin control, which keeps
 # numbers unique, so in three steps)
 make_swap() {

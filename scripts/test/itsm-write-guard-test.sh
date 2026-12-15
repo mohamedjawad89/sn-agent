@@ -25,8 +25,9 @@ cp -R "$SRC/scripts" "$T/repo/scripts"
 cp "$SRC/gitops/envs/secured/itsm-realm.env" "$T/repo/gitops/envs/secured/"
 printf '#!/usr/bin/env bash\necho "tok-$1"\n' > "$T/repo/scripts/token.sh"
 printf '#!/usr/bin/env bash\necho "tok-$1"\n' > "$T/repo/scripts/agent-token.sh"
-# the reset logs RESET <args>; with RESET_FAIL=1 it then fails
-printf '#!/usr/bin/env bash\necho "RESET $*" >> "$LOG"\n[ "${RESET_FAIL:-}" != 1 ]\n' > "$T/repo/scripts/itsm-reset.sh"
+# the reset logs RESET <args>; with RESET_LEFT=<keys> it prints the line of itsm-reset.sh --servicenow naming the
+# changes whose state and approval it left to the admin script; with RESET_FAIL=1 it then fails
+printf '#!/usr/bin/env bash\necho "RESET $*" >> "$LOG"\n[ -z "${RESET_LEFT:-}" ] || echo "LEFT TO THE ADMIN SCRIPT: $RESET_LEFT"\n[ "${RESET_FAIL:-}" != 1 ]\n' > "$T/repo/scripts/itsm-reset.sh"
 chmod +x "$T/repo/scripts/token.sh" "$T/repo/scripts/agent-token.sh" "$T/repo/scripts/itsm-reset.sh"
 echo '{}' > "$T/manifest.json"
 
@@ -243,6 +244,25 @@ done
 writer servicenow servicenow scripts/itsm-smoke.sh secured -- "${SN_ALL[@]}"   # control on the instance store
 writer servicenow none scripts/itsm-smoke.sh secured                            # SN_* and manifest missing
 for w in "${SCEN[@]}"; do writer servicenow none $w -- "${SN_ALL[@]}"; done       # the scenarios are memory only
+
+# ---- 3b the smoke on the instance store: a change the reset leaves to the admin script ------------------------------
+fakeenv servicenow
+out=$(cd "$T/repo" && env "${ENVV[@]}" ITSM_SMOKE_WRITE=yes "${SN_ALL[@]}" RESET_LEFT=chg:CHG0030014 bash scripts/itsm-smoke.sh secured 2>&1); rc=$?
+if [ $rc = 0 ] && [ "$(grep '^RESET' "$LOG")" = "RESET --servicenow" ] && ! grep -q '^FAIL' <<<"$out" \
+   && grep -q '^LEFT TO THE ADMIN SCRIPT: the reset of chg:CHG0030014 (state and approval): itsm-seed.sh --admin-script' <<<"$out" \
+   && [ "$(tail -1 <<<"$out")" = "SMOKE PASSED (secured; change reset left to the admin script: chg:CHG0030014)" ]; then
+  ok "smoke on servicenow, change left to the admin script: not FAIL, named, verdict says so"
+else bad "smoke on servicenow, change left: rc=$rc"; tail -6 <<<"$out" | sed 's/^/       /'; fi
+fakeenv servicenow
+out=$(cd "$T/repo" && env "${ENVV[@]}" ITSM_SMOKE_WRITE=yes "${SN_ALL[@]}" RESET_LEFT=chg:CHG0030014 RESET_FAIL=1 bash scripts/itsm-smoke.sh secured 2>&1); rc=$?
+if [ $rc = 1 ] && grep -q '^FAIL reset of the secured side (servicenow)' <<<"$out" && grep -q '^SMOKE FAILED' <<<"$out"; then
+  ok "smoke on servicenow, a failed reset still FAILS (a change left to the admin script does not hide it)"
+else bad "smoke on servicenow, failed reset: rc=$rc"; tail -6 <<<"$out" | sed 's/^/       /'; fi
+fakeenv memory
+out=$(cd "$T/repo" && env "${ENVV[@]}" ITSM_SMOKE_WRITE=yes RESET_LEFT=chg:CHG0030014 bash scripts/itsm-smoke.sh secured 2>&1); rc=$?
+if [ $rc = 0 ] && [ "$(tail -1 <<<"$out")" = "SMOKE PASSED (secured)" ] && ! grep -q 'reset left to the admin script' <<<"$out"; then
+  ok "smoke on memory: unchanged (plain verdict, no admin-script verdict)"
+else bad "smoke on memory with RESET_LEFT: rc=$rc"; tail -4 <<<"$out" | sed 's/^/       /'; fi
 
 # ---- 4 a change between the smoke's two guard calls ----------------------------------------------------------------
 for c in flip flip-rollout; do

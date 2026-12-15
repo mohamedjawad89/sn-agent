@@ -7,6 +7,9 @@
 #        Deletes nothing (no DELETE is ever sent: the integration user may not delete); approval rows added
 #        during a run are cancelled. A record no longer tagged ITSM_TAG is left alone, and so are the approval
 #        rows of such a change. Refused after itsm-cleanup.sh (seed again instead). Same environment as itsm-seed.sh.
+#        A change's state and approval are not sent: an instance's change model refuses a step back (403 Check State
+#        Transition), so the admin script (itsm-seed.sh --admin-script, run before this) resets those; the changes
+#        that still differ from the seed are listed on a line "LEFT TO THE ADMIN SCRIPT: <keys>".
 set -euo pipefail
 
 reset_servicenow() {
@@ -23,7 +26,7 @@ reset_servicenow() {
   jq -c '[.records[] | {(.key): .sys_id}] | add + $r[0]' --slurpfile r "$SN_WORK/refs.json" "$MANIFEST" > "$SN_WORK/refs.tmp"
   mv "$SN_WORK/refs.tmp" "$SN_WORK/refs.json"
   sn_plan > "$SN_WORK/plan.jsonl"
-  local rec table key id status line patched=0 skipped=0 approvals=0 extra=0
+  local rec table key id status line patched=0 skipped=0 approvals=0 extra=0 left=""
   : > "$SN_WORK/checked"   # keys of the changes that passed the tag check; only their approval rows are reset
   while IFS= read -r rec; do
     table="$(jq -r .table <<<"$rec")"; key="$(jq -r .key <<<"$rec")"; id="$(jq -r .sys_id <<<"$rec")"
@@ -39,13 +42,18 @@ reset_servicenow() {
     done | jq -s -c --arg t "$table" '
       # fields a run may have filled that the seed leaves empty go back to empty
       (if $t == "incident" then {close_code:"", close_notes:"", rfc:""} else {backout_plan:"", parent:""} end)
-      + add | del(.number)' > "$SN_WORK/body.json"
+      + add | del(.number) | if $t == "change_request" then del(.state, .approval) else . end' > "$SN_WORK/body.json"
     status="$(sn PATCH "$table/$id" "$SN_WORK/body.json")"
     [ "$status" = 200 ] || die "$key: reset failed (status $status)$(sn_reason)"
     sn_note "$table" "$id" "reset to the seed state by itsm-reset.sh"
     patched=$((patched + 1))
     if [ "$table" = change_request ]; then
       echo "$key" >> "$SN_WORK/checked"
+      # state and approval were not sent: name the change if they differ from the seed (the admin script's part)
+      status="$(sn GET "change_request/$id?sysparm_fields=state,approval")"
+      [ "$status" = 200 ] || die "$key: read back failed (status $status)$(sn_reason)"
+      jq -e --argjson s "$(jq -c --arg k "$key" '.records[] | select(.key == $k) | .seed | {state, approval}' "$MANIFEST")" \
+        '.result | {state, approval} == $s' "$SN_WORK/resp" >/dev/null || left="$left $key"
       # approval rows added during a run (not in the manifest) are cancelled, not deleted
       status="$(sn GET "sysapproval_approver?sysparm_fields=sys_id&sysparm_query=$(uri "sysapproval=$id")")"
       [ "$status" = 200 ] || die "$key: approvals read failed (status $status)$(sn_reason)"
@@ -71,6 +79,8 @@ reset_servicenow() {
   done < <(jq -c '.records[] | select(.table == "sysapproval_approver")' "$MANIFEST")
   echo "reset: $patched records, $approvals approval rows, $extra added approval rows cancelled, $skipped skipped," \
     "in $(( $(date +%s) - start )) s"
+  echo "changes: state and approval not sent (the change model refuses a step back); the admin script resets them"
+  if [ -n "$left" ]; then echo "LEFT TO THE ADMIN SCRIPT:$left"; fi
 }
 
 if [ "${1:-}" = "--servicenow" ]; then

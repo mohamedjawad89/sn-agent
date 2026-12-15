@@ -45,12 +45,23 @@ for u in lena omar; do
   done
 done
 
-approved=0 skipped=0 completed=0
+approved=0 skipped=0 completed=0 left=""
 cleanup() {
   if [ "$env" = secured ]; then
     [ -n "${ITSM_RESET_STORE:-}" ] || return 0   # owed since the first allowed guard call, even after a refusal
     echo "== reset (secured, store $ITSM_RESET_STORE)"
-    itsm_write_reset || { echo "FAIL reset of the secured side ($ITSM_RESET_STORE)"; fail=1; }
+    if [ "$ITSM_RESET_STORE" != servicenow ]; then
+      itsm_write_reset || { echo "FAIL reset of the secured side ($ITSM_RESET_STORE)"; fail=1; }
+      return 0
+    fi
+    # on the instance the reset does not send a change's state and approval (its change model refuses a step back):
+    # a change it names is reported as left to the admin script, neither passed nor failed
+    local out rc=0
+    out=$(itsm_write_reset 2>&1) || rc=$?
+    printf '%s\n' "$out"
+    [ $rc = 0 ] || { echo "FAIL reset of the secured side ($ITSM_RESET_STORE)"; fail=1; }
+    left=$(printf '%s\n' "$out" | sed -n 's/^LEFT TO THE ADMIN SCRIPT: *//p')
+    [ -z "$left" ] || echo "LEFT TO THE ADMIN SCRIPT: the reset of $left (state and approval): itsm-seed.sh --admin-script, then itsm-reset.sh --servicenow"
     return 0
   fi
   [ "$approved" = 1 ] || return 0
@@ -61,7 +72,7 @@ finish() { cleanup; rm -f "$ITSM_CODE_FILE"
   [ $completed = 1 ] || [ $skipped = 1 ] || { echo "FAIL the smoke stopped before its last check"; fail=1; }
   if [ $fail != 0 ]; then echo "SMOKE FAILED ($env)"; exit 1; fi
   if [ $skipped = 1 ]; then echo "SMOKE INCOMPLETE ($env): agent and Approve checks skipped (ITSM_SMOKE_WRITE=yes runs them)"; exit 3; fi
-  echo "SMOKE PASSED ($env)"; exit 0; }
+  echo "SMOKE PASSED ($env${left:+; change reset left to the admin script: $left})"; exit 0; }
 trap finish EXIT; trap 'fail=1; exit 1' INT TERM
 # guard <step>: on secured, the write guard; returns only when writing is allowed
 guard() {
