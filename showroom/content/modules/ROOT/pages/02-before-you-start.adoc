@@ -53,7 +53,7 @@ Skip this section if the users already exist on the cluster.
 scripts/itsm-identities.sh all
 ----
 +
-What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for the groups, the users lena (Lena Brandt) and omar (Omar Haddad) and the role clients. The run stops at the first failed step. If the Secret `keycloak/desk-users` did not exist it is created with random passwords; passwords are never printed. Get them from the facilitator sheet.
+What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for the groups, the users lena (Lena Brandt), omar (Omar Haddad) and msg-admin (the Identity tab's sign-in, realm `msg` only) and the role clients. The run stops at the first failed step. If the Secret `keycloak/desk-users` did not exist it is created with random passwords; passwords are never printed. Get them from the facilitator sheet.
 
 == Reset the demo data
 
@@ -141,7 +141,7 @@ What you should see: the MSG service desk home page signed in as Omar Haddad. Ke
 === Identity tab
 
 . Select the *Identity* tab.
-. If the Keycloak admin console asks for credentials, sign in with the admin credentials from the facilitator sheet.
+. If the Keycloak admin console asks for credentials, sign in as `msg-admin` with the password from the facilitator sheet.
 +
 What you should see: the Keycloak admin console opens on realm `msg`. You do not need it during the pre-flight check, but confirm it loads before you start.
 

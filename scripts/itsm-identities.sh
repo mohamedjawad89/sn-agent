@@ -9,6 +9,11 @@
 #          or let this script create it with random passwords. They are never printed; read one with
 #            oc extract secret/desk-users -n keycloak --keys=lena --to=-
 #          Re-running applies the Secret's current passwords.
+#          Realm msg only: msg-admin (Desk Admin), the sign-in of the Showroom Identity tab (/admin/msg/console/).
+#          One role, realm-management realm-admin, which administers realm msg only: no role in master or parasol,
+#          no group, no tool role. Its password is key msg-admin of the same Secret; if that key is missing it is
+#          added with a random password (never printed; the other keys are not touched). Read it with
+#            oc extract secret/desk-users -n keycloak --keys=msg-admin --to=-
 #   roles: (R2, secured path) one resource client per gateway registration (itsm-secured/<server>) with its
 #          tool: roles, and each group's grants as in the permission table. The same lives in
 #          gitops/platform/keycloak/realm-import.yaml and realm-msg-import.yaml (KeycloakRealmImport only creates a
@@ -33,6 +38,18 @@ if [ "$MODE" != roles ] && ! oc get secret "$SECRET" -n "$SECRET_NS" >/dev/null 
   echo "created Secret $SECRET_NS/$SECRET with random passwords (not printed)"
 fi
 pw() { oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath="{.data.$1}" | base64 -d; }
+# Realm msg: the Secret gets key msg-admin when it lacks one (a JSON patch "add" from a private file, so the password is
+# in no command line); an existing key is kept as it is.
+if [ "$MODE" != roles ] && [ "$ITSM_REALM" = msg ] \
+    && [ -z "$(oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath='{.data.msg-admin}')" ]; then
+  patch_file="$(mktemp "${TMPDIR:-/tmp}/desk-users.XXXXXX")"; chmod 600 "$patch_file"
+  openssl rand -base64 18 | tr -d '/+=\n' | cut -c1-16 | tr -d '\n' | base64 | tr -d '\n' \
+    | jq -Rc '[{op:"add", path:"/data/msg-admin", value:.}]' > "$patch_file"
+  oc patch secret "$SECRET" -n "$SECRET_NS" --type=json --patch-file="$patch_file" >/dev/null \
+    || { rm -f "$patch_file"; echo "could not add key msg-admin to Secret $SECRET_NS/$SECRET" >&2; exit 1; }
+  rm -f "$patch_file"
+  echo "added key msg-admin to Secret $SECRET_NS/$SECRET with a random password (not printed)"
+fi
 
 DOMAIN="$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')"
 KC="https://sso.${DOMAIN}"
@@ -191,5 +208,16 @@ user() {  # user <username> <first> <last> <group ...>
 if [ "$MODE" != roles ]; then
   user lena Lena Brandt itsm-readers itsm-agents
   user omar Omar Haddad itsm-readers itsm-agents itsm-change-managers
+  if [ "$ITSM_REALM" = msg ]; then
+    # no group: msg-admin holds no tool role and cannot use the desk; its one role is realm-admin of realm msg
+    user msg-admin Desk Admin
+    fresh_auth
+    rm_uuid="$(client_uuid realm-management)"; admin_id="$(user_id msg-admin)"
+    [ -n "$rm_uuid" ] && [ -n "$admin_id" ] || { echo "client realm-management or user msg-admin missing" >&2; exit 1; }
+    body="$(curl -sk "${AUTH[@]}" "$API/clients/$rm_uuid/roles/realm-admin" | jq -s -c 'map(select(.name == "realm-admin"))')"
+    [ "$(jq length <<<"$body")" = 1 ] || { echo "role realm-management realm-admin missing in realm $ITSM_REALM" >&2; exit 1; }
+    printf '%s' "$body" | call "grant msg-admin realm-management realm-admin (realm $ITSM_REALM only)" "204" \
+      -X POST "$API/users/$admin_id/role-mappings/clients/$rm_uuid" -H 'Content-Type: application/json' -d @-
+  fi
 fi
 if [ "$MODE" != users ]; then roles; fi
