@@ -12,7 +12,9 @@
 #          Realm msg only: msg-admin (Desk Admin), the sign-in of the Showroom Identity tab (/admin/msg/console/).
 #          One role, realm-management realm-admin, which administers realm msg only: no role in master or parasol,
 #          no group, no tool role. Its password is key msg-admin of the same Secret; if that key is missing it is
-#          added with a random password (never printed; the other keys are not touched). Read it with
+#          added with a random password (never printed; the other keys are not touched). It holds no desk role of
+#          its own, but as realm administrator it can change anyone's access in realm msg (give itself any tool role,
+#          impersonate lena or omar, reset their passwords): keep its password off screen. Read it with
 #            oc extract secret/desk-users -n keycloak --keys=msg-admin --to=-
 #   roles: (R2, secured path) one resource client per gateway registration (itsm-secured/<server>) with its
 #          tool: roles, and each group's grants as in the permission table. The same lives in
@@ -42,7 +44,9 @@ pw() { oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath="{.data.$1}" | base64
 # in no command line); an existing key is kept as it is.
 if [ "$MODE" != roles ] && [ "$ITSM_REALM" = msg ] \
     && [ -z "$(oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath='{.data.msg-admin}')" ]; then
-  patch_file="$(mktemp "${TMPDIR:-/tmp}/desk-users.XXXXXX")"; chmod 600 "$patch_file"
+  patch_file="$(umask 077 && mktemp "${TMPDIR:-/tmp}/desk-users.XXXXXX")"
+  # the file holds the new password (base64): removed on any exit, an interrupt included
+  trap 'rm -f "$patch_file"' EXIT; trap 'exit 130' INT TERM
   openssl rand -base64 18 | tr -d '/+=\n' | cut -c1-16 | tr -d '\n' | base64 | tr -d '\n' \
     | jq -Rc '[{op:"add", path:"/data/msg-admin", value:.}]' > "$patch_file"
   oc patch secret "$SECRET" -n "$SECRET_NS" --type=json --patch-file="$patch_file" >/dev/null \

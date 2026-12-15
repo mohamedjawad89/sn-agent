@@ -78,7 +78,7 @@ case "$ITSM_REALM" in
     for ns in "${NAMESPACES[@]}"; do
       bak="$(realm_url "$ns" "$BACKUP")"
       is_parasol "$bak" \
-        || fail "$ns: no saved parasol login Secret $BACKUP; refusing to switch back (it would need Keycloak calls in realm parasol). Nothing was changed."
+        || fail "$ns: no saved parasol login Secret $BACKUP; refusing to switch back (it would need Keycloak calls in realm parasol). Nothing was changed. Make the copy first, while still on msg: scripts/portal-oidc-client.sh --save-parasol"
     done
     for ns in "${NAMESPACES[@]}"; do
       copy_secret "$ns" "$BACKUP" "$SECRET" || fail "cannot restore $ns/$SECRET from $BACKUP"

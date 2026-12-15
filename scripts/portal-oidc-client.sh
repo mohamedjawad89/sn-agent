@@ -7,6 +7,11 @@
 # Browser login only (authorization code). The scripts log personas in through the public client
 # parasol-demo-cli (scripts/agent-clients.sh), so direct grants stay off here.
 # Usage: scripts/portal-oidc-client.sh   (oc login as admin; Keycloak admin login via scripts/keycloak-admin.sh)
+#        scripts/portal-oidc-client.sh --save-parasol
+#          with the desk on realm msg: ensures realm parasol's client parasol-portal and writes its login as Secret
+#          parasol-portal-oidc-parasol only, the copy scripts/itsm-realm-apply.sh restores for the switch back to
+#          parasol. The live Secret parasol-portal-oidc and the portals are not touched. On a cluster installed with
+#          msg from the start nothing else makes that copy, so without it there is no parasol fallback.
 set -euo pipefail
 
 # shellcheck source=keycloak-admin.sh
@@ -19,6 +24,13 @@ KC="https://sso.${DOMAIN}"
 REALM=$ITSM_REALM
 CLIENT_ID=$ITSM_PORTAL_CLIENT
 SECRET_NAME=parasol-portal-oidc
+case "${1:-}" in
+  "") ;;
+  --save-parasol)
+    [ "$ITSM_REALM" = msg ] || { echo "--save-parasol is for a desk on realm msg (ITSM_REALM is $ITSM_REALM)" >&2; exit 2; }
+    REALM=parasol CLIENT_ID=parasol-portal SECRET_NAME=parasol-portal-oidc-parasol ;;
+  *) echo "usage: $0 [--save-parasol]" >&2; exit 2 ;;
+esac
 
 echo "keycloak=$KC realm=$REALM client=$CLIENT_ID"
 

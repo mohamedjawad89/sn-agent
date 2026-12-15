@@ -173,7 +173,7 @@ flowchart TB
 
 Unsecured: the same sign-in page, but it only labels the screen. A shared assistant identity carries all permissions. Work notes say user=unknown.
 
-The Identity tab signs in as `msg-admin` (Desk Admin), the administrator of realm `msg` only. It has no desk role and cannot use the portal.
+The Identity tab signs in as `msg-admin` (Desk Admin), the administrator of realm `msg` only. It holds no desk role of its own, but as realm administrator it can change anyone's access in realm `msg`: give itself any tool role, act as lena or omar, reset their passwords. Treat its password like a desk administrator key.
 
 Passwords are on the facilitator sheet. Do not display them on screen.
 

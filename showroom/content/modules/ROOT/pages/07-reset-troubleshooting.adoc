@@ -87,7 +87,7 @@ If lena and omar do not exist yet (first deployment, or after a cluster rebuild)
 scripts/itsm-identities.sh all
 ----
 +
-What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run); the run stops at the first failed step. Passwords are stored in the Secret `keycloak/desk-users` and are never printed. Give the presenter the facilitator sheet before the session.
+What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for lena, omar and msg-admin (the Identity tab's sign-in); the run stops at the first failed step. Passwords are stored in the Secret `keycloak/desk-users` and are never printed. Give the presenter the facilitator sheet before the session.
 
 == Where to look
 
@@ -116,7 +116,7 @@ What you should see: one line per step with its HTTP code, for example `create u
 |List of recorded notices with their incident, segment, extra line, template, recipients, sender and time. (Built in code, WP20b; not yet deployed.)
 
 |Which user is signed in?
-|*Service desk secured* or *Service desk unsecured* tab, top bar; *Identity* tab, user list in the Keycloak admin console (internal identity service)
+|*Service desk secured* or *Service desk unsecured* tab, top bar; *Identity* tab (signed in as `msg-admin`), user list of realm `msg` in the Keycloak admin console (internal identity service)
 |Display name and role in the portal header; active sessions in the identity console.
 
 |What did the model and tools do in a turn?

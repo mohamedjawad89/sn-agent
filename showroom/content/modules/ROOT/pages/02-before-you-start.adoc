@@ -141,7 +141,7 @@ What you should see: the MSG service desk home page signed in as Omar Haddad. Ke
 === Identity tab
 
 . Select the *Identity* tab.
-. If the Keycloak admin console asks for credentials, sign in as `msg-admin` with the password from the facilitator sheet.
+. If the Keycloak admin console asks for credentials, sign in as `msg-admin` with the password from the facilitator sheet. Whoever prepares the sheet reads it with `oc extract secret/desk-users -n keycloak --keys=msg-admin --to=-` (the same way as lena's and omar's, with their key names). Never type it in front of the audience.
 +
 What you should see: the Keycloak admin console opens on realm `msg`. You do not need it during the pre-flight check, but confirm it loads before you start.
 

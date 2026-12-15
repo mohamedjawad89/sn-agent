@@ -17,14 +17,19 @@ trap '[ -n "${KEEP:-}" ] || rm -rf "$W"' EXIT
 mkdir -p "$W/bin" "$W/new/scripts" "$W/old/scripts" "$W/new/gitops/envs/secured" "$W/old/gitops/envs/secured"
 for d in new old; do cp "$ROOT/scripts/keycloak-admin.sh" "$ROOT/scripts/itsm-realm.sh" "$W/$d/scripts/"; done
 cp "$ROOT/scripts/itsm-identities.sh" "$W/new/scripts/"
-# the script before msg-admin: the last commit whose itsm-identities.sh has no msg-admin
+# the script before msg-admin: the last commit whose itsm-identities.sh has no msg-admin. Without that history (a
+# shallow clone, an export) the two "same writes as before" checks are skipped and say so.
 base=""
-for c in $(git -C "$ROOT" log --format=%H -- scripts/itsm-identities.sh); do
+for c in $(git -C "$ROOT" log --format=%H -- scripts/itsm-identities.sh 2>/dev/null || true); do
   git -C "$ROOT" show "$c:scripts/itsm-identities.sh" > "$W/cand"
   grep -q msg-admin "$W/cand" || { base="$c"; break; }
 done
-[ -n "$base" ] || { echo "no earlier itsm-identities.sh in git" >&2; exit 2; }
-git -C "$ROOT" show "$base:scripts/itsm-identities.sh" > "$W/old/scripts/itsm-identities.sh"
+if [ -n "$base" ]; then
+  git -C "$ROOT" show "$base:scripts/itsm-identities.sh" > "$W/old/scripts/itsm-identities.sh"
+else
+  echo "NOTE: no itsm-identities.sh without msg-admin in git history: the comparisons with it are skipped"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$W/old/scripts/itsm-identities.sh"
+fi
 chmod +x "$W/new/scripts/itsm-identities.sh" "$W/old/scripts/itsm-identities.sh"
 
 # --- stubs: state in $STATE (secret.json, users, writes.log) ----------------------------------------------------
@@ -43,6 +48,7 @@ case "$*" in
       mv "$STATE/s.tmp" "$STATE/secret.json" ;; esac; done ;;
   "patch secret desk-users -n keycloak --type=json --patch-file="*)
     f="${*: -1}"; f="${f#--patch-file=}"; cp "$f" "$STATE/patch.$(date +%s%N)"; echo "$f" >> "$STATE/patch-paths"
+    ls -l "$f" | cut -c1-10 >> "$STATE/patch-modes"
     jq --slurpfile p "$f" 'reduce $p[0][] as $o (.; if $o.op == "add" then .[$o.path | ltrimstr("/data/")] = $o.value else error("op") end)' \
       "$STATE/secret.json" > "$STATE/s.tmp" && mv "$STATE/s.tmp" "$STATE/secret.json" ;;
   *) echo "stub oc: unexpected: $*" >&2; exit 99 ;;
@@ -117,7 +123,8 @@ check "the Secret gets key msg-admin, 16 characters; lena and omar are kept as t
 check "the password is in no output, no oc command line and no write" bash -c \
   "! grep -rqF -- '$admin_pw' '$S/out' '$S/oc.log' '$S/writes.log'"
 check "the Secret patch adds key msg-admin only, from a private file that is removed afterwards" eq \
-  "$(jq -c '[.[] | {op, path}]' "$S"/patch.*):$(stat -f %Lp "$(head -1 "$S/patch-paths")" 2>/dev/null || echo gone)" '[{"op":"add","path":"/data/msg-admin"}]:gone'
+  "$(jq -c '[.[] | {op, path}]' "$S"/patch.*):$(head -1 "$S/patch-modes"):$([ -e "$(head -1 "$S/patch-paths")" ] && echo present || echo gone)" \
+  '[{"op":"add","path":"/data/msg-admin"}]:-rw-------:gone'
 check "user msg-admin is created once, enabled, with its password set" eq \
   "$(grep -c '^POST /admin/realms/msg/users {"username":"msg-admin","enabled":true' "$S/writes.log"):$(grep -c '^PUT /admin/realms/msg/users/u-msg-admin/reset-password {"type":"password","value":"len:16","temporary":false}' "$S/writes.log")" "1:1"
 check "msg-admin gets exactly one role: realm-management realm-admin, in realm msg" eq \
@@ -125,7 +132,7 @@ check "msg-admin gets exactly one role: realm-management realm-admin, in realm m
   'POST /admin/realms/msg/users/u-msg-admin/role-mappings/clients/c-realm-management [{"id":"r-realm-admin","name":"realm-admin"}]'
 check "msg-admin joins no group" eq "$(grep -c '/users/u-msg-admin/groups/' "$S/writes.log" || true)" "0"
 check "no write to realm master or parasol" eq "$(grep -vc '^[A-Z]* /admin/realms/msg/' "$S/writes.log" || true)" "0"
-check "every other write is the same as without msg-admin" eq \
+[ -z "$base" ] || check "every other write is the same as without msg-admin" eq \
   "$(grep -v 'msg-admin' "$S/writes.log")" "$(cat "$W/o-msg/writes.log")"
 check "the output says the key was added and does not print it" eq \
   "$(grep -c 'added key msg-admin to Secret keycloak/desk-users with a random password (not printed)' "$S/out")" "1"
@@ -145,7 +152,7 @@ run old parasol "$W/o-par"
 run new parasol "$W/n-par"
 check "realm parasol: no msg-admin, no key added, the same writes as before" eq \
   "$(grep -c msg-admin "$W/n-par/writes.log" "$W/n-par/oc.log" | awk -F: '{s += $2} END {print s}'):$(jq -c 'keys' "$W/n-par/secret.json")" "0:[\"lena\",\"omar\"]"
-check "realm parasol: writes unchanged" eq "$(cat "$W/n-par/writes.log")" "$(cat "$W/o-par/writes.log")"
+[ -z "$base" ] || check "realm parasol: writes unchanged" eq "$(cat "$W/n-par/writes.log")" "$(cat "$W/o-par/writes.log")"
 
 echo "--- an existing key is kept"
 S2="$W/n-key"; mkdir -p "$S2"

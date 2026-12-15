@@ -74,6 +74,12 @@ identities)
   log "Keycloak realm, portal login client, agent identities"
   for i in $(seq 1 60); do curl -skf "https://sso.apps.$CLUSTER_DOMAIN/realms/parasol" >/dev/null && break
     echo "$(date +%T) waiting for realm parasol at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
+  # the desk's realm (gitops/envs/secured/itsm-realm.env): portal-oidc-client.sh makes the portal login there
+  desk_realm="$(sed -n 's/^ITSM_REALM=//p' gitops/envs/secured/itsm-realm.env 2>/dev/null | tail -1 | tr -d '[:space:]')"
+  if [ "$desk_realm" = msg ]; then
+    for i in $(seq 1 60); do curl -skf "https://sso.apps.$CLUSTER_DOMAIN/realms/msg" >/dev/null && break
+      echo "$(date +%T) waiting for realm msg at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
+  fi
   scripts/portal-oidc-client.sh || warn "portal OIDC client Secret missing; both portals cannot start" "./install.sh --step identities"
   scripts/portal-users.sh >/dev/null || warn "contractor group/user not ensured" "./install.sh --step identities"
   scripts/knowledge-base-client.sh || warn "knowledge-base client/role missing; search_knowledge is refused at the gateway" "./install.sh --step identities"

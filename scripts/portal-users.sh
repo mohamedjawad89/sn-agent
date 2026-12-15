@@ -72,7 +72,8 @@ fi
 curl -sk "${AUTH[@]}" -X PUT "$API/users/$UID_/groups/$GID" -o /dev/null -w "join nina.contractor to contractors http=%{http_code}\n"
 
 # --- user: admin (password admin) -- administrator of realm 'parasol' only (realm-management:realm-admin).
-# For the Keycloak tab: sign in at https://sso.apps.<domain>/admin/parasol/console/ . Demo-only credentials,
+# For realm parasol's admin console (https://sso.apps.<domain>/admin/parasol/console/; the Showroom Identity tab opens
+# realm msg's, signed in as msg-admin from scripts/itsm-identities.sh). Demo-only credentials,
 # like the personas; it has no rights in the lab's master realm or any other realm.
 AID="$(user_id admin)"
 if [ -z "$AID" ]; then
