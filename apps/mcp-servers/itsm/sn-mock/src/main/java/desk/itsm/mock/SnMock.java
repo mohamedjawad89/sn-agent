@@ -94,6 +94,8 @@ public final class SnMock implements AutoCloseable {
     private final List<Map<String, String>> tokenForms = new ArrayList<>();
     private final List<String> requests = new ArrayList<>();
     private final Map<String, Integer> failNext = new HashMap<>();
+    /** Calls a fault of failNext lets pass before it answers (fail?...&after=n). */
+    private final Map<String, Integer> failAfter = new HashMap<>();
     private final Set<String> denied = new LinkedHashSet<>();
     private final List<String> issued = new ArrayList<>();
     private String clientSecret = CLIENT_SECRET;
@@ -106,7 +108,7 @@ public final class SnMock implements AutoCloseable {
     private boolean openFirst;
     /**
      * On: as an instance whose change model and number counter win over the API: an insert gets the next number of
-     * its own counter (step 2, inside the data set's range), whatever number it sends; a change is created New
+     * its own counter (step 2 from CHG0030002, INC0010002, as the instance did), whatever number it sends; a change is created New
      * (-5), type normal; a change's state moves only one step forward along the model (or to Canceled), else 403
      * from the business rule; the control {@code admin?table=} sets fields as an admin background script does.
      */
@@ -155,6 +157,7 @@ public final class SnMock implements AutoCloseable {
         tables.clear();
         counters.clear();
         failNext.clear();
+        failAfter.clear();
         denied.clear();
         requests.clear();
         tokenForms.clear();
@@ -184,6 +187,12 @@ public final class SnMock implements AutoCloseable {
     /** The next call with this method (GET, POST, PATCH) on the table answers the status. */
     public synchronized void failNext(String method, String table, int status) {
         failNext.put(method + " " + table, status);
+    }
+
+    /** As failNext(method, table, status), after letting that many such calls pass. */
+    public synchronized void failAfter(String method, String table, int status, int after) {
+        failNext.put(method + " " + table, status);
+        failAfter.put(method + " " + table, after);
     }
 
     /** Every call on the table answers 403 until reset. */
@@ -335,7 +344,14 @@ public final class SnMock implements AutoCloseable {
             }
             Integer fault;
             synchronized (this) {
-                fault = denied.contains(table) ? Integer.valueOf(403) : failNext.remove(method + " " + table);
+                String mk = method + " " + table;
+                if (failAfter.getOrDefault(mk, 0) > 0 && failNext.containsKey(mk)) {
+                    failAfter.merge(mk, -1, Integer::sum);
+                    fault = denied.contains(table) ? Integer.valueOf(403) : null;
+                } else {
+                    failAfter.remove(mk);
+                    fault = denied.contains(table) ? Integer.valueOf(403) : failNext.remove(mk);
+                }
                 if (fault == null) {
                     fault = failNext.remove(table);
                 }
@@ -403,7 +419,7 @@ public final class SnMock implements AutoCloseable {
                     return;
                 }
                 if (instanceLike && PREFIX.containsKey(table)) {
-                    int n = instanceCounters.merge(table, FIRST_NUMBER.get(table) - 97, (a, b) -> a + 2);
+                    int n = instanceCounters.merge(table, FIRST_NUMBER.get(table) - 99, (a, b) -> a + 2);
                     body.put("number", PREFIX.get(table) + String.format("%07d", n));
                     if ("change_request".equals(table)) {
                         body.put("state", "-5");
@@ -468,7 +484,7 @@ public final class SnMock implements AutoCloseable {
 
     /**
      * Test controls over HTTP (no authentication: the mock is test-only), for code that runs in another class
-     * loader such as a Quarkus test: {@code reseed}, {@code foreign}, {@code fail?table=&status=}, {@code deny?table=},
+     * loader such as a Quarkus test: {@code reseed}, {@code foreign}, {@code fail?table=&status=} (with method= and after=n: after n such calls), {@code deny?table=},
      * {@code nodelete?on=}, {@code revoke}, {@code reject?on=}, {@code snapshot?table=}, {@code requests}.
      */
     private void control(HttpExchange ex, String action, Map<String, String> q) throws IOException {
@@ -482,7 +498,10 @@ public final class SnMock implements AutoCloseable {
             }
             case "foreign" -> MockSeed.foreign(this);
             case "fail" -> {
-                if (q.containsKey("method")) {
+                if (q.containsKey("after")) {
+                    failAfter(q.get("method"), q.get("table"), Integer.parseInt(q.get("status")),
+                            Integer.parseInt(q.get("after")));
+                } else if (q.containsKey("method")) {
                     failNext(q.get("method"), q.get("table"), Integer.parseInt(q.get("status")));
                 } else {
                     failNext(q.get("table"), Integer.parseInt(q.get("status")));

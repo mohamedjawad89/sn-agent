@@ -354,7 +354,7 @@ check "no DELETE on the second mock" eq "$(deletes)" "0"
 export SN_URL="$P1_URL" ITSM_MANIFEST="$P1_MANIFEST"
 
 echo "--- an instance that numbers inserts itself and keeps changes New (change model); --resume by sys_id; admin script"
-# a third, empty mock: inserts get the mock's own numbers (step 2, inside the data set's range), a change is created
+# a third, empty mock: inserts get the mock's own numbers (step 2 from CHG0030002 and INC0010002, as the instance), a change is created
 # New and moves only one step at a time; incidents cannot be created resolved (as the real instance)
 java -cp "$ITSM/sn-mock/target/classes:$(cat "$W/cp")" desk.itsm.mock.SnMock "$((PORT + 2))" --foreign --no-delete > "$W/mock3.log" 2>&1 &
 MOCK3_PID=$!
@@ -363,15 +363,26 @@ export SN_URL="http://127.0.0.1:$((PORT + 2))" ITSM_MANIFEST="$W/m3/manifest.jso
 mkdir -p "$W/m3"
 M="$ITSM_MANIFEST"
 ctl "openfirst?on=true" >/dev/null; ctl "instancelike?on=true" >/dev/null
-check "the mock ignores the number sent and creates a change New" eq \
-  "$(api POST change_request '{"number":"CHG0099999","short_description":"probe","state":"-1","correlation_id":"probe"}'):$(snap change_request | jq -r '.[] | select(.correlation_id == "probe") | "\(.number) \(.state)"')" \
-  "201:CHG0030004 -5"
-check "and refuses a change state that skips a step (the change model)" eq \
-  "$(api PATCH "change_request/$(snap change_request | jq -r '.[] | select(.correlation_id == "probe") | .sys_id')" '{"state":"-1"}')" "403"
-ctl "fail?method=POST&table=incident&status=403" >/dev/null
+# the seed stops at the 9th incident, as the seed of 2026-12-14 did on the instance
+ctl "fail?method=POST&table=incident&status=403&after=8" >/dev/null
 if "$ROOT/scripts/itsm-seed.sh" > "$W/m3-part.out" 2>&1; then rc=0; else rc=1; fi
 made3="$(jq '.records | length' "$M")"
-check "a seed on that instance stops at the first incident: its changes hold the instance's numbers, all New" eq \
+# the state the instance held after it (scripts/test/fixtures, read from the instance): key, number, state, approval
+fixture_state() {
+  jq -r '.records[] | select(.table == "change_request" or .table == "incident" or .table == "sysapproval_approver")
+    | [.key, .table, .sys_id] | @tsv' "$M" | while IFS=$'\t' read -r k t i; do
+    snap "$t" | jq -r --arg k "$k" --arg i "$i" '.[] | select(.sys_id == $i)
+      | "\($k) \(if ($k | startswith("appr:")) then "-" else .number end) \(.state) \(if ($k | startswith("chg:")) then .approval else "-" end)"'
+  done
+}
+check "after the part-way seed the mock holds what the instance held (fixture: numbers, states, approvals by key)" eq \
+  "$(fixture_state | sort)" "$(grep -v '^#' "$ROOT/scripts/test/fixtures/sn-instance-after-partial-seed.txt" | sort)"
+check "the mock ignores the number sent and creates a change New" eq \
+  "$(api POST change_request '{"number":"CHG0099999","short_description":"probe","state":"-1","correlation_id":"probe"}'):$(snap change_request | jq -r '.[] | select(.correlation_id == "probe") | "\(.number) \(.state)"')" \
+  "201:CHG0030022 -5"
+check "and refuses a change state that skips a step (the change model)" eq \
+  "$(api PATCH "change_request/$(snap change_request | jq -r '.[] | select(.correlation_id == "probe") | .sys_id')" '{"state":"-1"}')" "403"
+check "a seed on that instance stops at the 9th incident: its changes hold the instance's numbers, all New" eq \
   "$rc:$(jq -r '[.records[] | select(.table == "change_request") | .sys_id] | join(" ")' "$M" | tr ' ' '\n' | while read -r i; do snap change_request | jq -r --arg i "$i" '.[] | select(.sys_id == $i) | .state'; done | sort -u | tr '\n' ' ')" \
   "1:-5 "
 check "and a change's data-set number now names another demo change" bash -c \
