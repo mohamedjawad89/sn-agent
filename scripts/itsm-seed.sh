@@ -5,8 +5,9 @@
 # Usage: scripts/itsm-seed.sh            create every record and write the manifest
 #        scripts/itsm-seed.sh --plan     print the records it would create (no network, no credentials)
 #        scripts/itsm-seed.sh --resume   continue a seed that stopped part way (manifest complete:false): the records
-#                                        it made are found again by number and tag and reused, the rest is created.
-#                                        Not after itsm-cleanup.sh (then run the seed without --resume)
+#                                        it made are found again by the sys_ids of the manifest (incidents and
+#                                        changes not by number: an instance may number an insert itself) and taken
+#                                        as they are, the rest is created. Not after itsm-cleanup.sh
 #        scripts/itsm-seed.sh --check    get a token, then read one row (limit 1) of every table the seed reads or
 #                                        writes and print OK or the status and ServiceNow's reason per table; writes
 #                                        nothing, needs no manifest. Exit 0 only if every table answers 200
@@ -318,11 +319,37 @@ seed_precheck() {
         && echo ': more than one with this number' || true))"
     fi
   done < <(jq -c 'select(.op == "create" and .table == "kb_knowledge")' "$SN_WORK/plan.jsonl")
+  # --resume: an incident or change .partial records is found by its sys_id, not by number (an instance may give an
+  # insert its own number, so a number can point at another demo record); one .partial lacks is looked up by number,
+  # and a record found so is taken only if .partial names it under no other key. A recorded record
+  # is taken even without the tag (the manifest proves it is ours); one the instance no
+  # longer has is created again.
+  if $RESUME; then
+    local id status
+    while IFS=$'\t' read -r key table id; do
+      status="$(sn GET "$table/$id?sysparm_fields=sys_id,correlation_id")"
+      case "$status" in
+        200)
+          tag="$(jq -r '.result.correlation_id // ""' "$SN_WORK/resp")"
+          [ "$tag" = "$TAG" ] || warn "$key: $table $id (from the manifest) is not tagged $TAG (tag: '${tag}'): taken by its sys_id"
+          jq -c --arg k "$key" --arg id "$id" --arg t "$tag" '. + {($k): {sys_id:$id, correlation_id:$t}}' \
+            "$SN_WORK/existing.json" > "$SN_WORK/e.tmp"
+          mv "$SN_WORK/e.tmp" "$SN_WORK/existing.json" ;;
+        404) warn "$key: $table $id (from the manifest) is not on the instance: it is created again" ;;
+        *) die "$key: read of $table $id failed (status $status)$(sn_reason)" ;;
+      esac
+    done < <(jq -r '.records[] | select(.table == "incident" or .table == "change_request") | [.key, .table, .sys_id] | @tsv' \
+      "$MANIFEST.partial")
+  fi
   while IFS= read -r line; do
     key="$(jq -r .key <<<"$line")"; table="$(jq -r .table <<<"$line")"; number="$(jq -r .body.number <<<"$line")"
+    if $RESUME && jq -e --arg k "$key" 'has($k)' "$SN_WORK/existing.json" >/dev/null; then continue; fi
     rows="$(sn_rows "$table" "number=$number" sys_id,correlation_id 2)"
     [ "$(jq length <<<"$rows")" -gt 0 ] || continue
     [ "$(jq length <<<"$rows")" -eq 1 ] || { clash="$clash $number(more than one record)"; continue; }
+    # --resume: a record the manifest names under another key is not this one (its number came from the instance)
+    if $RESUME && jq -e --arg i "$(jq -r '.[0].sys_id' <<<"$rows")" --slurpfile p "$MANIFEST.partial" \
+        '$p[0].records | any(.sys_id == $i)' -n >/dev/null; then continue; fi
     tag="$(jq -r '.[0].correlation_id' <<<"$rows")"
     if [ "$tag" = "$TAG" ] || [ "$tag" = "$RETIRED_TAG" ]; then
       jq -c --arg k "$key" --argjson r "$rows" '. + {($k): $r[0]}' "$SN_WORK/existing.json" > "$SN_WORK/e.tmp"

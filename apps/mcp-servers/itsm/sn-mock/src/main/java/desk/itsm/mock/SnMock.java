@@ -104,6 +104,15 @@ public final class SnMock implements AutoCloseable {
     private boolean noDelete;
     /** On: an incident cannot be created in an end state (resolved, closed, cancelled), as on instances that refuse it. */
     private boolean openFirst;
+    /**
+     * On: as an instance whose change model and number counter win over the API: an insert gets the next number of
+     * its own counter (step 2, inside the data set's range), whatever number it sends; a change is created New
+     * (-5), type normal; a change's state moves only one step forward along the model (or to Canceled), else 403
+     * from the business rule; the control {@code admin?table=} sets fields as an admin background script does.
+     */
+    private boolean instanceLike;
+    private final Map<String, Integer> instanceCounters = new HashMap<>();
+    static final List<String> CHANGE_MODEL = List.of("-5", "-4", "-3", "-2", "-1", "0", "3");
     private long seq;
 
     private SnMock(int port) throws IOException {
@@ -155,6 +164,8 @@ public final class SnMock implements AutoCloseable {
         rejectBearer = false;
         noDelete = false;
         openFirst = false;
+        instanceLike = false;
+        instanceCounters.clear();
         for (String u : USERS) {
             ObjectNode n = JSON.createObjectNode();
             n.put("user_name", u);
@@ -183,6 +194,10 @@ public final class SnMock implements AutoCloseable {
     /** On: a POST of an incident in state 6, 7 or 8 answers 403 (it must be created open, then updated). */
     public synchronized void openFirst(boolean on) {
         openFirst = on;
+    }
+
+    public synchronized void instanceLike(boolean on) {
+        instanceLike = on;
     }
 
     /** On: DELETE answers 403 and cancelling follows the state models, as for an integration user without admin. */
@@ -387,12 +402,26 @@ public final class SnMock implements AutoCloseable {
                     send(ex, 403, e);
                     return;
                 }
+                if (instanceLike && PREFIX.containsKey(table)) {
+                    int n = instanceCounters.merge(table, FIRST_NUMBER.get(table) - 97, (a, b) -> a + 2);
+                    body.put("number", PREFIX.get(table) + String.format("%07d", n));
+                    if ("change_request".equals(table)) {
+                        body.put("state", "-5");
+                        body.put("type", "normal");
+                    }
+                }
                 send(ex, 201, wrap(render(table, create(table, body), null, display)));
             }
             case "PATCH", "PUT" -> {
                 ObjectNode r = table(table).get(sysId);
                 if (r == null) {
                     send(ex, 404, error("No Record found"));
+                    return;
+                }
+                if (instanceLike && "change_request".equals(table) && body.has("state")
+                        && !stepAllowed(r.path("state").asText(""), body.path("state").asText(""))) {
+                    send(ex, 403, error("Operation Failed: Operation against file change_request was aborted by Business Rule"
+                            + " Change Model: Check State Transition"));
                     return;
                 }
                 if (noDelete && cancelRefused(table, r, body)) {
@@ -415,6 +444,15 @@ public final class SnMock implements AutoCloseable {
             }
             default -> send(ex, 405, error("Method not allowed"));
         }
+    }
+
+    /** The change model: the same state, one step forward, or Canceled (4). */
+    static boolean stepAllowed(String from, String to) {
+        if (to.equals(from) || "4".equals(to)) {
+            return true;
+        }
+        int i = CHANGE_MODEL.indexOf(from);
+        return i >= 0 && i + 1 < CHANGE_MODEL.size() && CHANGE_MODEL.get(i + 1).equals(to);
     }
 
     /** Cancelled (incident 8, change 4) asked from a state the state model does not allow it from. */
@@ -453,6 +491,24 @@ public final class SnMock implements AutoCloseable {
             case "deny" -> deny(q.get("table"));
             case "nodelete" -> noDelete(Boolean.parseBoolean(q.get("on")));
             case "openfirst" -> openFirst(Boolean.parseBoolean(q.get("on")));
+            case "instancelike" -> instanceLike(Boolean.parseBoolean(q.get("on")));
+            case "admin" -> {
+                // [{"sys_id":..., "fields":{...}}]: set as given, no rule (an admin background script, setWorkflow(false))
+                JsonNode updates;
+                try (InputStream in = ex.getRequestBody()) {
+                    updates = JSON.readTree(in);
+                }
+                synchronized (this) {
+                    for (JsonNode u : updates) {
+                        ObjectNode r = table(q.get("table")).get(u.path("sys_id").asText());
+                        if (r == null) {
+                            send(ex, 404, error("No Record found " + u.path("sys_id").asText()));
+                            return;
+                        }
+                        u.path("fields").fields().forEachRemaining(e -> r.put(e.getKey(), e.getValue().asText()));
+                    }
+                }
+            }
             case "revoke" -> revokeTokens();
             case "reject" -> rejectBearer(Boolean.parseBoolean(q.get("on")));
             case "snapshot" -> out = JSON.valueToTree(snapshot(q.get("table")));

@@ -11,8 +11,8 @@ ITSM="$ROOT/apps/mcp-servers/itsm"
 MVN="${MVN:-./mvnw}"
 PORT="${SN_MOCK_PORT:-18080}"
 W="$(mktemp -d "${TMPDIR:-/tmp}/itsm-seed-test.XXXXXX")"
-MOCK_PID="" MOCK2_PID=""
-cleanup() { for p in $MOCK_PID $MOCK2_PID; do kill "$p" 2>/dev/null; done; rm -rf "$W"; }
+MOCK_PID="" MOCK2_PID="" MOCK3_PID=""
+cleanup() { for p in $MOCK_PID $MOCK2_PID $MOCK3_PID; do kill "$p" 2>/dev/null || true; done; rm -rf "$W"; }
 trap cleanup EXIT
 
 pass=0
@@ -351,6 +351,61 @@ check "--resume brings an unrecorded open incident to closed in three updates (o
   "3:7:true:true"
 check "--resume refuses a complete manifest" bash -c "! '$ROOT/scripts/itsm-seed.sh' --resume > '$W/resume2.out' 2>&1"
 check "no DELETE on the second mock" eq "$(deletes)" "0"
+export SN_URL="$P1_URL" ITSM_MANIFEST="$P1_MANIFEST"
+
+echo "--- an instance that numbers inserts itself and keeps changes New (change model); --resume by sys_id"
+# a third, empty mock: inserts get the mock's own numbers (step 2, inside the data set's range), a change is created
+# New and moves only one step at a time; incidents cannot be created resolved (as the real instance)
+java -cp "$ITSM/sn-mock/target/classes:$(cat "$W/cp")" desk.itsm.mock.SnMock "$((PORT + 2))" --foreign --no-delete > "$W/mock3.log" 2>&1 &
+MOCK3_PID=$!
+for _ in $(seq 1 60); do grep -q listening "$W/mock3.log" && break; sleep 0.5; done
+export SN_URL="http://127.0.0.1:$((PORT + 2))" ITSM_MANIFEST="$W/m3/manifest.json"
+mkdir -p "$W/m3"
+M="$ITSM_MANIFEST"
+ctl "openfirst?on=true" >/dev/null; ctl "instancelike?on=true" >/dev/null
+check "the mock ignores the number sent and creates a change New" eq \
+  "$(api POST change_request '{"number":"CHG0099999","short_description":"probe","state":"-1","correlation_id":"probe"}'):$(snap change_request | jq -r '.[] | select(.correlation_id == "probe") | "\(.number) \(.state)"')" \
+  "201:CHG0030004 -5"
+check "and refuses a change state that skips a step (the change model)" eq \
+  "$(api PATCH "change_request/$(snap change_request | jq -r '.[] | select(.correlation_id == "probe") | .sys_id')" '{"state":"-1"}')" "403"
+ctl "fail?method=POST&table=incident&status=403" >/dev/null
+if "$ROOT/scripts/itsm-seed.sh" > "$W/m3-part.out" 2>&1; then rc=0; else rc=1; fi
+made3="$(jq '.records | length' "$M")"
+check "a seed on that instance stops at the first incident: its changes hold the instance's numbers, all New" eq \
+  "$rc:$(jq -r '[.records[] | select(.table == "change_request") | .sys_id] | join(" ")' "$M" | tr ' ' '\n' | while read -r i; do snap change_request | jq -r --arg i "$i" '.[] | select(.sys_id == $i) | .state'; done | sort -u | tr '\n' ' ')" \
+  "1:-5 "
+check "and a change's data-set number now names another demo change" bash -c \
+  "[ \"\$(jq -r '.records[] | select(.key == \"chg:CHG0030012\") | .sys_id' '$M')\" != \"\$(curl -sS -X POST '$SN_URL/mock/snapshot?table=change_request' | jq -r '.[] | select(.number == \"CHG0030012\") | .sys_id')\" ]"
+# the earlier --resume (matching by number) on the same state: refused by the change model, as on the instance
+mkdir -p "$W/old/scripts"; ln -s "$ROOT/apps" "$W/old/apps"
+git -C "$ROOT" show b7e2e02:scripts/itsm-seed.sh > "$W/old/scripts/itsm-seed.sh" 2>/dev/null && chmod +x "$W/old/scripts/itsm-seed.sh"
+cp "$M" "$W/m3/before-old.json"; cp "$M.owned" "$W/m3/before-old.owned"
+if "$W/old/scripts/itsm-seed.sh" --resume > "$W/m3-old.out" 2>&1; then rc=0; else rc=1; fi
+check "reproduced: a --resume that matches by number updates another demo change and is refused (Check State Transition)" eq \
+  "$rc:$(grep -c 'reuse of change_request .* failed (status 403) (reason: .*Check State Transition' "$W/m3-old.out")" "1:1"
+cp "$W/m3/before-old.json" "$M"; cp "$W/m3/before-old.owned" "$M.owned"; rm -f "$M.partial"
+# a key the manifest lacks (its create answer lost, say) is looked up by number; the record holding that number is
+# another key's (the instance numbered it), so it is not taken: the key is created. The create is refused here so
+# the run stops right there, and the state is put back after.
+holder="$(snap change_request | jq -r '.[] | select(.number == "CHG0030012") | .sys_id')"
+jq '.records |= map(select(.key != "chg:CHG0030012"))' "$W/m3/before-old.json" > "$M"
+check "set-up: CHG0030012 is held by a change the manifest records under another key" eq \
+  "$(jq -r --arg i "$holder" '[.records[] | select(.sys_id == $i) | .key] | length' "$M"):$(jq -r '[.records[] | select(.key == "chg:CHG0030012")] | length' "$M")" "1:0"
+ctl "fail?method=POST&table=change_request&status=403" >/dev/null
+reqc="$(ctl requests | jq length)"
+if "$ROOT/scripts/itsm-seed.sh" --resume > "$W/m3-claimed.out" 2>&1; then rc=0; else rc=1; fi
+check "--resume does not take another key's record for a key the manifest lacks: it creates it (no update of the holder)" eq \
+  "$rc:$(ctl requests | jq --argjson n "$reqc" --arg h "$holder" '[.[$n:][] | select(startswith("PATCH /api/now/table/change_request/" + $h))] | length'):$(jq -r --arg i "$holder" '[.records[] | select(.sys_id == $i)] | length' "$M.partial"):$(grep -c 'chg:CHG0030012: create on change_request failed (status 403)' "$W/m3-claimed.out")" \
+  "1:0:1:1"
+cp "$W/m3/before-old.json" "$M"; cp "$W/m3/before-old.owned" "$M.owned"; rm -f "$M.partial"
+req3="$(ctl requests | jq length)"
+"$ROOT/scripts/itsm-seed.sh" --resume > "$W/m3-resume.out" 2>&1
+check "--resume by sys_id completes: 63 records, the $made3 made before taken as they are" eq \
+  "$(jq -r '"\(.records | length) \(.complete) \([.records[] | select(.reused)] | length)"' "$M")" "63 true $made3"
+check "--resume sent no change state (only the plan's parent links touch changes)" eq \
+  "$(ctl requests | jq --argjson n "$req3" '[.[$n:][] | select(startswith("PATCH /api/now/table/change_request/"))] | length'):$(grep -c 'Check State Transition' "$W/m3-resume.out" || true)" \
+  "$links:0"
+kill "$MOCK3_PID" 2>/dev/null || true
 export SN_URL="$P1_URL" ITSM_MANIFEST="$P1_MANIFEST"
 
 echo "--- --check, and a refused call says ServiceNow's reason (no secret, no token, no write)"
