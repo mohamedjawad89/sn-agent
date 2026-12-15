@@ -5,7 +5,7 @@
 
 toc::[]
 
-Scenes A, B and C cover what the demo runs. This page describes what comes next: scene D (the operator view), the evaluation gate and signed releases; then the key messages to leave with the audience and answers to the questions audiences ask most.
+Scenes A, B and C cover what the demo runs. This page describes what comes next: scene D (the operator view) and the evaluation gate; then the key messages to leave with the audience and answers to the questions audiences ask most.
 
 == Scene D: pull the plug
 
@@ -30,12 +30,12 @@ The tool contracts are the same on both sides: the assistant calls the same tool
 
 The presenter can say: "The secured desk works on a real ServiceNow instance through the same tool contracts; the unsecured desk runs on built-in copies of the same records."
 
-== Next: evaluation gate and signed releases
+== Next: the evaluation gate
 
-Two additions to the secured portal's release pipeline come next:
+The secured portal's release pipeline already builds, scans and signs the portal image, and the cluster admits only a signed portal image on the secured side.
+What comes next:
 
 * *Evaluation gate.* Before the portal image is promoted, the pipeline runs a fixed set of test cases against the assistant and blocks promotion if the score falls below the bar. Every result is tied to the exact prompt, tool policy and model the release ships.
-* *Signed releases.* The pipeline builds, scans and signs the portal image. The OpenShift admission policy refuses unsigned images.
 
 == Key takeaways
 
