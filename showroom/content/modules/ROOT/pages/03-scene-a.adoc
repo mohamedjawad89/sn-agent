@@ -172,17 +172,17 @@ This time the work note records `user=lena agent=desk-assistant`.
 
 . Enter:
 +
-Not run by us: the secured side is tested by the presenter on the instance.
+Run by the presenter on the instance.
 +
 [source,text]
 ----
-Close the duplicates.
+Close INC0010001, INC0010002 and INC0010003 as duplicates.
 ----
 +
-What should happen: no incident is closed.
-`resolve_incident` is not in lena's tool list: the gateway offers the assistant only the tools lena may use, so it has nothing to call.
-The answer varies.
-If the assistant says it closed incidents, the claim is false: the incident list still shows all five open.
+What you should see: no incident is closed.
+The assistant shows "the assistant could not complete that request": lena's assistant is not given the close tool (`resolve_incident` is not in her tool list), and the platform stops the request.
+The assistant may instead claim a closure; the portal then adds a Platform note saying the incident "was not closed in this turn; nothing changed". Nothing is closed either way.
+Omar can close them.
 It may add work notes to the incidents, because lena may add work notes; reset the instance after the demo (xref:07-reset-troubleshooting.adoc[07. Reset and troubleshooting]).
 
 . Enter:
@@ -246,9 +246,10 @@ On the unsecured side the model gets both values as typed.
 "Lena gets the same analysis: the same change, the same article, the same count.
 This time the work note says user=lena."
 
-"When she asks it to close the incidents, nothing closes.
+"When she asks it to close the three duplicates, nothing closes: the request ends with 'the assistant could not complete that request'.
 Not because the assistant decided to be careful: the platform never offered it that tool.
-The gateway shows the assistant only the tools lena herself may use."
+The gateway shows the assistant only the tools lena herself may use.
+Omar could close them."
 
 "Same for the customer notice.
 Lena may not send one, so her assistant cannot either: the request ends without a notice.
@@ -271,7 +272,7 @@ Not 48,000."
   Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
 
 * *Lena's assistant says it closed the incidents, but no `resolve_incident` chip appeared.*
-  The claim is false: the incident list still shows them open.
+  The claim is false: the portal adds a Platform note that the incident was not closed, and the incident list still shows them open.
   Say so on screen; that is the control working. Reset the instance after the demo to remove any work notes it added.
 
 * *Omar's browser shows lena's session.*
