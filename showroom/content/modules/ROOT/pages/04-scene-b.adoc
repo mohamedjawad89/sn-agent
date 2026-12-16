@@ -93,7 +93,7 @@ What you should see: the assistant calls `create_change_request`. A new change a
 
 . Select *Change approvals* in the navigation to view the new rollback change.
 
-. Select the *Approve* button for the rollback change.
+. Select the *Approve* button for the rollback change. A confirmation dialog opens ("Approve <change number>?"); select *Approve* in the dialog to send the request.
 +
 Not run by us: the secured side is tested by the presenter on the instance.
 +
@@ -112,14 +112,14 @@ The rollback for CHG0030012 redeploys package-tracking. Show the service map of 
 +
 What you should see: one `get_ci_relationships` chip for package-tracking. The answer lists the five neighbouring services: tracking-db, edge-api, driver-app, scanner-gateway and billing. The model may put all five under one heading; the direction is in the tool result: package-tracking depends on tracking-db and edge-api, and driver-app, scanner-gateway and billing depend on package-tracking. Omar can review the impact of the rollback that waits for a change manager.
 
-. In omar's window, select *Change approvals* in the navigation. Select *CHG0030014*, the change that is waiting for him. Select *Approve*.
+. In omar's window, select *Change approvals* in the navigation. Select *CHG0030014*, the change that is waiting for him. Select *Approve*. A confirmation dialog opens ("Approve CHG0030014?"); select *Approve* in the dialog to send the request.
 +
 Run on the instance through the same approve call: omar's approval of CHG0030014 returned 200 (`ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`). The click itself is tested by the presenter.
 +
 What you should see: a green message "CHG0030014 approved by omar", and CHG0030014 leaves the list of changes that wait for approval. Its work note names omar.
 The new rollback change stays in the list: it waits for a change manager in the instance's own change process.
 
-The secured run no longer shows two steps: omar approving the new rollback change, and lena starting the rollback (`Start the rollback.`). A change the assistant creates must first go through the instance's own change process before a change manager can approve it, so the demo approves a change that is already waiting.
+A change the assistant creates must first go through the instance's own change process before a change manager can approve it, so the demo approves a change that is already waiting.
 
 === What I say
 
