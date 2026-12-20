@@ -36,6 +36,20 @@
     return w;
   }
   function scenes() { return CD.scenes || []; }
+
+  /* links to the hands-on guide. From disk: the page name only, no link (nothing is opened or fetched). Hosted next
+     to the guide (GitHub Pages /concept-demo/, Showroom /antora/concept-demo/): the guide page, relative. In a
+     cluster's Showroom also the Showroom itself, which opens at its start, not at the page. */
+  var HOSTED = location.protocol === 'http:' || location.protocol === 'https:';
+  var SHOWROOM = HOSTED && /\/antora\/concept-demo\//.test(location.pathname)
+    ? location.pathname.replace(/antora\/concept-demo\/.*$/, '') : null;
+  function guideLink(key) {
+    var page = CD.site && CD.site.guidePages && CD.site.guidePages[key];
+    if (!page) return '';
+    if (!HOSTED) return '<span class="guide-ref">Hands-on guide: page <code>' + esc(page.replace(/\.html$/, '')) + '</code></span>';
+    return '<a class="btn" href="../modules/' + esc(page) + '" target="_blank" rel="noopener">Guide page</a>'
+      + (SHOWROOM ? '<a class="btn" href="' + esc(SHOWROOM) + '" target="_blank" rel="noopener">Open Showroom</a>' : '');
+  }
   function sideOf(k) { return (CD.sides && CD.sides[k]) || { label: k, actors: [] }; }
 
   /* ------------------------------------------------------------------ fit: a 1600 x 900 canvas scaled like a slide;
@@ -101,7 +115,7 @@
       + '<p class="aside-text">' + esc(s.audience) + '</p>'
       + '<p class="aside-text">' + esc(s.notThis) + '</p>'
       + '<p class="actions"><a class="btn primary" href="#/scenes">Start with the three scenes</a>'
-      + '<a class="btn" href="#/sources">All sources</a></p>'
+      + '<a class="btn" href="#/sources">All sources</a>' + guideLink('index') + '</p>'
       + legend() + '</div>'
       + '<div class="ov-facts"><h2>The situation</h2><ul class="facts">'
       + o.claims.map(function (id) {
@@ -174,7 +188,7 @@
     return '<section class="screen scene">'
       + '<div class="scene-head"><div><span class="kicker">Scene ' + esc(String.fromCharCode(65 + state.scene)) + '</span>'
       + '<h1>' + esc(sc.title) + '</h1><p class="question">' + esc(sc.question) + ' ' + badges(sc.claims) + '</p></div>'
-      + '<div class="side-switch" role="group" aria-label="Side">' + sides.map(function (k) {
+      + '<div class="side-switch" role="group" aria-label="Side">' + guideLink(sc.id) + sides.map(function (k) {
         return '<a class="btn' + (k === state.side ? ' primary' : '') + '" href="' + sceneHash(state.scene, k, 0) + '"'
           + (k === state.side ? ' aria-current="true"' : '') + '>' + esc(sideOf(k).label) + '</a>';
       }).join('') + '</div></div>'

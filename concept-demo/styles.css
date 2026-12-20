@@ -81,7 +81,8 @@ h2 { font-size: 21px; margin: 0 0 8px; }
 .scene-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }
 .kicker { color: var(--muted); font-weight: 700; text-transform: uppercase; font-size: 14px; letter-spacing: .04em; }
 .question { margin: 0; font-size: 18px; }
-.side-switch { display: flex; gap: 6px; flex-shrink: 0; }
+.side-switch { display: flex; gap: 6px; flex-shrink: 0; align-items: center; flex-wrap: wrap; }
+.guide-ref { color: var(--muted); font-size: 15px; margin-right: 10px; }
 .side-note { margin: 8px 0 0; color: var(--muted); font-size: 16px; }
 .diagram { display: block; width: 100%; height: auto; max-height: 200px; margin: 4px 0; }
 .actor rect { fill: var(--panel); stroke: var(--line); stroke-width: 2; }

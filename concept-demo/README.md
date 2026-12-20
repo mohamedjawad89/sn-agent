@@ -1,57 +1,105 @@
-# Concept demo: AI agents in production
+# Concept demo: the MSG service desk
 
-A small web app to explain, in a customer meeting, how the platform takes an AI agent into production in control and in isolation.
+A 10 to 15 minute illustration for service owners and platform and security teams deciding how to govern an AI service desk.
+It answers three questions: what may the assistant do and for whom, who authorizes a change and where that is enforced, and what evidence is left afterwards.
 
-The message: an AI agent is not just another container. You bring the agent. The platform provides the controls around it.
+It sits beside two other pages:
+
+* the hands-on guide (`showroom/`), which runs the real demo step by step;
+* the auth-flow page, which explains every sign-in and token hop.
+
+This page is neither. It plays recorded or expected steps and sends no request.
 
 ## Open it
 
-Open `index.html` in a browser. There is no build step and no server.
-The only online parts are the fonts and the links to Red Hat pages. Without a connection the fonts fall back to the system font.
+Open `index.html` in a browser. There is no build step, no server and no network use: no remote fonts, scripts, analytics or requests.
+To hand it on, zip the whole `concept-demo/` folder; the receiver unzips it and opens `index.html`.
 
-It is also published with the guide: on GitHub Pages at `/concept-demo/`, and in a cluster's Showroom at `/antora/concept-demo/` (copied from the repository when the Showroom pod starts; `oc rollout restart deploy/showroom -n parasol-showroom` picks up a new version). Its guide links open the static guide on GitHub Pages and the Showroom itself on a cluster.
+From disk, guide pages are named but not linked, and nothing is opened or fetched.
+When the folder is served next to the built guide, each scene links to its guide page at `../modules/<page>.html`:
 
-## What is in it
+* on GitHub Pages at `/concept-demo/`;
+* in a cluster's Showroom at `/antora/concept-demo/`, which also offers "Open Showroom", opening the Showroom at its start.
 
-Every screen fits the browser window, from a 1280 x 720 projector to a 1920 x 1080 display: screens are laid out on a 1600 x 900 canvas and scaled to the window, like slides. Short content is enlarged to use the screen; long content (many parts, code) keeps its size and scrolls under the screen's head.
+Those relative links have not been checked against a real Antora build. Check them before the first hosted use.
 
-| Section | Screens |
+The online guide and repository addresses in `data/site.js` (`guideOnline`, `repoOnline`) are empty until the public destination is decided; nothing uses them yet.
+
+## Use it
+
+| Section | What it shows |
 |---|---|
-| Overview | What makes an agent different, and one agent with the platform controls around it. Each control opens its screens. |
-| Controls | Per control: why it matters, Red Hat technology (with the documentation), where it sits, how it works together (a flow played step by step), in our demo. |
-| Demo showcases | The eight scenarios, and the controls each one proves. Each showcase has: the case, play it (without and with the platform, step by step), how it is built, the record; Showcase 1 also has "try the rule". |
-| Evidence | What the platform records, one payout followed back to the release, an operator's night, the kill switch. |
+| Overview | The situation in the demo data, the two sides, the three questions |
+| Three scenes | A: diagnose, then respect the person's authority. B: draft, check, approve. C: treat ticket content as data. Each on the Unsecured and the Secured side. |
+| Controls | The seven controls of the secured side, each with its limit |
+| One approval followed back | omar's reported approval of CHG0030014, link by link, with the gaps |
+| Sources | Every claim with its label, path and lines, run provenance and limits |
 
-The controls are: Isolation, Identity, Tool authorization, Guardrails, Model access, Lifecycle gate, Observability and control.
+In a scene:
 
-A status label (GA, Technology Preview, Developer Preview) is shown only where Red Hat states it. Check the labels before a customer meeting; they change with each release.
+* step with Previous and Next, or the left and right arrow keys;
+* Play (or the space bar) advances every few seconds; Restart (R) goes back to step 1;
+* S switches between Unsecured and Secured;
+* a label opens its source, and "Sources for this step" opens all of the step's sources; Esc closes them.
 
-## How to use it in a meeting
+Addresses are stable: `#/s/1`, `#/s/2` and `#/s/3` are scenes A, B and C, for example `#/s/2/secured/4`.
+Addresses of the earlier showcase version (`#/s/4` to `#/s/8`, night, kill) show a retired notice.
 
-1. Start on Overview. Read the headline. Point at the lines on the left; the controls that answer each line light up. "The full flow" (or the F key) flips the diagram to every component on the path of a request; flip it back with "The controls".
-2. Select the control the customer cares about. "Why it matters" and "Red Hat technology" carry the product conversation.
-3. Open "How it works together" for the technical audience. Press "Play the flow", or step with the keys, and talk over each step.
-4. Open "In our demo", or the showcases, when they ask to see it for real.
-5. Open Evidence when the question is audit, monitoring or how to stop an agent.
+## Evidence labels
 
-Keys, and a presenter remote: right arrow or PageDown steps through a flow or a played showcase (unsecured, then secured), then moves to the next screen; left arrow or PageUp goes back. "Next" at the top right of every screen shows where you go next; the order is the menu order.
+Every claim carries one label, shown next to the claim and not only in an appendix.
+
+| Label | Meaning |
+|---|---|
+| Proven in code | A path and lines in this repository, at the revision in `data/sources.js`, establish the implementation or configuration. It does not prove that a deployment runs it. |
+| Seen in a run | A run the guide records, or one reported with its date. The claim says who ran it, and whether first-hand or reported. An earlier run never covers a later implementation. |
+| Not verified | An expected result, an uncertain link, or a result nobody kept evidence of. |
+
+A step's outcome is labelled by its weakest claim.
+Run notes kept outside the repository are named, not linked.
+Trace ids and digests on the chain are placeholders marked illustrative.
 
 ## Change the content
 
-All text is data. No text sits in the code.
+All text is data; `app.js` holds none.
 
 | File | Content |
 |---|---|
-| `data/site.js` | Headline, the "what makes an agent different" lines, product links, the list of showcases |
-| `data/capabilities.js` | The controls: text, Red Hat technology with status, documentation links, the demo view, mapped showcases |
-| `data/together.js` | The flow of each control: the components, the steps between them, the other controls seen from here |
-| `data/evidence.js` | The records, the audit chain, the operator's night |
-| `data/showcase1.js` | Showcase 1: people, steps, policy, records |
-| `data/showcases.js` | Showcases 2 to 8: people, the board, the steps on both sides, how it is built, the proof table |
-| `app.js` | Drawing, icons and navigation |
-| `styles.css` | Look and layout |
-| `img/` | The platform under the ring (the Red Hat OpenShift icon from the OpenShift console, its wordmark, the Red Hat AI logo; white versions for the dark board) and the product marks on the technology cards |
+| `data/sources.js` | The claim ledger: id, text, label, source paths and lines, run provenance, limits; the revision they refer to |
+| `data/site.js` | Title, overview text, sections, guide page names |
+| `data/scenes.js` | Actors, the two sides, the three scenes and their steps (prompt, path, tool chips, records, outcome, claims), the overview facts |
+| `data/capabilities.js` | The seven controls |
+| `data/evidence.js` | The approval chain |
+| `app.js` | Drawing, navigation, player and sources drawer |
+| `styles.css` | Look and layout: a 1600 x 900 canvas scaled to the window, a flowing layout below 900 pixels wide, light and dark |
 
-To add a showcase, add an entry in `data/showcases.js` in the same shape, and a line in the list in `data/site.js`.
+When the code or a guide prompt changes, update the claim and its revision, then run the checks.
 
-All people, claims and amounts are sample data. Parasol Insurance is a fictional company.
+## Check it
+
+From the repository root:
+
+```
+node concept-demo/tools/check-data.js
+node concept-demo/tools/walk.js [--base <url>] [--shots <dir>]
+```
+
+* `check-data.js` needs Node only. It checks:
+  * every claim used exists and has a label;
+  * every cited path exists and its lines are inside the file;
+  * every typed prompt is word for word in its guide page;
+  * every file `index.html` loads exists and parses;
+  * no file names a remote address or makes a request.
+* `walk.js` needs Node 22 or later and Chrome (set `CHROME` if it is not found). It opens every address and every scene step at 1600 x 900, 1280 x 720 and 390 x 844. It tries the keys, the player, the drawer and the filter. It fails on:
+  * a console error or uncaught exception;
+  * sideways overflow;
+  * a missing claim;
+  * any request outside the page's origin.
+
+  With `--base` it checks a served copy, for example `http://localhost:8000/concept-demo/index.html`.
+
+## Limits
+
+* The scenes are deterministic illustrations. They are not live model behaviour; a real run may call tools in another order or word answers differently.
+* Nothing on these pages was read from a cluster or a ServiceNow instance.
+* All people, records and numbers are demo data. Mission Settled Group is a fictional company.

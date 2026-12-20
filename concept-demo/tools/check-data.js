@@ -61,5 +61,19 @@ for (const e of CD.chain || []) { use("chain " + e.id, e.claims); use("chain " +
 // until the controls and the chain exist (later work), an unused claim is only listed
 const complete = !!(CD.controls && CD.chain);
 for (const id of ids) { if (!used.has(id)) { if (complete) { ok(); fail("claim " + id + " is used nowhere"); } else console.log("not yet used: " + id); } }
+// the folder works offline: every file index.html loads exists, parses, and nothing names a remote address
+const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+for (const m of html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)) {
+  if (m[1].startsWith("data:")) continue;
+  ok(); if (/^[a-z]+:/i.test(m[1]) || m[1].startsWith("//")) { fail("index.html loads a remote address: " + m[1]); continue; }
+  ok(); if (!fs.existsSync(path.join(dir, m[1]))) fail("index.html loads a missing file: " + m[1]);
+  if (m[1].endsWith(".js")) { ok(); try { new vm.Script(fs.readFileSync(path.join(dir, m[1]), "utf8"), { filename: m[1] }); } catch (e) { fail(m[1] + ": " + e.message); } }
+}
+for (const f of ["index.html", "app.js", "styles.css"].concat(fs.readdirSync(path.join(dir, "data")).filter(f => f.endsWith(".js")).map(f => "data/" + f))) {
+  ok(); const t = fs.readFileSync(path.join(dir, f), "utf8");
+  const u = /\b(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.exec(t.replace(/\/\*[\s\S]*?\*\//g, ""));
+  if (u) fail(f + " names a remote address: " + u[0]);
+  ok(); if (/@import|url\(\s*['"]?https?:|fetch\(|XMLHttpRequest|navigator\.sendBeacon|new WebSocket/.test(t)) fail(f + " can make a request");
+}
 console.log((errors ? "FAILED" : "OK") + ": " + checks + " checks, " + errors + " failures, " + CD.claims.length + " claims");
 process.exit(errors ? 1 : 0);

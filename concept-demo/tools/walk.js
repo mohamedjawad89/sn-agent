@@ -78,7 +78,11 @@ async function main() {
       const v = await evalJs(`(function(){var a=document.getElementById('app'),h=a.querySelector('h1');
         var over=document.documentElement.classList.contains('narrow')&&document.documentElement.scrollWidth>window.innerWidth+1;
         var miss=a.querySelectorAll('.badge.missing').length;
-        return {h1:h?h.textContent:'',over:over,miss:miss,len:a.textContent.length};})()`);
+        var off=[].slice.call(document.querySelectorAll('a[href]')).map(function(l){return l.href;})
+          .filter(function(u){return u.indexOf(location.href.split('#')[0])!==0&&u.indexOf(location.origin==='null'?'file:':location.origin)!==0;});
+        return {h1:h?h.textContent:'',over:over,miss:miss,len:a.textContent.length,off:off};})()`);
+      checks++;
+      if (v.off.length) problems.push(w + "x" + h + " " + r + ": links off the page's origin: " + v.off.join(", "));
       checks++;
       if (!v.h1) problems.push(w + "x" + h + " " + r + ": no heading");
       if (v.over) problems.push(w + "x" + h + " " + r + ": sideways overflow");
@@ -115,6 +119,9 @@ async function main() {
     checks++;
     if (!(filt > 0)) problems.push(w + "x" + h + " filter shows " + filt);
   }
+  await evalJs("location.hash = '#/s/1/free/1'"); await sleep(60);
+  const guide = await evalJs("[].slice.call(document.querySelectorAll('.side-switch a[target=_blank]')).map(function(a){return a.textContent+' '+a.href;}).join(' | ') || (document.querySelector('.guide-ref')||{}).textContent");
+  console.log("scene A guide link: " + guide);
   const foreign = requests.filter(u => !(u.startsWith(origin) || u.startsWith("data:") || u === "about:blank"));
   checks++;
   if (foreign.length) problems.push("requests outside the page: " + [...new Set(foreign)].join(", "));
