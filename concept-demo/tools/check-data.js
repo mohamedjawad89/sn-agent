@@ -57,7 +57,7 @@ for (const sc of CD.scenes || []) {
   }
 }
 for (const c of CD.controls || []) use("control " + c.id, c.claims);
-for (const e of CD.chain || []) use("chain " + e.id, e.claims);
+for (const e of CD.chain || []) { use("chain " + e.id, e.claims); use("chain " + e.id + " join", e.joinClaims); }
 // until the controls and the chain exist (later work), an unused claim is only listed
 const complete = !!(CD.controls && CD.chain);
 for (const id of ids) { if (!used.has(id)) { if (complete) { ok(); fail("claim " + id + " is used nowhere"); } else console.log("not yet used: " + id); } }

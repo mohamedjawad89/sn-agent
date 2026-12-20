@@ -235,7 +235,8 @@
     return '<section class="screen chain"><h1>' + esc(CD.chainTitle || 'One approval followed back') + '</h1>'
       + (CD.chainLede ? '<p class="lede">' + esc(CD.chainLede) + '</p>' : '')
       + '<ol class="links">' + list.map(function (e, i) {
-        var level = weakest(e.joinClaims && e.joinClaims.length ? e.joinClaims : e.claims);
+        // the join to the next link is as strong as the next link's tie to this one (its joinClaims); none means code
+        var next = list[i + 1], level = next && next.joinClaims && next.joinClaims.length ? weakest(next.joinClaims) : 'code';
         return '<li class="link-step"><div class="link-head"><span class="card-num">' + (i + 1) + '</span><h2>' + esc(e.title) + '</h2></div>'
           + '<p>' + esc(e.what) + '</p>'
           + (e.example ? '<p class="example"><span class="illustrative">Illustrative</span> ' + esc(e.example) + '</p>' : '')

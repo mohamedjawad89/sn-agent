@@ -245,7 +245,7 @@ CD.statusLabel = {
       src: [{ path: J + "resources/ItsmResource.java", lines: "187-215" },
             { path: "apps/parasol-portal/app/src/main/webui/src/app/components/ChangeApprovals/ChangeApprovals.tsx" }] },
     { id: "e-write", status: "code",
-      text: "approve_change goes through the change store; on ServiceNow it writes state and approval and reads them back.",
+      text: "approve_change writes state and approval through the change store (on ServiceNow it reads them back), then adds an approval record and a work note.",
       src: [{ path: T + "sn-change/src/main/java/desk/itsm/change/ChangeTools.java", lines: "123-145" },
             { path: T + "sn-common/src/main/java/desk/itsm/common/sn/SnChangeStore.java", lines: "126-156" }] },
     { id: "e-atomic", status: "code",

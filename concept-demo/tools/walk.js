@@ -23,7 +23,7 @@ if (!chrome) { console.error("no Chrome found; set CHROME"); process.exit(2); }
 
 // the routes come from the data, so a new step is walked without editing this file
 const ctx = {}; ctx.window = ctx; vm.createContext(ctx);
-for (const f of ["sources.js", "site.js", "scenes.js", "capabilities.js"]) vm.runInContext(fs.readFileSync(path.join(dir, "data", f), "utf8"), ctx);
+for (const f of ["sources.js", "site.js", "scenes.js", "capabilities.js", "evidence.js"]) vm.runInContext(fs.readFileSync(path.join(dir, "data", f), "utf8"), ctx);
 const routes = ["#/", "#/scenes", "#/controls", "#/chain", "#/sources"];
 ctx.CD.scenes.forEach((sc, i) => ["free", "secured"].forEach(side =>
   (sc.paths[side] || []).forEach((_, k) => routes.push("#/s/" + (i + 1) + "/" + side + "/" + (k + 1)))));
