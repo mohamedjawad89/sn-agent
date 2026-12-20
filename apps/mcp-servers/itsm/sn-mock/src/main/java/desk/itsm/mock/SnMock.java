@@ -71,15 +71,17 @@ public final class SnMock implements AutoCloseable {
     /** Reference fields per table: field to referenced table. */
     static final Map<String, Map<String, String>> REFS = Map.of(
             "incident", Map.of("cmdb_ci", "cmdb_ci", "rfc", "change_request", "caller_id", "sys_user"),
-            "change_request", Map.of("cmdb_ci", "cmdb_ci", "parent", "incident"),
+            "change_request", Map.of("cmdb_ci", "cmdb_ci", "parent", "incident", "assignment_group", "sys_user_group"),
             "sysapproval_approver", Map.of("sysapproval", "change_request", "approver", "sys_user"),
             "cmdb_rel_ci", Map.of("parent", "cmdb_ci", "child", "cmdb_ci", "type", "cmdb_rel_type"));
     /** The field a reference displays. */
     static final Map<String, String> DISPLAY = Map.of("incident", "number", "change_request", "number",
-            "sys_user", "name", "cmdb_ci", "name", "cmdb_rel_type", "name");
+            "sys_user", "name", "cmdb_ci", "name", "cmdb_rel_type", "name", "sys_user_group", "name");
     static final Map<String, String> PREFIX = Map.of("incident", "INC", "change_request", "CHG", "kb_knowledge", "KB");
     static final Map<String, Integer> FIRST_NUMBER = Map.of("incident", 10101, "change_request", 30101,
             "kb_knowledge", 10101);
+    /** The assignment group the instance has for changes. */
+    public static final String CHANGE_GROUP = "Change Management";
     /** Users the instance is expected to have (the seed does not create users). */
     public static final List<String> USERS = List.of("omar", "lena", "desk.caller", "svc.desk-shared", "itsm_agent_integration");
 
@@ -110,7 +112,7 @@ public final class SnMock implements AutoCloseable {
      * On: as an instance whose change model and number counter win over the API: an insert gets the next number of
      * its own counter (step 2 from CHG0030002, INC0010002, as the instance did), whatever number it sends; a change is created New
      * (-5), type normal; a change's state moves only one step forward along the model (or to Canceled), else 403
-     * from the business rule; the control {@code admin?table=} sets fields as an admin background script does.
+     * from the business rule; Scheduled (-2) needs an assignment group (403, data policy); the control {@code admin?table=} sets fields as an admin background script does.
      */
     private boolean instanceLike;
     private final Map<String, Integer> instanceCounters = new HashMap<>();
@@ -178,6 +180,9 @@ public final class SnMock implements AutoCloseable {
         ObjectNode t = JSON.createObjectNode();
         t.put("name", "Depends on::Used by");
         insert("cmdb_rel_type", t);
+        ObjectNode g = JSON.createObjectNode();
+        g.put("name", CHANGE_GROUP);
+        insert("sys_user_group", g);
     }
 
     public synchronized void failNext(String table, int status) {
@@ -439,6 +444,13 @@ public final class SnMock implements AutoCloseable {
                         && !stepAllowed(r.path("state").asText(""), body.path("state").asText(""))) {
                     send(ex, 403, error("Operation Failed: Operation against file change_request was aborted by Business Rule"
                             + " Change Model: Check State Transition"));
+                    return;
+                }
+                if (instanceLike && "change_request".equals(table) && "-2".equals(body.path("state").asText(""))
+                        && r.path("assignment_group").asText("").isEmpty() && body.path("assignment_group").asText("").isEmpty()) {
+                    ObjectNode e = error("Operation Failed");
+                    ((ObjectNode) e.get("error")).put("detail", "Data Policy Exception: The following fields are mandatory: Assignment group");
+                    send(ex, 403, e);
                     return;
                 }
                 if (instanceLike && "incident".equals(table) && "7".equals(r.path("state").asText(""))) {

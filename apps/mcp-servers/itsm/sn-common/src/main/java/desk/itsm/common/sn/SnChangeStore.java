@@ -22,8 +22,12 @@ import desk.itsm.common.store.ChangeStore;
  * [UNVERIFIED until the instance confirms]: {@code cmdb_ci} the service, {@code parent} the related incident
  * (number shown), {@code requested_by_date} is {@code requested_at}, {@code backout_plan} "Rollback of CHG…" records
  * {@code rollback_of}. Approvals are rows of {@code sysapproval_approver} ({@code sysapproval=<sys_id>}).
- * If the instance's state model refuses a Table API state PATCH the write fails with SN_ERROR (or
- * WRITE_NOT_CONFIRMED) and the stated fallback is the Change Management API (ASSUMPTIONS.md).
+ * <p>
+ * A new change gets the assignment group {@code SN_CHANGE_GROUP} (default "Change Management"), because the
+ * instance's change model makes it mandatory before Scheduled. Approval moves a change along the model one step
+ * at a time, never jumping: from New to Authorize (the emergency model), or through Assess when the instance refuses
+ * that step (the normal model), then to Scheduled. A refused step fails the write with SN_FORBIDDEN; the reason
+ * ServiceNow gave is logged by {@link SnClient}.
  */
 public final class SnChangeStore implements ChangeStore {
 
@@ -32,6 +36,8 @@ public final class SnChangeStore implements ChangeStore {
     static final String FIELDS = "sys_id,number,short_description,description,type,state,approval,cmdb_ci,start_date,"
             + "end_date,requested_by_date,sys_created_on,parent,backout_plan,correlation_id";
     private static final Pattern ROLLBACK = Pattern.compile("^" + SnSeedNames.ROLLBACK_PREFIX + "(CHG\\d{7})");
+
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(SnChangeStore.class.getName());
 
     private final SnClient client;
     private final SnMaps maps;
@@ -96,6 +102,7 @@ public final class SnChangeStore implements ChangeStore {
         body.put("requested_by_date", SnRow.format(clock.instant()));
         body.put("correlation_id", client.settings().tag());
         SnRefs.ciSysId(client, n.service()).ifPresent(ci -> body.put("cmdb_ci", ci));
+        assignmentGroup().ifPresent(g -> body.put("assignment_group", g));
         if (n.relatedIncident() != null) {
             SnRefs.demoByNumber(client, SnIncidentStore.TABLE, n.relatedIncident(), "sys_id")
                     .ifPresent(i -> body.put("parent", i.value("sys_id")));
@@ -116,11 +123,14 @@ public final class SnChangeStore implements ChangeStore {
 
     @Override
     public Optional<Change> updateState(String number, String state, String approval) {
-        Optional<SnRow> row = SnRefs.byNumber(client, TABLE, number, "sys_id,correlation_id,approval");
+        Optional<SnRow> row = SnRefs.byNumber(client, TABLE, number, "sys_id,correlation_id,approval,state");
         if (row.isEmpty()) {
             return Optional.empty();
         }
         String sysId = guard(row.get(), number);
+        if ("scheduled".equals(state)) {
+            stepToAuthorize(sysId, maps.toContract(SnMaps.CHANGE_STATE, row.get().value("state")));
+        }
         var body = client.body();
         body.put("state", state(state));
         if (!approval(approval).equals(row.get().value("approval"))) {
@@ -133,6 +143,48 @@ public final class SnChangeStore implements ChangeStore {
                     + state + ", approval " + approval);
         }
         return Optional.of(map(back, List.of(), List.of()));
+    }
+
+    /**
+     * Before Scheduled, the change model wants Authorize: New goes to Authorize directly (emergency model), or
+     * through Assess when the instance refuses that step (normal model); Assess goes to Authorize.
+     */
+    private void stepToAuthorize(String sysId, String current) {
+        if ("new".equals(current)) {
+            try {
+                step(sysId, "authorize");
+                return;
+            } catch (ToolError e) {
+                if (!ToolError.SN_FORBIDDEN.equals(e.code()) || !e.detail().startsWith("ServiceNow denied access")) {
+                    throw e;
+                }
+                LOG.info("change model refused New -> Authorize; stepping through Assess");
+            }
+            step(sysId, "assess");
+            step(sysId, "authorize");
+        } else if ("assess".equals(current)) {
+            step(sysId, "authorize");
+        }
+    }
+
+    private void step(String sysId, String state) {
+        var body = client.body();
+        body.put("state", state(state));
+        client.patch(TABLE, sysId, body).orElseThrow(() -> ToolError.notFound("Change " + sysId));
+    }
+
+    /** sys_id of the configured assignment group; empty (and logged) when it is not set or not found. */
+    private Optional<String> assignmentGroup() {
+        Optional<String> name = client.settings().changeGroup();
+        if (name.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<String> id = client.list("sys_user_group", QueryEncoder.query().eq("name", name.get()), "sys_id", 1, 0)
+                .rows().stream().map(r -> r.value("sys_id")).findFirst();
+        if (id.isEmpty()) {
+            LOG.warning("assignment group '" + name.get() + "' not found: the new change has none");
+        }
+        return id;
     }
 
     @Override

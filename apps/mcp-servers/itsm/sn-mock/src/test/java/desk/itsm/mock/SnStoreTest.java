@@ -135,7 +135,7 @@ class SnStoreTest {
         Files.writeString(map, "{\"impact_urgency\":{\"2\":\"3/3\"}}");
         SnSettings s = SnSettings.oauth(mock.url(), SnMock.CLIENT_ID, SnMock.CLIENT_SECRET, Optional.empty());
         SnClient mapped = new SnClient(new SnSettings(s.url(), s.tokenUrl(), s.auth(), s.clientId(), s.clientSecret(),
-                null, null, Optional.empty(), Duration.ofSeconds(8), 20, "DEMO-ITSM", Optional.empty(), SnMaps.load(map), Optional.empty()));
+                null, null, Optional.empty(), Duration.ofSeconds(8), 20, "DEMO-ITSM", Optional.empty(), SnMaps.load(map), Optional.empty(), Optional.empty()));
         ToolError e = assertThrows(ToolError.class, () -> new SnIncidentStore(mapped).create(
                 new IncidentStore.NewIncident("x", "y", 2, null, null)));
         assertEquals(ToolError.WRITE_NOT_CONFIRMED, e.code());

@@ -20,7 +20,8 @@ import org.eclipse.microprofile.config.Config;
  */
 public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, String clientSecret, String user,
         String password, Optional<String> scope, Duration timeout, int pageSize, String tag,
-        Optional<String> callerId, SnMaps maps, Optional<String> kbBase) {
+        Optional<String> callerId, SnMaps maps, Optional<String> kbBase,
+        Optional<String> changeGroup) {
 
     /** {@code oauth} (default, client credentials) or {@code basic} (the stated fallback). */
     public enum Auth {
@@ -30,6 +31,8 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
     /** Hard cap on one Table API page (the guide's limit 1-50). */
     public static final int MAX_PAGE = 50;
     public static final String DEFAULT_TAG = "DEMO-ITSM";
+    /** The assignment group a new change gets ({@code SN_CHANGE_GROUP}); {@code none} leaves it empty. */
+    public static final String DEFAULT_CHANGE_GROUP = "Change Management";
 
     public static SnSettings from(Config c) {
         String url = c.getOptionalValue("sn.url", String.class).filter(s -> !s.isBlank())
@@ -62,7 +65,8 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
         return new SnSettings(base, token, auth, id, secret, user, password,
                 Optional.ofNullable(text(c, "sn.scope")), Duration.ofMillis(timeout), rows,
                 c.getOptionalValue("itsm.tag", String.class).filter(s -> !s.isBlank()).orElse(DEFAULT_TAG),
-                Optional.ofNullable(text(c, "sn.caller-id")), maps, Optional.ofNullable(text(c, "sn.kb-base")));
+                Optional.ofNullable(text(c, "sn.caller-id")), maps, Optional.ofNullable(text(c, "sn.kb-base")),
+                changeGroup(text(c, "sn.change-group")));
     }
 
     /**
@@ -77,6 +81,13 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
         throw new IllegalStateException(name + " must be an https URL (SN_ALLOW_HTTP=true only for the local mock)");
     }
 
+    static Optional<String> changeGroup(String configured) {
+        if (configured == null) {
+            return Optional.of(DEFAULT_CHANGE_GROUP);
+        }
+        return "none".equalsIgnoreCase(configured) ? Optional.empty() : Optional.of(configured);
+    }
+
     private static String text(Config c, String name) {
         return c.getOptionalValue(name, String.class).map(String::trim).filter(s -> !s.isEmpty()).orElse(null);
     }
@@ -84,33 +95,41 @@ public record SnSettings(URI url, URI tokenUrl, Auth auth, String clientId, Stri
     /** Settings for OAuth client credentials (tests and tools). */
     public static SnSettings oauth(URI url, String clientId, String clientSecret, Optional<String> scope) {
         return new SnSettings(url, URI.create(url + "/oauth_token.do"), Auth.OAUTH, clientId, clientSecret, null, null,
-                scope, Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults(), Optional.empty());
+                scope, Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults(), Optional.empty(),
+                Optional.of(DEFAULT_CHANGE_GROUP));
     }
 
     /** Settings for the basic-authentication fallback (tests). */
     public static SnSettings basic(URI url, String user, String password) {
         return new SnSettings(url, URI.create(url + "/oauth_token.do"), Auth.BASIC, null, null, user, password,
-                Optional.empty(), Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults(), Optional.empty());
+                Optional.empty(), Duration.ofMillis(8000), 20, DEFAULT_TAG, Optional.empty(), SnMaps.defaults(), Optional.empty(),
+                Optional.of(DEFAULT_CHANGE_GROUP));
     }
 
     public SnSettings withTimeout(Duration t) {
         return new SnSettings(url, tokenUrl, auth, clientId, clientSecret, user, password, scope, t, pageSize, tag,
-                callerId, maps, kbBase);
+                callerId, maps, kbBase, changeGroup);
     }
 
     public SnSettings withPageSize(int rows) {
         return new SnSettings(url, tokenUrl, auth, clientId, clientSecret, user, password, scope, timeout,
-                Math.max(1, Math.min(MAX_PAGE, rows)), tag, callerId, maps, kbBase);
+                Math.max(1, Math.min(MAX_PAGE, rows)), tag, callerId, maps, kbBase, changeGroup);
     }
 
     public SnSettings withKbBase(String sysId) {
         return new SnSettings(url, tokenUrl, auth, clientId, clientSecret, user, password, scope, timeout, pageSize,
-                tag, callerId, maps, Optional.ofNullable(sysId));
+                tag, callerId, maps, Optional.ofNullable(sysId), changeGroup);
+    }
+
+    public SnSettings withChangeGroup(String name) {
+        return new SnSettings(url, tokenUrl, auth, clientId, clientSecret, user, password, scope, timeout, pageSize,
+                tag, callerId, maps, kbBase, Optional.ofNullable(name));
     }
 
     @Override
     public String toString() {
         return "SnSettings[url=" + url + ", tokenUrl=" + tokenUrl + ", auth=" + auth + ", scope set="
-                + scope.isPresent() + ", timeout=" + timeout + ", pageSize=" + pageSize + ", tag=" + tag + ", kbBase set=" + kbBase.isPresent() + "]";
+                + scope.isPresent() + ", timeout=" + timeout + ", pageSize=" + pageSize + ", tag=" + tag + ", kbBase set=" + kbBase.isPresent()
+                + ", changeGroup=" + changeGroup.orElse("none") + "]";
     }
 }

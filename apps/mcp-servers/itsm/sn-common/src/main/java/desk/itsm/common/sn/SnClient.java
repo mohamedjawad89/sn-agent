@@ -175,7 +175,7 @@ public final class SnClient {
                 continue;
             }
             if (s == 403) {
-                LOG.warning("ServiceNow " + method + " " + table(path) + ": 403");
+                LOG.warning("ServiceNow " + method + " " + table(path) + ": 403" + reason(res.body()));
                 throw new ToolError(ToolError.SN_FORBIDDEN, "ServiceNow denied access to " + table(path));
             }
             if (s == 429) {
@@ -205,6 +205,29 @@ public final class SnClient {
         }
         String pair = settings.user() + ":" + settings.password();
         return "Basic " + Base64.getEncoder().encodeToString(pair.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * The reason ServiceNow gave for a refusal ({@code error.message} and {@code error.detail} of its JSON body), as
+     * " (reason: ...)" on one line of at most 300 characters; empty when the body has none. The body of a Table API
+     * error holds no credentials.
+     */
+    static String reason(String body) {
+        if (body == null || body.isBlank()) {
+            return "";
+        }
+        try {
+            JsonNode e = new ObjectMapper().readTree(body).path("error");
+            String text = String.join(": ", java.util.stream.Stream.of(e.path("message"), e.path("detail"))
+                    .filter(n -> n.isTextual() && !n.asText().isBlank()).map(JsonNode::asText).toList());
+            text = text.replaceAll("[\\r\\n\\t]+", " ").strip();
+            if (text.isEmpty()) {
+                return "";
+            }
+            return " (reason: " + (text.length() > 300 ? text.substring(0, 300) + "..." : text) + ")";
+        } catch (IOException | RuntimeException e) {
+            return "";
+        }
     }
 
     private static String table(String path) {
