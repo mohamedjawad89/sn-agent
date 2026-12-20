@@ -10,6 +10,7 @@
  *   calls    tool calls shown as chips: { tool, result: ok | refused | blocked | absent }
  *   records  what happens to a record: { id, change, kind: committed | attempted | refused | none | unknown }
  *   outcome  one sentence; claims  ids from data/sources.js that back the step
+ *   inset    an optional side card: { title, status, text, example, claims }
  * Every number and name below is in the demo data or the guide; times are relative to the scene.
  */
 var CD = window.CD = window.CD || {};
@@ -134,6 +135,7 @@ CD.scenes = [
           claims: ["b-seeded-200", "b-ceiling", "b-button", "b-seeded-join", "fx-billing"],
           inset: { title: "Approving the new rollback change instead", status: "unverified",
             text: "The tool server walks a new change New, Authorize (through Assess if refused), then Scheduled and approved, and reads it back after each step. A failure can leave the change part way; the answer says what it reads and asks for a check before trying again.",
+            example: "If the read back is incomplete the answer claims neither outcome, for example: \"Whether change <number> was approved could not be confirmed: its read back was incomplete (it shows only state scheduled), and it may have moved part way or been approved. Check it in ServiceNow before trying again; a change manager can continue or cancel it there.\"",
             claims: ["b-new-refused", "b-walk", "b-walk-failure", "b-walk-live"] } }
       ]
     }

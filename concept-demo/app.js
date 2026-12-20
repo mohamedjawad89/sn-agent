@@ -199,7 +199,9 @@
       + '<p class="outcome ' + esc(level) + '"><span class="outcome-label">' + esc(label(level)) + '</span>' + esc(st.outcome) + '</p>'
       + '<p class="claims">' + badges(st.claims) + ' <button type="button" class="link" data-sources="step">Sources for this step</button></p>'
       + (st.inset ? '<div class="inset ' + esc(st.inset.status) + '"><h2>' + esc(st.inset.title) + ' <span class="badge ' + esc(st.inset.status) + ' static">'
-        + esc(label(st.inset.status)) + '</span></h2><p>' + esc(st.inset.text) + '</p><p class="claims">' + badges(st.inset.claims)
+        + esc(label(st.inset.status)) + '</span></h2><p>' + esc(st.inset.text) + '</p>'
+        + (st.inset.example ? '<p class="example"><span class="illustrative">Example answer</span> ' + esc(st.inset.example) + '</p>' : '')
+        + '<p class="claims">' + badges(st.inset.claims)
         + ' <button type="button" class="link" data-sources="inset">Sources for this card</button></p></div>' : '')
       + '</div></div>'
       + '<div class="player" role="group" aria-label="Player">'

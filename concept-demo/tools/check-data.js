@@ -46,6 +46,12 @@ for (const sc of CD.scenes || []) {
       ok(); if (!st.claims || !st.claims.length) fail(w + ": no claims");
       use(w, st.claims); if (st.inset) use(w + " inset", st.inset.claims);
       for (const h of st.hops || []) { ok(); if (h !== "x" && h !== "?" && !CD.actors[h]) fail(w + ": unknown actor " + h); }
+      // a typed prompt must be the guide's text, word for word; a click is described, not quoted
+      if (!/^Click /.test(st.say)) {
+        const page = { a: "03-scene-a.adoc", b: "04-scene-b.adoc", c: "05-scene-c.adoc" }[sc.id];
+        const g = fs.readFileSync(path.join(root, "showroom/content/modules/ROOT/pages", page), "utf8");
+        ok(); if (!g.includes(st.say)) fail(w + ": prompt is not in " + page + ": " + st.say);
+      }
       ok(); if (!CD.sides[side].actors.includes(st.who)) fail(w + ": " + st.who + " is not on the " + side + " side");
     });
   }

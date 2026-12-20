@@ -143,6 +143,7 @@ h2 { font-size: 21px; margin: 0 0 8px; }
 .link-head { display: flex; align-items: baseline; }
 .link-head h2 { font-size: 17px; }
 .example { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.inset .example { font-size: 14px; }
 .illustrative { font-family: var(--font); font-weight: 700; font-size: 12px; text-transform: uppercase; color: var(--muted); }
 .gap { color: var(--unv); }
 .join { position: absolute; right: -16px; top: 40px; width: 18px; border-top: 4px solid var(--code); }
