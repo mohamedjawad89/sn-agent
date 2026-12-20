@@ -156,22 +156,31 @@ public final class SnChangeStore implements ChangeStore {
     }
 
     /**
-     * An approval stopped part way: the steps before the refusal stay done in ServiceNow (nothing is undone). The
-     * person learns that, the state and approval the change reads now, and what to do.
+     * An approval that failed somewhere: a step before the failure stays done in ServiceNow (nothing is undone), and
+     * the last write may have committed even though its answer or read back failed. The person is told what the
+     * change reads now, never more than that read supports, and what to do.
      */
     private ToolError partway(ToolError e, String sysId, String number) {
-        String now;
+        Optional<SnRow> now;
         try {
-            now = client.get(TABLE, sysId, "state,approval")
-                    .map(r -> "it now reads state " + maps.toContract(SnMaps.CHANGE_STATE, r.value("state"))
-                            + ", approval " + maps.toContract(SnMaps.APPROVAL_STATE, r.value("approval")))
-                    .orElse("it could not be read back");
+            now = client.get(TABLE, sysId, "state,approval");
         } catch (ToolError again) {
-            now = "it could not be read back";
+            now = Optional.empty();
+        }
+        String check = " Check it in ServiceNow before trying again; a change manager can continue or cancel it there.";
+        if (now.isEmpty()) {
+            return new ToolError(e.code(), e.detail() + ". Whether change " + number + " was approved could not be"
+                    + " confirmed: it could not be read back, and it may have moved part way or been approved." + check);
+        }
+        String state = maps.toContract(SnMaps.CHANGE_STATE, now.get().value("state"));
+        String approval = maps.toContract(SnMaps.APPROVAL_STATE, now.get().value("approval"));
+        String reads = "it now reads state " + state + ", approval " + approval;
+        if ("approved".equals(approval)) {
+            return new ToolError(e.code(), e.detail() + ". Change " + number + " was approved in ServiceNow although"
+                    + " that could not be confirmed at the time: " + reads + "." + check);
         }
         return new ToolError(e.code(), e.detail() + ". Change " + number + " is not approved, but it may have moved"
-                + " part way before the refusal: " + now + ". Check it in ServiceNow before trying again; a change"
-                + " manager can continue or cancel it there.");
+                + " part way before the failure: " + reads + "." + check);
     }
 
     /**
@@ -211,8 +220,14 @@ public final class SnChangeStore implements ChangeStore {
 
     @Override
     public Optional<String> approvalPrerequisiteWarning(Change created) {
-        Optional<String> group = client.get(TABLE, created.sysId(), "assignment_group")
-                .map(r -> r.value("assignment_group")).filter(g -> g != null && !g.isBlank());
+        Optional<String> group;
+        try {
+            group = client.get(TABLE, created.sysId(), "assignment_group")
+                    .map(r -> r.value("assignment_group")).filter(g -> g != null && !g.isBlank());
+        } catch (ToolError e) {   // advisory only: the change is created whatever this read does
+            return Optional.of("Change " + created.number() + " was created, but its assignment group could not be"
+                    + " checked. If it has none, the instance may refuse to approve it until a change manager sets one.");
+        }
         if (group.isPresent()) {
             return Optional.empty();
         }

@@ -181,8 +181,8 @@ class SnChangeApprovalTest {
         assertTrue(said.contains("Change " + c.number() + " is not approved, but it may have moved part way"), said);
         assertTrue(said.contains("it now reads state authorize, approval requested"), said);
         assertTrue(said.contains("Check it in ServiceNow before trying again"), said);
-        assertTrue(lines.stream().anyMatch(l -> l.contains("PATCH change_request: 403 (reason: Operation Failed: "
-                + "Data Policy Exception: The following fields are mandatory: Assignment group)")), lines.toString());
+        assertTrue(lines.stream().anyMatch(l -> l.contains("PATCH change_request: 403 (a required field is missing)")),
+                lines.toString());
         assertTrue(lines.stream().anyMatch(l -> l.contains("attempting New -> Assess -> Authorize")), lines.toString());
         assertEquals("-3", row(c.number()).path("state").asText());   // the steps before the refusal stay done
     }
@@ -240,7 +240,71 @@ class SnChangeApprovalTest {
         for (String leak : List.of(secret, token, jwt, "hunter2pass")) {
             assertFalse(all.contains(leak), "leaked " + leak + " in: " + all);
         }
-        assertTrue(lines.stream().anyMatch(l -> l.contains("403 (reason: Operation Failed: request had Authorization")
-                && l.contains("[redacted]")), lines.toString());
+        assertTrue(lines.stream().anyMatch(l -> l.endsWith("PATCH change_request: 403 (access refused)")), lines.toString());
+    }
+
+    @Test
+    void aQuotedOrSingleQuotedTokenKeyNeverReachesTheLog() {
+        String alpha = "abcdefghijklmnopqrstuvwx";            // no digit, no JWT shape, no Bearer prefix
+        Change c = changes.create(rollback());
+        for (String detail : List.of("request {\"access_token\":\"" + alpha + "\"}", "request {'access_token':'" + alpha + "'}",
+                "request {\"refresh_token\" : \"" + alpha + "\"}", "access_token " + alpha, "token=" + alpha)) {
+            mock.faultText("Operation Failed: " + detail, detail);
+            mock.failNext("PATCH", "change_request", 403);
+            ToolError[] e = new ToolError[1];
+            List<String> lines = logged(() -> e[0] = assertThrows(ToolError.class,
+                    () -> changes.updateState(c.number(), "scheduled", "approved")));
+            String all = String.join("\n", lines) + "\n" + e[0].json();
+            assertFalse(all.contains(alpha), "leaked the token of " + detail + " in: " + all);
+            assertFalse(all.contains("access_token") || all.contains("refresh_token"), all);
+        }
+    }
+
+    @Test
+    void anApprovalThatCommittedButCouldNotBeReadBackSaysItIsApproved() {
+        Change c = changes.create(rollback());
+        // GETs of the approval: 1 find by number, 2 read back Authorize, 3 read back Scheduled (fails, and its retry),
+        // 4 the recovery read
+        mock.failAfter("GET", "change_request", 500, 2, 2);
+        ToolError e = assertThrows(ToolError.class, () -> changes.updateState(c.number(), "scheduled", "approved"));
+        String said = e.detail();
+        assertTrue(said.contains("Change " + c.number() + " was approved in ServiceNow although that could not be"
+                + " confirmed at the time: it now reads state scheduled, approval approved"), said);
+        assertFalse(said.contains("is not approved"), said);
+        assertTrue(said.contains("Check it in ServiceNow before trying again"), said);
+        assertEquals("-2", row(c.number()).path("state").asText());
+        assertEquals("approved", row(c.number()).path("approval").asText());
+    }
+
+    @Test
+    void anApprovalWhoseRecoveryReadAlsoFailsClaimsNeitherWay() {
+        Change c = changes.create(rollback());
+        mock.failAfter("GET", "change_request", 500, 2, 4);   // the read back of Scheduled and the recovery read fail
+        ToolError e = assertThrows(ToolError.class, () -> changes.updateState(c.number(), "scheduled", "approved"));
+        String said = e.detail();
+        assertTrue(said.contains("Whether change " + c.number() + " was approved could not be confirmed: it could not"
+                + " be read back"), said);
+        assertFalse(said.contains("is not approved"), said);
+        assertFalse(said.contains("was approved in ServiceNow"), said);
+        assertTrue(said.contains("Check it in ServiceNow before trying again"), said);
+        assertEquals("approved", row(c.number()).path("approval").asText());   // it did commit
+    }
+
+    @Test
+    void aFailedFinalWriteThatDidNotCommitSaysNotApproved() {
+        Change c = changes.create(rollback());
+        mock.failAfter("PATCH", "change_request", 500, 1);   // Authorize passes, the Scheduled write fails
+        ToolError e = assertThrows(ToolError.class, () -> changes.updateState(c.number(), "scheduled", "approved"));
+        assertTrue(e.detail().contains("is not approved, but it may have moved part way before the failure: it now"
+                + " reads state authorize, approval requested"), e.detail());
+    }
+
+    @Test
+    void theGroupWarningIsBestEffortWhenItsReadFails() {
+        Change c = changes.create(rollback());
+        mock.failNext("GET", "change_request", 403);
+        Optional<String> w = changes.approvalPrerequisiteWarning(c);
+        assertTrue(w.isPresent() && w.get().contains("was created, but its assignment group could not be checked"),
+                w.toString());
     }
 }

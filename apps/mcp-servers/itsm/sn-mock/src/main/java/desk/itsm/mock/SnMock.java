@@ -98,6 +98,8 @@ public final class SnMock implements AutoCloseable {
     private final Map<String, Integer> failNext = new HashMap<>();
     /** Calls a fault of failNext lets pass before it answers (fail?...&after=n). */
     private final Map<String, Integer> failAfter = new HashMap<>();
+    /** How many calls in a row a fault of failNext answers (default one). */
+    private final Map<String, Integer> failTimes = new HashMap<>();
     private final Set<String> denied = new LinkedHashSet<>();
     private final List<String> issued = new ArrayList<>();
     private String clientSecret = CLIENT_SECRET;
@@ -162,6 +164,7 @@ public final class SnMock implements AutoCloseable {
         counters.clear();
         failNext.clear();
         failAfter.clear();
+        failTimes.clear();
         denied.clear();
         requests.clear();
         tokenForms.clear();
@@ -208,6 +211,12 @@ public final class SnMock implements AutoCloseable {
     public synchronized void failAfter(String method, String table, int status, int after) {
         failNext.put(method + " " + table, status);
         failAfter.put(method + " " + table, after);
+    }
+
+    /** As failAfter(method, table, status, after), for that many calls in a row. */
+    public synchronized void failAfter(String method, String table, int status, int after, int times) {
+        failAfter(method, table, status, after);
+        failTimes.put(method + " " + table, times);
     }
 
     /** Every call on the table answers 403 until reset. */
@@ -369,6 +378,12 @@ public final class SnMock implements AutoCloseable {
                 } else {
                     failAfter.remove(mk);
                     fault = denied.contains(table) ? Integer.valueOf(403) : failNext.remove(mk);
+                    if (fault != null && failTimes.getOrDefault(mk, 1) > 1) {
+                        failTimes.merge(mk, -1, Integer::sum);
+                        failNext.put(mk, fault);
+                    } else {
+                        failTimes.remove(mk);
+                    }
                 }
                 if (fault == null) {
                     fault = failNext.remove(table);

@@ -175,11 +175,9 @@ public final class SnClient {
                 continue;
             }
             if (s == 403) {
-                String text = reasonText(res.body());
-                String safe = redact(text, settings);
-                LOG.warning("ServiceNow " + method + " " + table(path) + ": 403"
-                        + (safe.isEmpty() ? "" : " (reason: " + safe + ")"));
-                throw new ToolError(ToolError.SN_FORBIDDEN, refusal(text, table(path)));
+                Refusal kind = Refusal.of(reasonText(res.body()));
+                LOG.warning("ServiceNow " + method + " " + table(path) + ": 403 (" + kind.logged + ")");
+                throw new ToolError(ToolError.SN_FORBIDDEN, kind.said(table(path)));
             }
             if (s == 429) {
                 throw new ToolError(ToolError.SN_RATE_LIMITED, "ServiceNow is rate limiting; try again shortly");
@@ -217,17 +215,39 @@ public final class SnClient {
     static final java.util.regex.Pattern MANDATORY = java.util.regex.Pattern.compile("(?i)mandatory");
 
     /**
-     * What a 403 tells the person: a change-model refusal and a missing required field are named; anything else
-     * (access control, unknown) stays "denied access". The reason text itself never reaches the person.
+     * The kind of a 403, from the reason ServiceNow gives. Only the kind is logged and told: the reason text itself
+     * (which could echo a request value) never reaches the log or the person.
      */
+    enum Refusal {
+        STATE_MODEL("change model refused the state change"),
+        MISSING_FIELD("a required field is missing"),
+        ACCESS("access refused");
+
+        final String logged;
+
+        Refusal(String logged) {
+            this.logged = logged;
+        }
+
+        static Refusal of(String reason) {
+            if (SnClient.STATE_MODEL.matcher(reason).find()) {
+                return STATE_MODEL;
+            }
+            return SnClient.MANDATORY.matcher(reason).find() ? MISSING_FIELD : ACCESS;
+        }
+
+        String said(String table) {
+            return switch (this) {
+                case STATE_MODEL -> STATE_MODEL_REFUSAL + table + " (its change model does not allow that step)";
+                case MISSING_FIELD -> "ServiceNow refused the update of " + table + ": a field the instance requires is missing";
+                case ACCESS -> "ServiceNow denied access to " + table;
+            };
+        }
+    }
+
+    /** What a 403 tells the person (see {@link Refusal}). */
     static String refusal(String reason, String table) {
-        if (STATE_MODEL.matcher(reason).find()) {
-            return STATE_MODEL_REFUSAL + table + " (its change model does not allow that step)";
-        }
-        if (MANDATORY.matcher(reason).find()) {
-            return "ServiceNow refused the update of " + table + ": a field the instance requires is missing";
-        }
-        return "ServiceNow denied access to " + table;
+        return Refusal.of(reason).said(table);
     }
 
     /** error.message and error.detail of a Table API error body, on one line; empty when there are none. */
@@ -243,38 +263,6 @@ public final class SnClient {
         } catch (IOException | RuntimeException e) {
             return "";
         }
-    }
-
-    private static final String REDACTED = "[redacted]";
-    private static final java.util.regex.Pattern BEARER = java.util.regex.Pattern.compile("(?i)\\b(bearer|basic)\\s+\\S+");
-    private static final java.util.regex.Pattern KEY_VALUE = java.util.regex.Pattern.compile(
-            "(?i)\\b([a-z_-]*(?:password|passwd|secret|token|authorization|api[_-]?key|credential)[a-z_-]*)"
-            + "(\\s*[:=]\\s*|\\s+)(\"[^\"]*\"|'[^']*'|\\S+)");
-    private static final java.util.regex.Pattern JWT = java.util.regex.Pattern.compile(
-            "\\b[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\b");
-    private static final java.util.regex.Pattern OPAQUE = java.util.regex.Pattern.compile(
-            "\\b(?=[A-Za-z0-9+/=_-]*[0-9])(?=[A-Za-z0-9+/=_-]*[A-Za-z])[A-Za-z0-9+/=_-]{24,}");
-
-    /**
-     * The reason made safe for a log line: the configured client secret and password, "Bearer/Basic <value>",
-     * "<credential-like key>: <value>", JWT-shaped and long opaque strings are replaced by [redacted]; then cut to
-     * 300 characters. A Table API error should hold no credentials; this does not rely on it.
-     */
-    static String redact(String text, SnSettings s) {
-        if (text == null || text.isEmpty()) {
-            return "";
-        }
-        String out = text;
-        for (String secret : new String[] {s == null ? null : s.clientSecret(), s == null ? null : s.password()}) {
-            if (secret != null && !secret.isEmpty()) {
-                out = out.replace(secret, REDACTED);
-            }
-        }
-        out = BEARER.matcher(out).replaceAll("$1 " + REDACTED);
-        out = KEY_VALUE.matcher(out).replaceAll("$1$2" + REDACTED);
-        out = JWT.matcher(out).replaceAll(REDACTED);
-        out = OPAQUE.matcher(out).replaceAll(REDACTED);
-        return out.length() > 300 ? out.substring(0, 300) + "..." : out;
     }
 
     private static String table(String path) {
