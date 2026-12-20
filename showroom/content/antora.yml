@@ -3,8 +3,6 @@ title: AI agents at the MSG service desk
 version: ~
 nav:
   - modules/ROOT/nav.adoc
-  # Fallback for the day: the base showcases (their pages are kept). Uncomment the next line to show them again.
-  # - modules/ROOT/nav-base-showcases.adoc
 
 asciidoc:
   attributes:

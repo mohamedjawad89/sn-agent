@@ -6,7 +6,7 @@ metadata:
   name: parasol-admission-demo
   annotations: {argocd.argoproj.io/sync-wave: "-1"}
 ---
-# Identity of the Showroom terminal (no tab in the MSG guide; the hidden fallback pages use it). The terminal runs `oc` with this ServiceAccount's in-cluster
+# Identity of the Showroom terminal (no tab in the MSG guide). The terminal runs `oc` with this ServiceAccount's in-cluster
 # token, scoped to what the scripts need (status.sh, reset.sh, the `oc logs` checks, and grants of the former showcase
 # scripts, kept until the old showcase workloads are retired). No cluster-admin and no Secret access. pods/exec is
 # granted in parasol-free and parasol-secured only, for the former claims-db reset.
