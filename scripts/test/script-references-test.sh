@@ -32,10 +32,8 @@ files > "$W/tracked"
       | awk -v f="$f" '/^[0-9]+:$/{n=$0; next} {print f ":" n $0}'
   done
 } > "$W/refs"
-IMAGE_FILES=" openclaw.mjs "   # bare names of files inside images, not in this repository
 while IFS= read -r line; do
   ref="${line##*:}" where="${line%:*}" file="${line%%:*}"
-  case "$IMAGE_FILES" in *" $ref "*) continue;; esac
   case "$ref" in
     /scripts/*) continue;;                                                 # a mount path inside a pod
     *scripts/*) want="scripts/${ref##*scripts/}"; exact=1;;                 # a repository path, whatever prefix it has
