@@ -5,7 +5,7 @@
 #   - a dashboard project without the parasol-secured LimitRange/quota/NetworkPolicies (the OGX pod and its calls
 #     to MaaS and the MCP gateway are the developer's, not the sandboxed agent's);
 #   - a MaaS subscription for signed-in OpenShift users (the models the playground lists come from the user's
-#     subscriptions), small, and switched off with the others by scripts/kill-switch.sh parasol;
+#     subscriptions), small, and switched off on MaaS with the others;
 #   - the MCP servers: ConfigMap gen-ai-aa-mcp-servers (gitops/platform/mcp-catalog/gen-ai-mcp-servers.yaml).
 # Same labels as the Namespace in gitops/platform/eval/eval-guardrails-proxy.yaml (applied by the eval scripts),
 # so neither apply drops the other's.

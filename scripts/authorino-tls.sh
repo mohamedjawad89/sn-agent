@@ -58,4 +58,3 @@ done
 echo "== MaaS readiness"
 oc rollout restart deploy/maas-api -n redhat-ai-gateway-infra 2>/dev/null || echo "  (maas-api deployment not present yet)"
 oc get datasciencecluster default-dsc -o jsonpath='{.status.conditions[?(@.type=="ModelsAsAServiceReady")].status}: {.status.conditions[?(@.type=="ModelsAsAServiceReady")].message}{"\n"}'
-echo "Next: scripts/abuse.sh secured rebecca 1   (Clip B still: filtered list + 403)"

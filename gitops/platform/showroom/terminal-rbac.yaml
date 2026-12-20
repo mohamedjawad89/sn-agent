@@ -1,5 +1,5 @@
-# Guide 07 runs scripts/signing-demo.sh from the Terminal tab; the terminal cannot create namespaces,
-# so the admission-demo namespace exists up front (signing-demo.sh labels it for enforcement).
+# The admission-demo namespace of the former signing showcase (its script is removed; kept until the old showcase
+# workloads are retired). The terminal cannot create namespaces, so it exists up front.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -7,9 +7,9 @@ metadata:
   annotations: {argocd.argoproj.io/sync-wave: "-1"}
 ---
 # Identity of the Showroom terminal (no tab in the MSG guide; the hidden fallback pages use it). The terminal runs `oc` with this ServiceAccount's in-cluster
-# token, scoped to what the demo scripts need (night-shift.sh, signing-demo.sh, status.sh, the
-# reset.sh and the `oc logs` checks). No cluster-admin and no Secret access. pods/exec is granted in
-# parasol-free and parasol-secured only, for the claims-db reset in reset.sh.
+# token, scoped to what the scripts need (status.sh, reset.sh, the `oc logs` checks, and grants of the former showcase
+# scripts, kept until the old showcase workloads are retired). No cluster-admin and no Secret access. pods/exec is
+# granted in parasol-free and parasol-secured only, for the former claims-db reset.
 # The Showroom Route sits behind an OpenShift oauth-proxy: only signed-in cluster users who can get
 # Services in parasol-showroom reach the Terminal. Keep it that way before granting anything here.
 apiVersion: v1
@@ -45,13 +45,13 @@ rules:
   - apiGroups: [trustyai.opendatahub.io]
     resources: [lmevaljobs]
     verbs: [get, list, watch]
-  # evidence/showcase5.sh tiers, showcase7.sh gate: the MaaS subscriptions and models, read-only
+  # former showcase checks (scripts removed): the MaaS subscriptions and models, read-only
   - apiGroups: [maas.opendatahub.io]
     resources: [maassubscriptions, maasmodelrefs]
     verbs: [get, list, watch]
 ---
-# reset.sh: the claims-db admin reset runs through `oc exec` (the secured NetworkPolicy blocks a
-# direct call from the Showroom namespace).
+# The former claims-db admin reset ran through `oc exec` (the secured NetworkPolicy blocks a direct call from the
+# Showroom namespace) (its script is removed; kept until the old showcase workloads are retired).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -74,7 +74,7 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
 # Cluster-scoped reads the scripts use (cluster domain, gateway/policy status) and the two narrow
-# writes signing-demo.sh needs (label its namespace, bind the image-puller role).
+# writes of the former signing showcase (label its namespace, bind the image-puller role) (its script is removed; kept until the old showcase workloads are retired).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -152,7 +152,7 @@ metadata: {name: showroom-terminal-view, namespace: models-as-a-service}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# evidence/showcase5.sh agenticops (Showcases 1, 5): the AgenticOps CronJob's run logs, read-only
+# Former showcase checks: the AgenticOps CronJob's run logs, read-only (its script is removed; kept until the old showcase workloads are retired)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: {name: showroom-terminal-view, namespace: observability}
@@ -190,7 +190,7 @@ rules:
   - apiGroups: [argoproj.io]
     resources: [applications]
     verbs: [get, list, watch]
-  # Showcase 8 (scripts/tool-rugpull.sh plug|unplug): the plug-in-vendor-tool component on env-free.
+  # Former third-party tool showcase: the plug-in-vendor-tool component on env-free (its script is removed; kept until the old showcase workloads are retired).
   - apiGroups: [argoproj.io]
     resources: [applications]
     resourceNames: [env-free]
@@ -212,7 +212,7 @@ metadata: {name: showroom-terminal-limitador-restart, namespace: kuadrant-system
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-limitador-restart}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# abuse.sh / agent-token.sh (Scenario 1 check): mint the agent's short-lived ServiceAccount token, as the
+# agent-token.sh: mint the agent's short-lived ServiceAccount token, as the
 # agent pod does, to show the token the claims agent gets on the user's behalf. Only these two SAs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -229,7 +229,7 @@ metadata: {name: showroom-terminal-agent-token, namespace: parasol-secured}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-agent-token}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# signing-demo.sh: run a signed and an unsigned test pod in the admission demo namespace.
+# Former signing showcase: a signed and an unsigned test pod in the admission demo namespace (its script is removed; kept until the old showcase workloads are retired).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: showroom-terminal-admission-demo, namespace: parasol-admission-demo}
@@ -244,7 +244,7 @@ metadata: {name: showroom-terminal-admission-demo, namespace: parasol-admission-
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-admission-demo}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# signing-demo.sh: (re)apply the image-puller RoleBinding that lets the demo namespace pull the portal.
+# Former signing showcase: the image-puller RoleBinding that lets the demo namespace pull the portal (its script is removed; kept until the old showcase workloads are retired).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: showroom-terminal-sign-demo-pull, namespace: parasol-build}
@@ -267,8 +267,7 @@ metadata: {name: showroom-terminal-exec, namespace: mcp-system}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter-exec}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# Incident report section 4 (scripts/incident-report.sh): the MCP gateway's decision lines are in its Envoy
-# access log. Read-only, pods and their logs in gateway-system only.
+# The MCP gateway's decision lines are in its Envoy access log (read by the former incident report (its script is removed; kept until the old showcase workloads are retired)). Read-only, pods and their logs in gateway-system only.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: showroom-terminal-gateway-log, namespace: gateway-system}
@@ -283,9 +282,9 @@ metadata: {name: showroom-terminal-gateway-log, namespace: gateway-system}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-gateway-log}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# Showcase 5, break glass (scripts/kill-switch.sh break-glass off|on): scale the MCP gateway to 0 and back.
+# Former break-glass switch: scale the MCP gateway to 0 and back (its script is removed; kept until the old showcase workloads are retired).
 # Only this Deployment. The cluster-wide MaaS gateway, the MaaS subscriptions (tier, parasol) and Keycloak
-# users stay admin-workstation actions; from here the script reports those steps as refused.
+# users stay admin-workstation actions.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: showroom-terminal-kill-switch, namespace: gateway-system}
@@ -305,7 +304,7 @@ metadata: {name: showroom-terminal-kill-switch, namespace: gateway-system}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-kill-switch}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# Showcase 8 (scripts/tool-rugpull.sh): the bank's release moves currency-converter:latest (oc tag), onboarding is a
+# Former third-party tool showcase (its script is removed; kept until the old showcase workloads are retired): the bank's release moves currency-converter:latest (oc tag), onboarding is a
 # PipelineRun, and the bypass test is a server-side dry run (admission answers; nothing changes).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -368,7 +367,7 @@ metadata: {name: showroom-terminal-gateways, namespace: openshift-ingress}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter-gateways}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# Showcase 4 (scripts/assistant-ops.sh): a short-lived token of its own ServiceAccount, audience assistant-ops, to call
+# Former personal-assistant showcase (its script is removed; kept until the old showcase workloads are retired): a short-lived token of its own ServiceAccount, audience assistant-ops, to call
 # the assistant-ops runner. The runner holds the rights; the Terminal holds only this.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role

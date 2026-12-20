@@ -2,8 +2,8 @@
 # OpenShift AI MaaS (maas-default-gateway): MaaS checks the agent's MaaS API key, picks its subscription
 # (parasol-stage) and meters tokens (429 when the allowance is spent). The agent never holds the upstream
 # key; only MaaS does (Secret maas-upstream-api-key).
-# Path: agent -> guardrails-proxy (parasol-secured) -> MaaS -> upstream. The kill switches act on MaaS
-# itself (scripts/kill-switch.sh tier|parasol|break-glass), so there is no separate model gateway hop.
+# Path: agent -> guardrails-proxy (parasol-secured) -> MaaS -> upstream. An operator who switches models
+# off does it on MaaS itself, so there is no separate model gateway hop.
 # Identity the agent's MaaS API key is minted for (scripts/maas-key.sh). Its token carries the group
 # system:serviceaccounts:parasol-secured, which MaaSAuthPolicy parasol-access and MaaSSubscription
 # parasol-stage admit.

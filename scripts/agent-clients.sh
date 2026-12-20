@@ -14,19 +14,19 @@
 #    agent's token by the fraud agent (agent-to-agent)
 #  - public client parasol-demo-cli: the headless persona logins of the scripts (scripts/token.sh), direct
 #    grants only (no browser flow), so the portal client parasol-portal stays browser-only
-#  - agent tokens live 5 min (access.token.lifespan 300): once an operator switches an agent off
-#    (scripts/agent-switch.sh), any token it obtained earlier stops working within 5 minutes
+#  - agent tokens live 5 min (access.token.lifespan 300): once an operator disables an agent's
+#    client, any token it obtained earlier stops working within 5 minutes
 #  - realm events on (TOKEN_EXCHANGE etc.), so Keycloak > Events shows user + client per exchange
 #  - realm frontendUrl = the public sso URL: the issuer stays public when secured pods call Keycloak in-cluster
 #  - removes the retired 'parasol-agent' (password-grant service identity) and unused 'mcp-gateway' clients
 #  - no anonymous client registration (Trusted Hosts policy without hosts), so nobody can register an agent-* client
-#  - personal assistants (agent-<owner>, created by scripts/assistant-provision.sh): identity provider 'spiffe'
+#  - personal assistants (agent-<owner>, created per owner by the former assistant provisioning): identity provider 'spiffe'
 #    (SPIRE, trust domain parasol-demo) for their sandboxes' SPIFFE IDs; realm role agent-ceiling synced from
 #    gitops/platform/keycloak/realm-import.yaml (exactly its composites); the data groups marked there with
 #    agent-ceiling=true; group 'agents'; user-profile attributes type and owner (admin-only) and agent_tools (the
 #    owner's ticks, user-editable checkboxes in the Account Console, options = the ceiling's tools)
 #  - openshell-provisioner: OpenShell gateway admin (client role openshell-cli:openshell-admin) for the assistant
-#    provisioning, authenticated by ServiceAccount openshell/openshell-provisioner (scripts/openshell-login.sh)
+#    provisioning, authenticated by ServiceAccount openshell/openshell-provisioner
 # Mirrored into gitops/platform/keycloak/realm-import.yaml. Nothing secret is created or printed.
 set -euo pipefail
 
@@ -109,7 +109,7 @@ else
 fi
 
 # --- sign-in to Marcus's unsecured assistant (parasol-assistant-free, oauth2-proxy sidecar): public, PKCE S256, one
-# exact redirect URI. Like assistant-ui-<owner> (scripts/assistant-provision.sh) not mirrored in realm-import.yaml.
+# exact redirect URI. Like assistant-ui-<owner>, not mirrored in realm-import.yaml.
 FREE_UI="$(jq -nc --arg r "https://assistant-marcus-free.$DOMAIN/oauth2/callback" '{clientId:"assistant-ui-marcus-free",
   name:"Sign-in to the unsecured personal assistant of marcus", enabled:true, protocol:"openid-connect",
   publicClient:true, standardFlowEnabled:true, implicitFlowEnabled:false, directAccessGrantsEnabled:false,
@@ -239,12 +239,12 @@ kc "$API/users?briefRepresentation=false&max=1000" | jq -c --argjson tools "$TOO
     done
 
 # --- OpenShell admins without a browser and without a secret: openshell-provisioner, the admin identity of
-#     scripts/assistant-provision.sh (ServiceAccount openshell/openshell-provisioner; only cluster admins mint tokens
+#     the former assistant provisioning (ServiceAccount openshell/openshell-provisioner; only cluster admins mint tokens
 #     there), and assistant-ops, the runner that does Showcase 4's admin steps for the Showroom Terminal (ServiceAccount
 #     parasol-assistant-ops/assistant-ops, gitops/envs/assistant-ops). Each authenticates with a short-lived token of
 #     its ServiceAccount (federated-jwt, subject pinned) and gets client role openshell-cli:openshell-admin (the role the
 #     gateway checks) and audience openshell-cli. Tokens live 20 minutes; there is no refresh token:
-#     scripts/openshell-login.sh takes a new one. ---
+#     the caller takes a new one. ---
 osh_admin_client() {  # osh_admin_client <clientId> <name> <ServiceAccount subject>
   local id="$1" json cid sa
   json="$(jq -nc --arg id "$id" --arg name "$2" --arg sub "$3" '{clientId:$id, name:$name,
@@ -277,7 +277,7 @@ if [ -n "$OCID" ]; then
   osh_admin_client assistant-ops "OpenShell gateway admin for the Showroom Terminal's Showcase 4 steps" \
     system:serviceaccount:parasol-assistant-ops:assistant-ops
 else
-  echo "client openshell-cli missing (scripts/portal-users.sh): openshell-provisioner and assistant-ops not created"
+  echo "client openshell-cli missing: openshell-provisioner and assistant-ops not created"
 fi
 
 # --- audience mappers: who may exchange whose token ---

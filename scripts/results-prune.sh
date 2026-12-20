@@ -2,7 +2,7 @@
 # results-prune.sh <namespace> <pipelinerun-name>... : delete the Tekton Results archive (result and records) of
 # earlier PipelineRuns with these names, keeping the live run's. The guide's runs reuse fixed names; the console merges
 # archived TaskRuns of a same-name run into the current graph (an old failed promote shows as failed).
-# Called by pipeline-runs.sh and tool-rugpull.sh before they re-create a named run. Permanent; a missing Results API
+# Called by pipeline-runs.sh before it re-creates a named run. Permanent; a missing Results API
 # is skipped (nothing to prune).
 set -euo pipefail
 ns="${1:?usage: $0 <namespace> <pipelinerun-name>...}"; shift

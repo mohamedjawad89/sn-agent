@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the images in-cluster from the local source (binary builds). Re-run after any code change.
 # parasol-free runs these :latest tags. The secured portal runs the pipeline-built, signed digest
-# (scripts/pipeline-runs.sh); the first portal build is also kept as parasol-portal:unsigned, the image
-# scripts/signing-demo.sh shows admission refusing.
+# (scripts/pipeline-runs.sh); the first portal build is also kept as parasol-portal:unsigned, an unsigned
+# image that admission refuses.
 # Usage: scripts/build-images.sh [image ...]   (default: all; e.g. scripts/build-images.sh claims-db)
 set -euo pipefail
 cd "$(dirname "$0")/.."
