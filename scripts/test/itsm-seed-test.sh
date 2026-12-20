@@ -82,6 +82,9 @@ check "a plain seed over a cleaned manifest removes a .partial left from the ret
 cat "$W/seed.out"
 check "incidents: 20 seeded + 1 foreign" eq "$(count incident)" 21
 check "changes: 10 seeded + 2 foreign" eq "$(count change_request)" 12
+grp="$(snap sys_user_group | jq -r '.[] | select(.name == "Change Management") | .sys_id')"
+check "every seeded change has the assignment group Change Management (the change model needs it before Scheduled)" eq \
+  "$(snap change_request | jq -r --arg g "$grp" '[.[] | select(.correlation_id == "DEMO-ITSM") | select(.assignment_group != $g)] | length'):$(snap change_request | jq '[.[] | select(.correlation_id == "DEMO-ITSM")] | length')" "0:10"
 check "approval rows: 7" eq "$(count sysapproval_approver)" 7
 check "articles: 10" eq "$(count kb_knowledge)" 10
 check "relations: 10" eq "$(count cmdb_rel_ci)" 10

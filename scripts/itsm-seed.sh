@@ -32,6 +32,8 @@
 #   ITSM_MANIFEST              manifest path (default apps/mcp-servers/itsm/.manifest.json, git-ignored)
 #   SN_MAP_FILE                optional JSON overriding the value maps (same sections as the store's SnMaps)
 #   SN_KB_BASE                 optional sys_id of the demo knowledge base for the articles
+#   SN_CHANGE_GROUP            assignment group of the changes, by name (default Change Management; none: no group).
+#                              The change model wants one before Scheduled, so approving a change needs it
 #   ITSM_OWNED                 list of every record a seed made or reused (default <manifest>.owned, git-ignored)
 #   ITSM_ADOPT_ARTICLES=yes    recovery only: reuse the one article holding each data-set number even if the owned
 #                              list does not name it (the owned list was lost: new clone or new machine). Set it only
@@ -96,7 +98,7 @@ sn_plan() {
   for f in services relations changes incidents articles; do
     [ -f "$DATA_DIR/$f.json" ] || die "data file missing: $DATA_DIR/$f.json"
   done
-  jq -n -c --argjson m "$maps" --arg tag "$TAG" --arg kb "${SN_KB_BASE:-}" \
+  jq -n -c --argjson m "$maps" --arg tag "$TAG" --arg kb "${SN_KB_BASE:-}" --arg grp "$(change_group)" \
     --slurpfile ci "$DATA_DIR/services.json" --slurpfile rel "$DATA_DIR/relations.json" \
     --slurpfile chg "$DATA_DIR/changes.json" --slurpfile inc "$DATA_DIR/incidents.json" \
     --slurpfile kbs "$DATA_DIR/articles.json" '
@@ -119,7 +121,8 @@ sn_plan() {
           requested_by_date:(.requested_at | t),
           backout_plan:(if .rollback_of then "Rollback of " + .rollback_of else null end),
           correlation_id:$tag} | clean),
-        refs:{cmdb_ci:("ci:" + .cmdb_ci)}, notes:[(.work_notes // [])[] | .text]},
+        refs:({cmdb_ci:("ci:" + .cmdb_ci)} + (if $grp == "" then {} else {assignment_group:"group:change"} end)),
+        notes:[(.work_notes // [])[] | .text]},
       ( (.approvals // []) | to_entries[] | {op:"create", table:"sysapproval_approver",
           key:("appr:" + $c.number + ":" + (.key | tostring)), tagged:false,
           body:{state:(.value.state | map("approval_state"))},
@@ -244,7 +247,12 @@ sn_missing_refs() {
   jq -r --slurpfile r "$SN_WORK/refs.json" '.refs | to_entries[] | select($r[0][.value] == null) | "\(.key)=\(.value)"' <<<"$1"
 }
 
-# The references the seed cannot create: users and the relationship type.
+# change_group: the changes' assignment group name, empty for none (SN_CHANGE_GROUP, default Change Management).
+change_group() {
+  case "${SN_CHANGE_GROUP:-Change Management}" in none|NONE|None) echo "" ;; *) echo "${SN_CHANGE_GROUP:-Change Management}" ;; esac
+}
+
+# The references the seed cannot create: users, the relationship type and the changes' assignment group.
 sn_lookup_fixed() {
   echo '{}' > "$SN_WORK/refs.json"
   local u id
@@ -254,6 +262,11 @@ sn_lookup_fixed() {
   done
   id="$(sn_find cmdb_rel_type "name=Depends on::Used by")"
   [ -n "$id" ] && sn_ref "reltype:Depends on::Used by" "$id" || warn "relationship type 'Depends on::Used by' not found"
+  local grp; grp="$(change_group)"
+  if [ -n "$grp" ]; then
+    id="$(sn_find sys_user_group "name=$grp")"
+    [ -n "$id" ] && sn_ref "group:change" "$id" || warn "assignment group '$grp' not found; the changes get none (approval to Scheduled needs one)"
+  fi
 }
 
 # Writes $MANIFEST from the records so far; complete is true only at the end of a full run. Under --resume every
