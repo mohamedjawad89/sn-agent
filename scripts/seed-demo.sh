@@ -3,11 +3,10 @@
 # install step demo after the platform is up; idempotent, and each step can be re-run alone (printed on WARN).
 #   1 MLflow experiment parasol-portal-chat (chat traces; must be experiment id 1, see otel-collector.yaml)
 #   2 MLflow Prompt Registry: system prompt, aliases production (version 1) and candidate (version 2)
-#   3 MLflow golden-set runs: production-prompt PASS, candidate-shortened-prompt BLOCK (judge = JUDGE model)
-#   4 Model Registry parasol-model-registry: the four external models (agent, guard, judge, assistant) with their own versions
-#   5 EvalHub run parasol-agent-model-ifeval + LMEvalJob parasol-agent-model-eval (Evaluations pages), and the
+#   3 Model Registry parasol-model-registry: the four external models (agent, guard, judge, assistant) with their own versions
+#   4 EvalHub run parasol-agent-model-ifeval + LMEvalJob parasol-agent-model-eval (Evaluations pages), and the
 #     release gate's EvalHub provider parasol-agent-gate (adapter image build, Tekton task agent-eval-evalhub)
-#   6 release PipelineRuns candidate-shortened (blocked) and production (promoted; install step release waits for it)
+#   5 release PipelineRuns candidate-shortened (blocked) and production (promoted; install step release waits for it)
 # Needs the install contract env (AGENT_*, JUDGE_* ...), see install.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -30,11 +29,7 @@ else warn "MLflow not up" scripts/seed-demo.sh; fi
 echo "== 2 prompt registry"
 gitops/platform/pipeline/prompts/register.sh || warn "prompt registration" gitops/platform/pipeline/prompts/register.sh
 
-echo "== 3 golden-set evaluation runs"
-ids=$(scripts/eval-seed.sh | tail -1) || { warn "golden-set runs" scripts/eval-seed.sh; ids=""; }
-case "$ids" in MLFLOW_EXPERIMENT_ID=*) eval "export $ids"; echo "$ids";; *) ids="";; esac
-
-echo "== 4 model registry"
+echo "== 3 model registry"
 if wait_for 40 "Model Registry CRD + namespace" oc get crd modelregistries.modelregistry.opendatahub.io -o name \
    && wait_for 20 "namespace rhoai-model-registries" oc get ns rhoai-model-registries; then
   oc apply -f gitops/platform/model-registry/instance.yaml
@@ -43,7 +38,7 @@ if wait_for 40 "Model Registry CRD + namespace" oc get crd modelregistries.model
   else warn "parasol-model-registry not Available" "oc get modelregistries.modelregistry.opendatahub.io -n rhoai-model-registries; gitops/platform/model-registry/register.sh"; fi
 else warn "Model Registry component not installed (DSC modelregistry)" scripts/seed-demo.sh; fi
 
-echo "== 5 evaluations (EvalHub, LMEval)"
+echo "== 4 evaluations (EvalHub, LMEval)"
 if wait_for 40 "EvalHub CRD" oc get crd evalhubs.trustyai.opendatahub.io; then
   scripts/evalhub-run.sh || warn "EvalHub run" scripts/evalhub-run.sh
   scripts/evalhub-gate.sh || warn "EvalHub release-gate provider" scripts/evalhub-gate.sh
@@ -52,7 +47,7 @@ if oc get lmevaljob parasol-agent-model-eval -n parasol-eval >/dev/null 2>&1; th
 else envsubst '$AGENT_ENDPOINT $AGENT_MODEL' < gitops/platform/eval/lmevaljob-agent-model.yaml | oc apply -f - \
   || warn "LMEvalJob" "envsubst '\$AGENT_ENDPOINT \$AGENT_MODEL' < gitops/platform/eval/lmevaljob-agent-model.yaml | oc apply -f -"; fi
 
-echo "== 6 release pipeline runs"
+echo "== 5 release pipeline runs"
 scripts/pipeline-runs.sh || warn "pipeline runs" scripts/pipeline-runs.sh
 
 [ -z "$WARN" ] && echo "seed complete" || { printf "seed finished with warnings; re-run:%b\n" "$WARN"; exit 1; }
