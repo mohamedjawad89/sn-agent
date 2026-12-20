@@ -27,7 +27,6 @@ secrets)
     oc -n $ns create secret generic maas-credentials --from-literal=GENAI_API_KEY="$AGENT_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
   done
   oc -n parasol-secured delete secret agent-service-identity --ignore-not-found >/dev/null   # retired dev/dev service identity
-  scripts/knowledge-base-db.sh   # knowledge-base database credentials per environment (generated once, never printed)
   # OpenShell supervisors re-originate TLS: they trust the cluster's service CA (in-cluster MaaS) through this ConfigMap
   # (key ca.crt, gitops/platform/openshell/values.yaml); the gateway pod waits for it.
   oc get ns openshell >/dev/null 2>&1 || oc create ns openshell >/dev/null
@@ -81,10 +80,6 @@ identities)
       echo "$(date +%T) waiting for realm msg at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
   fi
   scripts/portal-oidc-client.sh || warn "portal OIDC client Secret missing; both portals cannot start" "./install.sh --step identities"
-  scripts/portal-users.sh >/dev/null || warn "contractor group/user not ensured" "./install.sh --step identities"
-  scripts/knowledge-base-client.sh || warn "knowledge-base client/role missing; search_knowledge is refused at the gateway" "./install.sh --step identities"
-  scripts/currency-converter-client.sh || warn "currency-converter client/role missing; convert_currency is refused at the gateway" "./install.sh --step identities"
-  scripts/mail-client.sh || warn "parasol-mail client/roles missing; the mail tools are refused at the gateway" "./install.sh --step identities"
   scripts/agent-clients.sh || warn "agent identities (parasol-claims-agent / parasol-fraud-agent) not ensured; secured tool calls fail" "./install.sh --step identities"
   ;;
 maas)
@@ -100,17 +95,16 @@ maas)
   scripts/maas-portal-keys.sh || warn "secured portal per-group MaaS keys (STAFF/CONTRACTOR) missing; the secured portal cannot start" "./install.sh --step maas"
   scripts/maas-tier-keys.sh || warn "tier keys missing; NeMo (parasol-nemo-judge) cannot start, claims-db tool calls are blocked" "./install.sh --step maas"
   scripts/maas-model-keys.sh || warn "per-model Secrets not all created" "./install.sh --step maas"
-  scripts/maas-eval-key.sh || warn "release-eval MaaS key not minted yet (scripts/eval-seed.sh retries it)" "./install.sh --step maas"
+  scripts/maas-eval-key.sh || warn "release-eval MaaS key not minted yet" "./install.sh --step maas"
   ;;
 supply-chain)
   log "Supply chain (SPIRE, Trusted Artifact Signer, cosign key, admission)"
   scripts/supply-chain.sh || warn "supply chain incomplete" "./install.sh --step supply-chain"
   ;;
 demo)
-  log "Demo data, consoles, catalogs, onboarded exchange-rate service"
+  log "Demo data, consoles, catalogs"
   if [ "${SKIP_SEED:-0}" = 1 ]; then echo "SKIP_SEED=1"
   else scripts/seed-demo.sh || warn "demo data incomplete (the lines above name each step)" "./install.sh --step demo"; fi
-  scripts/knowledge-base-ingest.sh || warn "knowledge base not loaded (search_knowledge returns nothing)" "./install.sh --step demo"
   scripts/showroom-framing.sh || warn "console framing headers not applied; Showroom console tabs stay blank" "./install.sh --step demo"
   scripts/console-plugins.sh || warn "console plugins not enabled; the PipelineRun graph and the Connectivity Link views will be missing" "./install.sh --step demo"
   envsubst '$CLUSTER_DOMAIN' < gitops/platform/mcp-catalog/parasol-mcp-catalog.yaml | oc apply -f - >/dev/null \
@@ -119,8 +113,6 @@ demo)
     || warn "Parasol MCP gateway missing from Gen AI studio AI asset endpoints" "./install.sh --step demo"
   oc apply -f gitops/platform/agent-catalog/parasol-agent-catalog.yaml >/dev/null \
     || warn "Parasol agents missing from the OpenShift AI catalog" "./install.sh --step demo"
-  echo "Showcase 8: onboarding the partner bank's exchange-rate service 1.4.2 (scan, tool check, sign, promote; ~3 min)"
-  scripts/tool-rugpull.sh onboard 1.4.2 --wait || warn "currency-converter 1.4.2 not onboarded; the secured assistant has no exchange-rate tool" "./install.sh --step demo"
   ;;
 release)
   log "First release: the production prompt is promoted onto env-secured, the shortened candidate is blocked by the gate (~20-30 min)"
