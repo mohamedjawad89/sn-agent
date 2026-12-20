@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+/*
+ * Click-through check of the concept demo in headless Chrome, with no dependency beyond Node 22+ and a Chrome or
+ * Chromium binary. It opens index.html from disk (or a base URL), visits every route and every scene step on both
+ * sides, clicks the player and a source badge, and fails on any console error, uncaught exception, request that is
+ * not to the page's own origin, or screen whose content overflows sideways.
+ *
+ * Usage: node concept-demo/tools/walk.js [--base <url>] [--shots <dir>]
+ *   CHROME=/path/to/chrome   when Chrome is not at the usual macOS or Linux path
+ */
+"use strict";
+const { spawn } = require("child_process");
+const fs = require("fs"), os = require("os"), path = require("path"), vm = require("vm");
+
+const args = process.argv.slice(2);
+const opt = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
+const dir = path.resolve(__dirname, "..");
+const base = opt("--base") || "file://" + path.join(dir, "index.html");
+const shots = opt("--shots");
+const chrome = process.env.CHROME || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome",
+  "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => fs.existsSync(p));
+if (!chrome) { console.error("no Chrome found; set CHROME"); process.exit(2); }
+
+// the routes come from the data, so a new step is walked without editing this file
+const ctx = {}; ctx.window = ctx; vm.createContext(ctx);
+for (const f of ["sources.js", "site.js", "scenes.js"]) vm.runInContext(fs.readFileSync(path.join(dir, "data", f), "utf8"), ctx);
+const routes = ["#/", "#/scenes", "#/controls", "#/chain", "#/sources"];
+ctx.CD.scenes.forEach((sc, i) => ["free", "secured"].forEach(side =>
+  (sc.paths[side] || []).forEach((_, k) => routes.push("#/s/" + (i + 1) + "/" + side + "/" + (k + 1)))));
+const legacy = ["#/s/4", "#/s/8", "#/night", "#/kill", "#/c/3", "#/e/chain", "#/nowhere", "#/s/1/bogus"];
+const sizes = [[1600, 900], [1280, 720], [390, 844]];
+
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "cd-walk-"));
+const proc = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run",
+  "--no-default-browser-check", "--disable-extensions", "--allow-file-access-from-files", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+
+let ws, seq = 0;
+const pending = new Map(), problems = [], requests = [];
+let checks = 0;
+function send(method, params, sessionId) {
+  const id = ++seq;
+  ws.send(JSON.stringify({ id, method, params: params || {}, sessionId }));
+  return new Promise((res, rej) => pending.set(id, { res, rej }));
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function main() {
+  const wsUrl = await new Promise((res, rej) => {
+    let buf = "";
+    proc.stderr.on("data", d => { buf += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) res(m[1]); });
+    setTimeout(() => rej(new Error("Chrome did not start")), 15000);
+  });
+  ws = new WebSocket(wsUrl);
+  await new Promise(r => ws.addEventListener("open", r));
+  let sid = null;
+  ws.addEventListener("message", ev => {
+    const m = JSON.parse(ev.data);
+    if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); return; }
+    if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "warning" || m.params.type === "assert"))
+      problems.push("console " + m.params.type + ": " + m.params.args.map(a => a.value || a.description).join(" "));
+    if (m.method === "Runtime.exceptionThrown") problems.push("exception: " + (m.params.exceptionDetails.exception || {}).description);
+    if (m.method === "Log.entryAdded" && m.params.entry.level === "error") problems.push("log: " + m.params.entry.text + " " + (m.params.entry.url || ""));
+    if (m.method === "Network.requestWillBeSent") requests.push(m.params.request.url);
+  });
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  ({ sessionId: sid } = await send("Target.attachToTarget", { targetId, flatten: true }));
+  for (const d of ["Runtime.enable", "Log.enable", "Network.enable", "Page.enable"]) await send(d, {}, sid);
+  const evalJs = async expr => (await send("Runtime.evaluate", { expression: expr, returnByValue: true }, sid)).result.value;
+  const origin = base.startsWith("file:") ? "file:" : new URL(base).origin;
+
+  for (const [w, h] of sizes) {
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }, sid);
+    await send("Page.navigate", { url: base + "#/" }, sid);
+    await sleep(500);
+    for (const r of routes.concat(legacy)) {
+      await evalJs("location.hash = " + JSON.stringify(r));
+      await sleep(60);
+      const v = await evalJs(`(function(){var a=document.getElementById('app'),h=a.querySelector('h1');
+        var over=document.documentElement.classList.contains('narrow')&&document.documentElement.scrollWidth>window.innerWidth+1;
+        var miss=a.querySelectorAll('.badge.missing').length;
+        return {h1:h?h.textContent:'',over:over,miss:miss,len:a.textContent.length};})()`);
+      checks++;
+      if (!v.h1) problems.push(w + "x" + h + " " + r + ": no heading");
+      if (v.over) problems.push(w + "x" + h + " " + r + ": sideways overflow");
+      if (v.miss) problems.push(w + "x" + h + " " + r + ": " + v.miss + " missing claim badges");
+      if (legacy.includes(r) && !/retired|Nothing here/.test(v.h1) && r !== "#/s/1/bogus") problems.push(r + ": legacy address shows " + v.h1);
+      if (shots && w === 1600 && (r.endsWith("/1") || !r.startsWith("#/s/"))) await shot(w, h, r);
+    }
+    // the player, keyboard and drawer on scene B secured
+    await evalJs("location.hash = '#/s/2/secured/1'"); await sleep(60);
+    const steps = [];
+    for (const k of ["ArrowRight", "ArrowRight", "ArrowLeft", "r", "s"]) {
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code: k.length > 1 ? k : "Key" + k.toUpperCase() }, sid);
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: k }, sid);
+      await sleep(60); steps.push(await evalJs("location.hash"));
+    }
+    checks++;
+    const want = ["#/s/2/secured/2", "#/s/2/secured/3", "#/s/2/secured/2", "#/s/2/secured", "#/s/2/free"];
+    if (JSON.stringify(steps) !== JSON.stringify(want)) problems.push(w + "x" + h + " keys gave " + steps.join(" "));
+    await evalJs("location.hash = '#/s/2/secured/4'"); await sleep(60);
+    const drawer = await evalJs(`(function(){document.querySelector('[data-sources=inset]').click();var d=document.getElementById('drawer');
+      var n=d.hidden?0:d.querySelectorAll('.claim-item').length;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return [n,d.hidden];})()`);
+    checks++;
+    if (!(drawer[0] > 0 && drawer[1] === true)) problems.push(w + "x" + h + " inset sources drawer: " + JSON.stringify(drawer));
+    if (shots && w === 1600) { await evalJs("document.querySelector('[data-sources=inset]').click()"); await sleep(60); await shot(w, h, "#/s/2/secured/4-drawer"); await evalJs("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); }
+    const play = await evalJs(`(function(){location.hash='#/s/1/free/1';return 0;})()`); void play; await sleep(60);
+    await evalJs("document.querySelector('[data-act=play]').click()");
+    await sleep(5300);
+    const afterPlay = await evalJs("location.hash + ' ' + document.querySelector('[data-act=play]').textContent");
+    await evalJs("document.querySelector('[data-act=play]').click()");
+    checks++;
+    if (afterPlay !== "#/s/1/free/2 Pause") problems.push(w + "x" + h + " play gave " + afterPlay);
+    await evalJs("location.hash='#/sources'"); await sleep(60);
+    const filt = await evalJs("document.querySelector('[data-filter=unverified]').click(); document.querySelectorAll('.claim-item').length");
+    checks++;
+    if (!(filt > 0)) problems.push(w + "x" + h + " filter shows " + filt);
+  }
+  const foreign = requests.filter(u => !(u.startsWith(origin) || u.startsWith("data:") || u === "about:blank"));
+  checks++;
+  if (foreign.length) problems.push("requests outside the page: " + [...new Set(foreign)].join(", "));
+  console.log("walked " + (routes.length + legacy.length) + " addresses x " + sizes.length + " sizes, " + checks + " checks, "
+    + requests.length + " requests (all " + origin + "), " + problems.length + " problems");
+  problems.forEach(p => console.log("PROBLEM " + p));
+  return problems.length ? 1 : 0;
+
+  async function shot(w, h, r) {
+    fs.mkdirSync(shots, { recursive: true });
+    const { data } = await send("Page.captureScreenshot", { format: "png" }, sid);
+    fs.writeFileSync(path.join(shots, w + "x" + h + "-" + r.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") + ".png"), Buffer.from(data, "base64"));
+  }
+}
+function finish(code) {
+  proc.once("exit", () => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* Chrome may still hold files */ } process.exit(code); });
+  proc.kill();
+}
+main().then(finish, e => { console.error(e); finish(2); });

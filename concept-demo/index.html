@@ -3,30 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Agents in Production: the concept demo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;700;900&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<title>MSG service desk: the concept demo</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="stage">
 <header class="top">
-  <a class="brand" href="#/" aria-label="The path to production">
-    <span class="brand-mark" aria-hidden="true"></span>
-    <span class="brand-text"><strong>AI Agents in Production</strong><span>Taking control of your agents</span></span>
+  <a class="brand" href="#/" aria-label="Overview">
+    <span class="brand-mark" aria-hidden="true">MSG</span>
+    <span class="brand-text"><strong>MSG service desk</strong><span>Who may the assistant act for, and what is left as evidence?</span></span>
   </a>
   <nav class="rail" id="rail" aria-label="Sections"></nav>
-  <p class="top-links"><a id="guide-link" href="#" target="_blank" rel="noopener">The hands-on guide</a><a id="repo-link" href="#" target="_blank" rel="noopener">The source code</a></p>
 </header>
+<p class="offline" role="note">Offline illustration: no requests are sent.</p>
 <main id="app" tabindex="-1"></main>
+<aside id="drawer" class="drawer" aria-label="Sources" hidden></aside>
 </div>
+<script src="data/sources.js"></script>
 <script src="data/site.js"></script>
-<script src="data/capabilities.js"></script>
-<script src="data/evidence.js"></script>
-<script src="data/together.js"></script>
-<script src="data/showcase1.js"></script>
-<script src="data/showcases.js"></script>
+<script src="data/scenes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
