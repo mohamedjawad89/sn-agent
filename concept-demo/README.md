@@ -82,19 +82,24 @@ From the repository root:
 ```
 node concept-demo/tools/check-data.js
 node concept-demo/tools/walk.js [--base <url>] [--shots <dir>]
+node concept-demo/tools/test-walk-fail.js
 ```
 
-* `check-data.js` needs Node only. It checks:
+* `check-data.js` needs Node only. It makes structural checks:
   * every claim used exists and has a label;
   * every cited path exists and its lines are inside the file;
   * every typed prompt is word for word in its guide page;
   * every file `index.html` loads exists and parses;
-  * no file names a remote address or makes a request.
+  * no file contains text that looks like a remote address or a request call.
+
+  It checks structure and anchors, not truth. A false sentence with a valid path and line range passes. It does not check that a cited symbol exists, that the cited lines support the sentence, that a run note is genuine, or that `CD.revision` matches the files checked. Its last check is a text search, not an analysis of what the code can request. Each claim still needs a person to read it against its source.
 * `walk.js` needs Node 22 or later and Chrome (set `CHROME` if it is not found). It opens every address and every scene step at 1600 x 900, 1280 x 720 and 390 x 844. It tries the keys, the player, the drawer and the filter. It fails on:
   * a console error or uncaught exception;
   * sideways overflow;
   * a missing claim;
   * any request outside the page's origin.
+
+  It exits 0 only when the walk ran and found no problem, 1 when it found problems, and 2 with "WALK DID NOT RUN" when Chrome could not start, exited early, or nothing was checked. `node concept-demo/tools/test-walk-fail.js` (Node only) checks that with fake Chrome programs that exit at once, never start, or do not exist.
 
   With `--base` it checks a served copy, for example `http://localhost:8000/concept-demo/index.html`.
 

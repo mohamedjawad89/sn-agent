@@ -7,6 +7,10 @@
  *
  * Usage: node concept-demo/tools/walk.js [--base <url>] [--shots <dir>]
  *   CHROME=/path/to/chrome   when Chrome is not at the usual macOS or Linux path
+ *   WALK_START_MS=15000      how long to wait for Chrome to start
+ *
+ * Exit status: 0 only when the walk ran and found no problem; 1 when it found problems; 2 when it could not run
+ * (Chrome missing, failed to start, exited early, or nothing was checked).
  */
 "use strict";
 const { spawn } = require("child_process");
@@ -33,10 +37,17 @@ const sizes = [[1600, 900], [1280, 720], [390, 844]];
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "cd-walk-"));
 const proc = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run",
   "--no-default-browser-check", "--disable-extensions", "--allow-file-access-from-files", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+let exited = false, spawnError = null;
+const exitWaiters = [];
+proc.on("error", e => { spawnError = e; exited = true; exitWaiters.splice(0).forEach(f => f()); });
+proc.on("exit", () => { exited = true; exitWaiters.splice(0).forEach(f => f()); });
+const startMs = Number(process.env.WALK_START_MS) || 15000;
+process.exitCode = 2;   // until finish() records a real result: an unexpected end never reads as a pass
 
 let ws, seq = 0;
 const pending = new Map(), problems = [], requests = [];
 let checks = 0;
+proc.on("exit", () => pending.forEach(p => p.rej(new Error("Chrome exited during the walk"))));
 function send(method, params, sessionId) {
   const id = ++seq;
   ws.send(JSON.stringify({ id, method, params: params || {}, sessionId }));
@@ -47,11 +58,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function main() {
   const wsUrl = await new Promise((res, rej) => {
     let buf = "";
-    proc.stderr.on("data", d => { buf += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) res(m[1]); });
-    setTimeout(() => rej(new Error("Chrome did not start")), 15000);
+    const timer = setTimeout(() => rej(new Error("Chrome did not start within " + startMs + " ms")), startMs);
+    const gone = () => { clearTimeout(timer); rej(new Error(spawnError ? "Chrome could not be started: " + spawnError.message
+      : "Chrome exited before it started (exit " + proc.exitCode + (proc.signalCode ? ", signal " + proc.signalCode : "") + ")")); };
+    if (exited) return gone();
+    exitWaiters.push(gone);
+    if (proc.stderr) proc.stderr.on("data", d => { buf += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) { clearTimeout(timer); res(m[1]); } });
   });
   ws = new WebSocket(wsUrl);
-  await new Promise(r => ws.addEventListener("open", r));
+  await new Promise((res, rej) => { ws.addEventListener("open", res); ws.addEventListener("error", () => rej(new Error("could not connect to Chrome"))); });
   let sid = null;
   ws.addEventListener("message", ev => {
     const m = JSON.parse(ev.data);
@@ -148,6 +163,7 @@ async function main() {
   console.log("walked " + (routes.length + legacy.length) + " addresses x " + runs.length + " size and colour runs, " + checks + " checks, "
     + requests.length + " requests (all " + origin + "), " + problems.length + " problems");
   problems.forEach(p => console.log("PROBLEM " + p));
+  if (!checks) { console.error("WALK DID NOT RUN: nothing was checked"); return 2; }
   return problems.length ? 1 : 0;
 
   async function shot(w, h, r) {
@@ -156,8 +172,13 @@ async function main() {
     fs.writeFileSync(path.join(shots, w + "x" + h + "-" + r.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") + ".png"), Buffer.from(data, "base64"));
   }
 }
+// The exit code is set first, so no later event (or its absence) can turn a failure into a pass.
 function finish(code) {
-  proc.once("exit", () => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* Chrome may still hold files */ } process.exit(code); });
-  proc.kill();
+  process.exitCode = code;
+  const done = () => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* Chrome may still hold files */ } process.exit(code); };
+  if (exited || proc.exitCode !== null || proc.signalCode !== null) return done();
+  exitWaiters.push(done);
+  setTimeout(done, 5000).unref();
+  try { proc.kill(); } catch (e) { done(); }
 }
-main().then(finish, e => { console.error(e); finish(2); });
+main().then(finish, e => { console.error("WALK DID NOT RUN: " + (e && e.message || e)); finish(2); });
