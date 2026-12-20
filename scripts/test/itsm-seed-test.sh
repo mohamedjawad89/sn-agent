@@ -541,8 +541,15 @@ echo "--- --check, and a refused call says ServiceNow's reason (no secret, no to
 writes() { ctl requests | jq '[.[] | select(test("^(POST|PATCH|PUT|DELETE) /api/"))] | length'; }
 w0="$(writes)"
 if "$ROOT/scripts/itsm-seed.sh" --check > "$W/check1.out" 2>&1; then rc=0; else rc=1; fi
-check "--check on a healthy instance: exit 0, 11 tables OK" eq "$rc:$(grep -c ' OK$' "$W/check1.out")" "0:11"
+check "--check on a healthy instance: exit 0, 12 tables OK (with sys_user_group), the change group found" eq \
+  "$rc:$(grep -c ' OK$' "$W/check1.out"):$(grep -c 'change group  *found (Change Management)' "$W/check1.out")" "0:12:1"
 check "--check writes nothing" eq "$(writes)" "$w0"
+if SN_CHANGE_GROUP="No Such Group" "$ROOT/scripts/itsm-seed.sh" --check > "$W/check4.out" 2>&1; then rc=0; else rc=1; fi
+check "--check fails when the configured change group is not on the instance" eq \
+  "$rc:$(grep -c "change group  *not found (No Such Group)" "$W/check4.out")" "1:1"
+if SN_CHANGE_GROUP=none "$ROOT/scripts/itsm-seed.sh" --check > "$W/check5.out" 2>&1; then rc=0; else rc=1; fi
+check "--check with SN_CHANGE_GROUP=none skips sys_user_group" eq \
+  "$rc:$(grep -c ' OK$' "$W/check5.out"):$(grep -c 'sys_user_group\|change group' "$W/check5.out")" "0:11:0"
 WRONG='wr0ng-Secret-7Q2x'
 if SN_CLIENT_SECRET="$WRONG" "$ROOT/scripts/itsm-seed.sh" --check > "$W/check2.out" 2>&1; then rc=0; else rc=1; fi
 check "a refused token request prints the token endpoint's error and error_description" eq \
@@ -551,7 +558,7 @@ check "and not the secret" bash -c "! grep -qF '$WRONG' '$W/check2.out'"
 ctl "deny?table=sys_user" >/dev/null
 if "$ROOT/scripts/itsm-seed.sh" --check > "$W/check3.out" 2>&1; then rc=0; else rc=1; fi
 check "--check names the refused table with the Table API's error.message, the others OK" eq \
-  "$rc:$(grep -c 'sys_user  *status 403 (reason: Operation Failed: insufficient rights)' "$W/check3.out"):$(grep -c ' OK$' "$W/check3.out")" "1:1:10"
+  "$rc:$(grep -c 'sys_user  *status 403 (reason: Operation Failed: insufficient rights)' "$W/check3.out"):$(grep -c ' OK$' "$W/check3.out")" "1:1:11"
 if ITSM_MANIFEST="$W/fresh/manifest.json" "$ROOT/scripts/itsm-seed.sh" > "$W/refused.out" 2>&1; then rc=0; else rc=1; fi
 check "the seed stops at the users with the reason" eq \
   "$rc:$(grep -c 'GET sys_user failed (status 403) (reason: Operation Failed: insufficient rights)' "$W/refused.out")" "1:1"
@@ -581,11 +588,11 @@ jq -n '{error:"invalid_client", error_description:"client secret Sec-ret+[x]*9 i
 check "the token endpoint's text is masked too" eq "$(unit 'sn_reason')" " (reason: invalid_client: client secret *** is wrong)"
 # --check with a stub transport: an HTML page with 200, a refusal, then a connection failure
 out="$(unit 'sn_init() { :; }; sn() { printf "<html>sign in</html>" > "$SN_WORK/resp"; echo 200; }; seed_check; echo "rc=$?"')"
-check "--check: a 200 HTML page is not OK" eq "$(grep -c ' OK$' <<<"$out"):$(grep -c 'not a Table API answer' <<<"$out"):$(tail -1 <<<"$out")" "0:11:rc=1"
+check "--check: a 200 HTML page is not OK" eq "$(grep -c ' OK$' <<<"$out"):$(grep -c 'not a Table API answer' <<<"$out"):$(tail -1 <<<"$out")" "0:12:rc=1"
 rm -f "$U/n"
 out="$(unit 'sn_init() { :; }; sn() { echo x >> "$SN_WORK/n"; if [ "$(wc -l < "$SN_WORK/n")" -eq 1 ]; then echo "{\"error\":{\"message\":\"first refusal\"}}" > "$SN_WORK/resp"; echo 403; else echo 000; fi; }; seed_check')"
 check "--check: no reason left over from the previous table after a connection failure" eq \
-  "$(grep -c 'first refusal' <<<"$out"):$(grep -c 'status 000$' <<<"$out")" "1:10"
+  "$(grep -c 'first refusal' <<<"$out"):$(grep -c 'status 000$' <<<"$out")" "1:11"
 mkdir -p "$W/nodata"
 out="$(UNIT_DATA="$W/nodata" unit 'sn_init() { echo SN_INIT; }; seed_check; echo "rc=$?"')"
 check "--check stops when the CI classes cannot be read (before any request)" bash -c \

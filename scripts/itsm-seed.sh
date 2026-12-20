@@ -33,7 +33,11 @@
 #   SN_MAP_FILE                optional JSON overriding the value maps (same sections as the store's SnMaps)
 #   SN_KB_BASE                 optional sys_id of the demo knowledge base for the articles
 #   SN_CHANGE_GROUP            assignment group of the changes, by name (default Change Management; none: no group).
-#                              The change model wants one before Scheduled, so approving a change needs it
+#                              The change model wants one before Scheduled, so approving a change needs it. The seed
+#                              sets it on all ten data-set changes, also on changes it reuses and on closed ones (a
+#                              re-seed updates their assignment group). A group missing on the instance is a warning
+#                              and the seed goes on without it, so a finished seed does not prove the group exists:
+#                              --check does (it fails when the group is not found).
 #   ITSM_OWNED                 list of every record a seed made or reused (default <manifest>.owned, git-ignored)
 #   ITSM_ADOPT_ARTICLES=yes    recovery only: reuse the one article holding each data-set number even if the owned
 #                              list does not name it (the owned list was lost: new clone or new machine). Set it only
@@ -399,20 +403,27 @@ seed_notes() {
 # seed_check: one read (limit 1) per table the seed reads or writes; OK or the status and reason; writes nothing.
 # OK only for status 200 with a JSON body whose result is a list (a sign-in or sleep page answers 200 in HTML).
 seed_check() {
-  local t status bad=0 classes
+  local t status bad=0 classes grp group_table="" groups_ok=0
   classes="$(jq -r '.[].sys_class_name' "$DATA_DIR/services.json" | sort -u)" && [ -n "$classes" ] \
     || die "cannot read the CI classes from $DATA_DIR/services.json"
+  grp="$(change_group)"
+  [ -z "$grp" ] || group_table=sys_user_group
   sn_init
   for t in sys_user cmdb_rel_type $classes cmdb_rel_ci change_request sysapproval_approver incident \
-      sys_journal_field kb_knowledge; do
+      sys_journal_field kb_knowledge $group_table; do
     rm -f "$SN_WORK/resp"   # no reason left over from the previous table
     status="$(sn GET "$t?sysparm_fields=sys_id&sysparm_limit=1")" || status=000
     if [ "$status" = 200 ] && jq -e '.result | type == "array"' "$SN_WORK/resp" >/dev/null 2>&1; then
       printf '  %-22s OK\n' "$t"
+      [ "$t" != sys_user_group ] || groups_ok=1
     elif [ "$status" = 200 ]; then printf '  %-22s status 200 but not a Table API answer (no JSON result list)\n' "$t"; bad=1
     else printf '  %-22s status %s%s\n' "$t" "$status" "$(sn_reason)"; bad=1; fi
   done
-  [ $bad = 0 ] && echo "check: every table readable" || { echo "check: some tables refused (above)"; return 1; }
+  if [ $groups_ok = 1 ]; then
+    if [ -n "$(sn_find sys_user_group "name=$grp")" ]; then printf '  %-22s found (%s)\n' "change group" "$grp"
+    else printf '  %-22s not found (%s): approving a change to Scheduled needs it\n' "change group" "$grp"; bad=1; fi
+  fi
+  [ $bad = 0 ] && echo "check: every table readable" || { echo "check: some tables refused or the change group is missing (above)"; return 1; }
 }
 
 # inc_end_state: the seed state in $SN_WORK/body.json is resolved, closed or cancelled
