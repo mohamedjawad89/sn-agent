@@ -84,7 +84,8 @@ h2 { font-size: 21px; margin: 0 0 8px; }
 .side-switch { display: flex; gap: 6px; flex-shrink: 0; align-items: center; flex-wrap: wrap; }
 .guide-ref { color: var(--muted); font-size: 15px; margin-right: 10px; }
 .side-note { margin: 8px 0 0; color: var(--muted); font-size: 16px; }
-.diagram { display: block; width: 100%; height: auto; max-height: 200px; margin: 4px 0; }
+.diagram { display: block; width: 100%; height: auto; max-height: 150px; margin: 10px 0 4px; }
+.path-text { display: none; }
 .actor rect { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
 .actor.on rect { stroke: var(--accent); stroke-width: 3; }
 .actor.who rect { fill: var(--code-bg); }
@@ -95,9 +96,10 @@ h2 { font-size: 21px; margin: 0 0 8px; }
 .hop { stroke: var(--accent); stroke-width: 4; fill: none; }
 .arrowhead { fill: var(--accent); }
 .stop line { stroke: var(--bad); stroke-width: 5; }
-.stop text, .unknown-stop text { fill: var(--muted); font: 14px var(--font); text-anchor: middle; }
+.stop text, .unknown-stop text { fill: var(--muted); font: 15px var(--font); text-anchor: middle; }
+.stop text { fill: var(--bad); }
 .unknown-stop path { stroke: var(--unv); stroke-width: 4; stroke-dasharray: 6 6; }
-.unknown-stop text:first-of-type { fill: var(--unv); font: 700 26px var(--font); }
+.unknown-stop text.q { fill: var(--unv); font: 700 30px var(--font); }
 .scene-body { display: grid; grid-template-columns: 420px 1fr; gap: 24px; }
 .steps { list-style: none; padding: 0; margin: 0; font-size: 15px; }
 .steps a { display: flex; gap: 10px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
@@ -178,7 +180,8 @@ html.narrow .cards, html.narrow .control-grid { grid-template-columns: 1fr; }
 html.narrow .links { grid-template-columns: 1fr; }
 html.narrow .join { display: none; }
 html.narrow .scene-head { flex-direction: column; }
-html.narrow .diagram { height: auto; }
+html.narrow .diagram { display: none; }
+html.narrow .path-text { display: block; margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--panel); font-size: 15px; }
 html.narrow .ledger .claim-list { columns: 1; }
 html.narrow .keys { display: none; }
 html.narrow h1 { font-size: 26px; }

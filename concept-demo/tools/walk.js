@@ -68,8 +68,11 @@ async function main() {
   const evalJs = async expr => (await send("Runtime.evaluate", { expression: expr, returnByValue: true }, sid)).result.value;
   const origin = base.startsWith("file:") ? "file:" : new URL(base).origin;
 
-  for (const [w, h] of sizes) {
+  const runs = sizes.map(([w, h]) => [w, h, "dark"]).concat([[1600, 900, "light"], [390, 844, "light"]]);
+  for (const [w, h, scheme] of runs) {
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] }, sid);
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }, sid);
+    await send("Page.navigate", { url: "about:blank" }, sid); await sleep(100);   // a fresh load per size, as a person opening it
     await send("Page.navigate", { url: base + "#/" }, sid);
     await sleep(500);
     for (const r of routes.concat(legacy)) {
@@ -84,12 +87,29 @@ async function main() {
       checks++;
       if (v.off.length) problems.push(w + "x" + h + " " + r + ": links off the page's origin: " + v.off.join(", "));
       checks++;
-      if (!v.h1) problems.push(w + "x" + h + " " + r + ": no heading");
+      if (!v.h1) problems.push(w + "x" + h + scheme + " " + r + ": no heading");
       if (v.over) problems.push(w + "x" + h + " " + r + ": sideways overflow");
       if (v.miss) problems.push(w + "x" + h + " " + r + ": " + v.miss + " missing claim badges");
       if (legacy.includes(r) && !/retired|Nothing here/.test(v.h1) && r !== "#/s/1/bogus") problems.push(r + ": legacy address shows " + v.h1);
-      if (shots && w === 1600 && (r.endsWith("/1") || !r.startsWith("#/s/"))) await shot(w, h, r);
+      if (shots && (w === 1600 && scheme === "dark" ? (r.endsWith("/1") || r === "#/s/1/secured/2" || !r.startsWith("#/s/")) : /^#\/(s\/2\/secured\/4|chain|controls|)$/.test(r))) await shot(w, h, scheme + "-" + r);
     }
+    // keyboard focus: Tab reaches the rail, the side switch, the badges and the player, each one visible
+    await evalJs("location.hash = '#/s/2/secured/4'"); await sleep(60);
+    await evalJs("document.activeElement && document.activeElement.blur(); document.body.focus()");
+    const seen = new Set(); let hidden = 0;
+    for (let i = 0; i < 40; i++) {
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, sid);
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, sid);
+      const f = await evalJs(`(function(){var e=document.activeElement;if(!e||e===document.body)return null;var r=e.getBoundingClientRect();
+        return {t:(e.className||e.tagName)+'',v:r.width>0&&r.height>0,
+        ring:getComputedStyle(e).outlineStyle!=='none'};})()`);
+      if (!f) continue;
+      seen.add(f.t.split(' ')[0]); if (!f.v || !f.ring) hidden++;
+    }
+    checks++;
+    if (hidden) problems.push(w + "x" + h + " " + scheme + ": " + hidden + " focused elements without a visible focus ring");
+    checks++;
+    for (const want of ["btn", "badge"]) if (![...seen].some(t => t.startsWith(want))) problems.push(w + "x" + h + " " + scheme + ": Tab never reached ." + want);
     // the player, keyboard and drawer on scene B secured
     await evalJs("location.hash = '#/s/2/secured/1'"); await sleep(60);
     const steps = [];
@@ -106,11 +126,11 @@ async function main() {
       var n=d.hidden?0:d.querySelectorAll('.claim-item').length;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return [n,d.hidden];})()`);
     checks++;
     if (!(drawer[0] > 0 && drawer[1] === true)) problems.push(w + "x" + h + " inset sources drawer: " + JSON.stringify(drawer));
-    if (shots && w === 1600) { await evalJs("document.querySelector('[data-sources=inset]').click()"); await sleep(60); await shot(w, h, "#/s/2/secured/4-drawer"); await evalJs("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); }
+    if (shots && scheme === "dark") { await evalJs("document.querySelector('[data-sources=inset]').click()"); await sleep(60); await shot(w, h, "dark-#/s/2/secured/4-drawer"); await evalJs("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); }
     const play = await evalJs(`(function(){location.hash='#/s/1/free/1';return 0;})()`); void play; await sleep(60);
     await evalJs("document.querySelector('[data-act=play]').click()");
-    await sleep(5300);
-    const afterPlay = await evalJs("location.hash + ' ' + document.querySelector('[data-act=play]').textContent");
+    let afterPlay = "";
+    for (let t = 0; t < 40 && !/\/2 /.test(afterPlay); t++) { await sleep(200); afterPlay = await evalJs("location.hash + ' ' + document.querySelector('[data-act=play]').textContent"); }
     await evalJs("document.querySelector('[data-act=play]').click()");
     checks++;
     if (afterPlay !== "#/s/1/free/2 Pause") problems.push(w + "x" + h + " play gave " + afterPlay);
@@ -125,7 +145,7 @@ async function main() {
   const foreign = requests.filter(u => !(u.startsWith(origin) || u.startsWith("data:") || u === "about:blank"));
   checks++;
   if (foreign.length) problems.push("requests outside the page: " + [...new Set(foreign)].join(", "));
-  console.log("walked " + (routes.length + legacy.length) + " addresses x " + sizes.length + " sizes, " + checks + " checks, "
+  console.log("walked " + (routes.length + legacy.length) + " addresses x " + runs.length + " size and colour runs, " + checks + " checks, "
     + requests.length + " requests (all " + origin + "), " + problems.length + " problems");
   problems.forEach(p => console.log("PROBLEM " + p));
   return problems.length ? 1 : 0;

@@ -133,41 +133,56 @@
       }).join('') + '</ol>' + legend() + '</section>';
   }
 
-  /* the path of one step: the side's actors in a row, the step's hops lit, and where it stops */
+  /* the path of one step: the side's actors in a row, the step's hops lit, and where it stops. A narrow screen gets
+     the same path as text. */
+  function pathText(st) {
+    var hops = (st && st.hops) || [], end = hops[hops.length - 1];
+    var lit = hops.filter(function (h) { return h !== 'x' && h !== '?'; });
+    return 'Path: ' + lit.map(function (h) { return (CD.actors[h] || {}).label || h; }).join(' \u2192 ')
+      + (end === 'x' ? ', where it stops' : end === '?' ? ', then it stops; where is not proven' : '')
+      + (st && st.back ? '. ' + st.back.text : '');
+  }
   function diagram(side, st) {
-    var ids = sideOf(side).actors, W = 1540, H = 200, n = ids.length, gap = W / n, bw = Math.min(200, gap - 34);
+    var ids = sideOf(side).actors, W = 1540, H = 150, n = ids.length, gap = W / n, bw = Math.min(200, gap - 40);
     var hops = (st && st.hops) || [], end = hops[hops.length - 1];
     var lit = hops.filter(function (h) { return h !== 'x' && h !== '?'; });
     var x = function (i) { return gap * i + gap / 2; };
-    var out = '<svg class="diagram" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="'
-      + esc('Path of this step: ' + lit.map(function (h) { return (CD.actors[h] || {}).label || h; }).join(', then ')
-        + (end === 'x' ? ', where it stops' : end === '?' ? ', then it stops; where is not proven' : '')) + '">';
+    var out = '<svg class="diagram" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(pathText(st)) + '">';
     for (var i = 0; i < lit.length - 1; i++) {
       var a = ids.indexOf(lit[i]), b = ids.indexOf(lit[i + 1]);
       if (a < 0 || b < 0) continue;
-      var x1 = x(a), x2 = x(b), y = 120, dir = x2 > x1 ? 1 : -1;
+      var x1 = x(a), x2 = x(b), y = 60, dir = x2 > x1 ? 1 : -1;
       out += '<path class="hop" d="M' + (x1 + dir * bw / 2) + ' ' + y + ' L' + (x2 - dir * (bw / 2 + 6)) + ' ' + y + '" marker-end="url(#arrow)"/>';
-    }
-    if ((end === 'x' || end === '?') && lit.length) {
-      var li = ids.indexOf(lit[lit.length - 1]);
-      if (li >= 0) {
-        var sx = x(li) + bw / 2 + 10;
-        out += end === 'x'
-          ? '<g class="stop"><line x1="' + sx + '" y1="102" x2="' + (sx + 36) + '" y2="138"/><line x1="' + (sx + 36) + '" y1="102" x2="' + sx + '" y2="138"/>'
-            + '<text x="' + (sx + 18) + '" y="164">stops</text></g>'
-          : '<g class="unknown-stop"><path d="M' + sx + ' 120 L' + (sx + 60) + ' 120"/><text x="' + (sx + 30) + '" y="104">?</text>'
-            + '<text x="' + (sx + 30) + '" y="164">stops; where is not proven</text></g>';
-      }
     }
     ids.forEach(function (id, k) {
       var a = CD.actors[id] || { label: id, role: '' }, on = lit.indexOf(id) >= 0, who = st && st.who === id;
       out += '<g class="actor ' + esc(a.kind || '') + (on ? ' on' : '') + (who ? ' who' : '') + '">'
-        + '<rect x="' + (x(k) - bw / 2) + '" y="76" width="' + bw + '" height="88" rx="10"/>'
-        + '<text class="a-label" x="' + x(k) + '" y="116">' + esc(a.label) + '</text>'
-        + '<text class="a-role" x="' + x(k) + '" y="142">' + esc(shorten(a.role, Math.floor(bw / 7.4))) + '</text></g>';
+        + '<rect x="' + (x(k) - bw / 2) + '" y="16" width="' + bw + '" height="88" rx="10"/>'
+        + '<text class="a-label" x="' + x(k) + '" y="56">' + esc(a.label) + '</text>'
+        + '<text class="a-role" x="' + x(k) + '" y="82">' + esc(shorten(a.role, Math.floor(bw / 7.4))) + '</text></g>';
     });
+    // the stop sits in the gap after the last actor reached; its words go below, centred on that gap
+    if ((end === 'x' || end === '?') && lit.length) {
+      var li = ids.indexOf(lit[lit.length - 1]);
+      if (li >= 0) {
+        var gx = x(li) + gap / 2, r = Math.min(12, (gap - bw) / 2 - 3);
+        out += end === 'x'
+          ? '<g class="stop"><line x1="' + (gx - r) + '" y1="' + (60 - r) + '" x2="' + (gx + r) + '" y2="' + (60 + r) + '"/>'
+            + '<line x1="' + (gx + r) + '" y1="' + (60 - r) + '" x2="' + (gx - r) + '" y2="' + (60 + r) + '"/>'
+            + '<text x="' + gx + '" y="134">stops here</text></g>'
+          : '<g class="unknown-stop"><text class="q" x="' + gx + '" y="70">?</text>'
+            + '<text x="' + gx + '" y="134">stops; where is not proven</text></g>';
+      }
+    }
+    if (st && st.back) {
+      var bi = ids.indexOf(st.back.at);
+      if (bi >= 0) out += '<g class="stop"><line x1="' + (x(bi) - 10) + '" y1="108" x2="' + (x(bi) + 10) + '" y2="124"/>'
+        + '<line x1="' + (x(bi) + 10) + '" y1="108" x2="' + (x(bi) - 10) + '" y2="124"/>'
+        + '<text x="' + x(bi) + '" y="144">' + esc(st.back.text) + '</text></g>';
+    }
     out += '<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
-      + '<path d="M0 0 L10 5 L0 10 z" class="arrowhead"/></marker></defs></svg>';
+      + '<path d="M0 0 L10 5 L0 10 z" class="arrowhead"/></marker></defs></svg>'
+      + '<p class="path-text">' + esc(pathText(st)) + '</p>';
     return out;
   }
   function shorten(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; }

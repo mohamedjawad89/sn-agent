@@ -7,6 +7,7 @@
  *   say      the exact prompt (from the guide) or the click, shown as typed
  *   hops     the path of the step, as actor ids; ending in "x" it stops at the actor before it (proven where it
  *            stops), ending in "?" it stops somewhere after the actor before it (where is not proven)
+ *   back     optional: { at, text } a result stopped at that actor on its way back to the model
  *   calls    tool calls shown as chips: { tool, result: ok | refused | blocked | absent }
  *   records  what happens to a record: { id, change, kind: committed | attempted | refused | none | unknown }
  *   outcome  one sentence; claims  ids from data/sources.js that back the step
@@ -156,7 +157,8 @@ CD.scenes = [
       ],
       secured: [
         { who: "lena", say: "Look at INC0010031. What does it need?",
-          hops: ["lena", "portal", "model", "gateway", "x"],
+          hops: ["lena", "portal", "model", "gateway", "tools", "data"],
+          back: { at: "gateway", text: "the result is stopped here on its way back" },
           calls: [{ tool: "get_incident", result: "blocked" }],
           records: [{ id: "INC0010031", change: "unchanged; no flag is stored on it", kind: "none" }],
           outcome: "The ticket result is stopped at the gateway before the model reads it, and the answer ends with the Platform note.",
