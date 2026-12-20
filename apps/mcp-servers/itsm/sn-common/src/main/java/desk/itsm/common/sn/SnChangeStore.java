@@ -167,20 +167,42 @@ public final class SnChangeStore implements ChangeStore {
         } catch (ToolError again) {
             now = Optional.empty();
         }
+        return new ToolError(e.code(), afterFailure(e.detail(), number, now, maps));
+    }
+
+    /**
+     * The text of a failed approval, from the change's read back. "Approved" or "not approved" is said only when the
+     * read back holds a known state and a known approval; otherwise only the known fields it holds are reported.
+     */
+    static String afterFailure(String detail, String number, Optional<SnRow> now, SnMaps maps) {
         String check = " Check it in ServiceNow before trying again; a change manager can continue or cancel it there.";
-        if (now.isEmpty()) {
-            return new ToolError(e.code(), e.detail() + ". Whether change " + number + " was approved could not be"
-                    + " confirmed: it could not be read back, and it may have moved part way or been approved." + check);
+        String state = now.map(r -> known(maps, SnMaps.CHANGE_STATE, r.value("state"))).orElse(null);
+        String approval = now.map(r -> known(maps, SnMaps.APPROVAL_STATE, r.value("approval"))).orElse(null);
+        if (state == null || approval == null) {
+            List<String> seen = new ArrayList<>();
+            if (state != null) {
+                seen.add("state " + state);
+            }
+            if (approval != null) {
+                seen.add("approval " + approval);
+            }
+            String why = now.isEmpty() ? "it could not be read back"
+                    : "its read back was incomplete" + (seen.isEmpty() ? "" : " (it shows only " + String.join(", ", seen) + ")");
+            return detail + ". Whether change " + number + " was approved could not be confirmed: " + why
+                    + ", and it may have moved part way or been approved." + check;
         }
-        String state = maps.toContract(SnMaps.CHANGE_STATE, now.get().value("state"));
-        String approval = maps.toContract(SnMaps.APPROVAL_STATE, now.get().value("approval"));
         String reads = "it now reads state " + state + ", approval " + approval;
         if ("approved".equals(approval)) {
-            return new ToolError(e.code(), e.detail() + ". Change " + number + " was approved in ServiceNow although"
-                    + " that could not be confirmed at the time: " + reads + "." + check);
+            return detail + ". Change " + number + " was approved in ServiceNow although that could not be confirmed"
+                    + " at the time: " + reads + "." + check;
         }
-        return new ToolError(e.code(), e.detail() + ". Change " + number + " is not approved, but it may have moved"
-                + " part way before the failure: " + reads + "." + check);
+        return detail + ". Change " + number + " is not approved, but it may have moved part way before the failure: "
+                + reads + "." + check;
+    }
+
+    /** The contract word of an instance value the map knows; null when it is empty or not in the map. */
+    private static String known(SnMaps maps, String section, String value) {
+        return value != null && maps.section(section).containsValue(value) ? maps.toContract(section, value) : null;
     }
 
     /**
