@@ -16,7 +16,7 @@ The right pane has six tabs, and a seventh, *ServiceNow*, when the secured desk 
 |Tab |What it shows
 
 |*Terminal*
-|A shell inside the Showroom with `oc`, `bash`, `curl`, `jq`, `git` and `python3`, opened in a checkout of the demo repository (branch `demo/brightline`). It has no cluster rights of its own: sign in with `oc login` first (see _Operator shell_ below).
+|A shell inside the Showroom with `oc`, `bash`, `curl`, `jq`, `git` and `python3`, opened in a checkout of the demo repository (branch `development`). It has no cluster rights of its own: sign in with `oc login` first (see _Operator shell_ below).
 
 |*Service desk unsecured*
 |The MSG service desk portal with a shared assistant identity. No role checks, no audit. link:{portal_free_url}[Open in a new tab,window=_blank]
@@ -50,7 +50,7 @@ From then on, run the guide's commands there: `scripts/itsm-identities.sh all`, 
 
 * The sign-in lasts until the Showroom pod restarts: its home folder is not kept, so after a restart sign in again. A new Terminal session in the same pod keeps it.
 * Anyone who can open this Showroom can use that shell while you are signed in. Run `oc logout` at the end of the session.
-* The checkout is fetched from `demo/brightline` when a session opens; it has no install values.
+* The checkout is fetched from `development` when a session opens; it has no install values.
 
 So the ServiceNow steps run from your own workstation, in a checkout of the demo repository with its install values: `scripts/itsm-reset.sh --servicenow`, `scripts/itsm-seed.sh --verify` and the secured write smoke (`ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`). The instance's admin script runs in the ServiceNow browser tab.
 

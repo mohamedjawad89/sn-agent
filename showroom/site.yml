@@ -11,7 +11,7 @@ content:
     # install.sh (gitops/platform/showroom/sitecfg-configmap.yaml); this file serves local and CI builds.
     - url: https://github.com/mohamedjawad89/sn-agent.git
       start_path: showroom/content
-      branches: demo/brightline
+      branches: development
 
 ui:
   bundle:

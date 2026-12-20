@@ -4,13 +4,13 @@
 # outside the pipeline), and verify-conforma checks that signature. The claims evaluation gate then fails on the
 # desk prompt, so promote is skipped: scripts/itsm-promote-bypass.sh <run> releases the signed digest instead.
 # Usage: scripts/itsm-release.sh [--git-url URL] [--revision REV] [--wait]
-#   defaults: --git-url = this checkout's origin, --revision = demo/brightline
+#   defaults: --git-url = this checkout's origin, --revision = development
 #   --wait   waits for build-container and verify-conforma and prints the digest and the signature verdict
 # One run takes about 20-30 min (unverified on this cluster). Every run gets its own name; nothing is deleted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NS=parasol-build
-GIT_URL="$(git remote get-url origin 2>/dev/null || true)" REV=demo/brightline WAIT=0
+GIT_URL="$(git remote get-url origin 2>/dev/null || true)" REV=development WAIT=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --git-url) GIT_URL="$2"; shift 2;;

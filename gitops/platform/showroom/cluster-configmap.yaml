@@ -11,5 +11,5 @@ metadata:
 data:
   domain: CLUSTER_DOMAIN
   repo: https://github.com/mohamedjawad89/sn-agent.git
-  revision: demo/brightline
+  revision: development
   servicenow_url: ""
