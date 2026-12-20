@@ -88,6 +88,7 @@ class SnChangeApprovalTest {
                 SnMock.CLIENT_SECRET, Optional.empty()).withChangeGroup(null)), Clock.systemUTC());
         Change c = none.create(rollback());
         assertEquals("", row(c.number()).path("assignment_group").asText(""));
+        assertTrue(none.approvalPrerequisiteWarning(c).orElseThrow().contains("no assignment group is configured"));
     }
 
     @Test
@@ -97,6 +98,9 @@ class SnChangeApprovalTest {
         Change c = other.create(rollback());
         assertEquals("new", c.state());
         assertEquals("", row(c.number()).path("assignment_group").asText(""));
+        String w = other.approvalPrerequisiteWarning(c).orElseThrow();
+        assertTrue(w.contains("'No Such Group' was not found") && w.contains("may refuse to approve"), w);
+        assertTrue(changes.approvalPrerequisiteWarning(changes.create(rollback())).isEmpty());
     }
 
     @Test

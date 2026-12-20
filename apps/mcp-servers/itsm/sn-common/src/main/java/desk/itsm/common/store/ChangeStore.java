@@ -31,6 +31,14 @@ public interface ChangeStore {
     /** Creates a change in state {@code new}, approval {@code requested}, with the next number. */
     Change create(NewChange change);
 
+    /**
+     * A warning for the caller when a new change lacks something its approval will need (on ServiceNow: the
+     * assignment group); empty when nothing is missing.
+     */
+    default Optional<String> approvalPrerequisiteWarning(Change created) {
+        return Optional.empty();
+    }
+
     /** Sets state and approval. Empty if the number is unknown. */
     Optional<Change> updateState(String number, String state, String approval);
 

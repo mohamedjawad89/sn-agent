@@ -115,6 +115,7 @@ public class ChangeTools {
             out.put("sys_id", c.sysId());
             out.put("state", c.state());
             out.put("approval", c.approval());
+            store.approvalPrerequisiteWarning(c).ifPresent(w -> out.put("warning", w));
             return out;
         });
     }

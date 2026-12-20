@@ -116,7 +116,7 @@ What you should see: one `get_ci_relationships` chip for package-tracking. The a
 Not run by us: the secured side is tested by the presenter on the instance.
 +
 What you should see: a green message "<change number> approved by omar", and the change leaves the list of changes that wait for approval. The change's work note names omar.
-The approval moves the new change along the instance's change model one step at a time (to Authorize, then Scheduled); the change already carries the assignment group the model needs.
+The approval moves the new change along the instance's change model one step at a time (to Authorize, then Scheduled). The instance needs an assignment group on the change before Scheduled. The tool servers set it when the group `Change Management` (or the group named in `SN_CHANGE_GROUP`) exists on the instance; when it does not, lena's create answer carries a warning that the change has no assignment group.
 
 . Return to lena's window. Select *Open the assistant* and type the following prompt and press Enter:
 +
@@ -147,6 +147,7 @@ What you should see: the assistant calls `start_change_implementation`. The chan
 
 * Lena's *Approve* does not show a red chip: run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm the secured servers are healthy and the gateway is enforcing roles.
 * Omar's *Approve* shows no green message: confirm omar is signed in with the right account. Run `scripts/itsm-identities.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm his account and roles are present, then try again.
+* Omar's *Approve* is refused with a message that a field the instance requires is missing, or that the change model does not allow the step: the change has no assignment group, or the instance's change model differs. The message says which state the change reads now; the steps before the refusal stay done. Open the change in ServiceNow, set the assignment group (or move it to Authorize), then approve again. Before the next run, create the group `Change Management` on the instance or set `SN_CHANGE_GROUP` to an existing group.
 * The service map from `get_ci_relationships` is empty or missing: look at the chip's arguments. The name must be `package-tracking`; if the assistant passed the change number, send the step's prompt again. On the secured side the map is read from the ServiceNow instance, so a restart of the tool servers does not change it.
 * The second window asks for a sign-in page that does not load inside the tab: open the secured portal URL directly in a new browser tab outside the Showroom, sign in as omar there, then return.
 

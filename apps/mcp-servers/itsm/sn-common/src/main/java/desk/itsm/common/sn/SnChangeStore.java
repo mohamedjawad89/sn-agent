@@ -209,6 +209,20 @@ public final class SnChangeStore implements ChangeStore {
         }
     }
 
+    @Override
+    public Optional<String> approvalPrerequisiteWarning(Change created) {
+        Optional<String> group = client.get(TABLE, created.sysId(), "assignment_group")
+                .map(r -> r.value("assignment_group")).filter(g -> g != null && !g.isBlank());
+        if (group.isPresent()) {
+            return Optional.empty();
+        }
+        String why = client.settings().changeGroup()
+                .map(g -> "the assignment group '" + g + "' was not found in ServiceNow")
+                .orElse("no assignment group is configured");
+        return Optional.of("Change " + created.number() + " has no assignment group (" + why + "). The instance may "
+                + "refuse to approve it until a change manager sets one in ServiceNow.");
+    }
+
     /** sys_id of the configured assignment group; empty (and logged) when it is not set or not found. */
     private Optional<String> assignmentGroup() {
         Optional<String> name = client.settings().changeGroup();
