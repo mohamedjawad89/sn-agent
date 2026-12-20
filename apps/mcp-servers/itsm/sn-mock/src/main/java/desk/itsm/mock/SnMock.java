@@ -106,6 +106,8 @@ public final class SnMock implements AutoCloseable {
     private long delayNext;
     private boolean rejectBearer;
     private boolean noDelete;
+    private String faultMessage;
+    private String faultDetail;
     /** On: an incident cannot be created in an end state (resolved, closed, cancelled), as on instances that refuse it. */
     private boolean openFirst;
     /**
@@ -168,6 +170,8 @@ public final class SnMock implements AutoCloseable {
         delayNext = 0;
         rejectBearer = false;
         noDelete = false;
+        faultMessage = null;
+        faultDetail = null;
         openFirst = false;
         instanceLike = false;
         instanceCounters.clear();
@@ -183,6 +187,12 @@ public final class SnMock implements AutoCloseable {
         ObjectNode g = JSON.createObjectNode();
         g.put("name", CHANGE_GROUP);
         insert("sys_user_group", g);
+    }
+
+    /** The error body of the next fault: error.message and error.detail (for refusal-text tests). */
+    public synchronized void faultText(String message, String detail) {
+        faultMessage = message;
+        faultDetail = detail;
     }
 
     public synchronized void failNext(String table, int status) {
@@ -349,6 +359,8 @@ public final class SnMock implements AutoCloseable {
                 table = "cmdb_ci";
             }
             Integer fault;
+            String fMessage;
+            String fDetail;
             synchronized (this) {
                 String mk = method + " " + table;
                 if (failAfter.getOrDefault(mk, 0) > 0 && failNext.containsKey(mk)) {
@@ -361,9 +373,20 @@ public final class SnMock implements AutoCloseable {
                 if (fault == null) {
                     fault = failNext.remove(table);
                 }
+                fMessage = fault == null ? null : faultMessage;
+                fDetail = fault == null ? null : faultDetail;
+                if (fault != null) {
+                    faultMessage = null;
+                    faultDetail = null;
+                }
             }
             if (fault != null) {
-                send(ex, fault, error(fault == 403 ? "Operation Failed: insufficient rights" : "Mock fault " + fault));
+                ObjectNode e = error(fMessage != null ? fMessage
+                        : fault == 403 ? "Operation Failed: insufficient rights" : "Mock fault " + fault);
+                if (fDetail != null) {
+                    ((ObjectNode) e.get("error")).put("detail", fDetail);
+                }
+                send(ex, fault, e);
                 return;
             }
             Map<String, String> q = params(ex.getRequestURI().getRawQuery());

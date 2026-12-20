@@ -25,9 +25,10 @@ import desk.itsm.common.store.ChangeStore;
  * <p>
  * A new change gets the assignment group {@code SN_CHANGE_GROUP} (default "Change Management"), because the
  * instance's change model makes it mandatory before Scheduled. Approval moves a change along the model one step
- * at a time, never jumping: from New to Authorize (the emergency model), or through Assess when the instance refuses
- * that step (the normal model), then to Scheduled. A refused step fails the write with SN_FORBIDDEN; the reason
- * ServiceNow gave is logged by {@link SnClient}.
+ * at a time, never jumping: New to Authorize (the emergency model), or, when ServiceNow names that refusal as a
+ * change-model one, an attempt through Assess (the normal model); then Scheduled. Each step is read back. A refusal
+ * part way fails with SN_FORBIDDEN and tells the person the change may have moved, with the state it reads now; the
+ * reason ServiceNow gave is logged by {@link SnClient}, redacted.
  */
 public final class SnChangeStore implements ChangeStore {
 
@@ -129,11 +130,20 @@ public final class SnChangeStore implements ChangeStore {
         }
         String sysId = guard(row.get(), number);
         if ("scheduled".equals(state)) {
-            stepToAuthorize(sysId, maps.toContract(SnMaps.CHANGE_STATE, row.get().value("state")));
+            try {
+                stepToAuthorize(sysId, number, maps.toContract(SnMaps.CHANGE_STATE, row.get().value("state")));
+                return Optional.of(setState(sysId, number, state, approval, row.get()));
+            } catch (ToolError e) {
+                throw partway(e, sysId, number);
+            }
         }
+        return Optional.of(setState(sysId, number, state, approval, row.get()));
+    }
+
+    private Change setState(String sysId, String number, String state, String approval, SnRow row) {
         var body = client.body();
         body.put("state", state(state));
-        if (!approval(approval).equals(row.get().value("approval"))) {
+        if (!approval(approval).equals(row.value("approval"))) {
             body.put("approval", approval(approval));
         }
         client.patch(TABLE, sysId, body).orElseThrow(() -> ToolError.notFound("Change " + number));
@@ -142,35 +152,61 @@ public final class SnChangeStore implements ChangeStore {
             throw new ToolError(ToolError.WRITE_NOT_CONFIRMED, "Change " + number + " did not read back as state "
                     + state + ", approval " + approval);
         }
-        return Optional.of(map(back, List.of(), List.of()));
+        return map(back, List.of(), List.of());
     }
 
     /**
-     * Before Scheduled, the change model wants Authorize: New goes to Authorize directly (emergency model), or
-     * through Assess when the instance refuses that step (normal model); Assess goes to Authorize.
+     * An approval stopped part way: the steps before the refusal stay done in ServiceNow (nothing is undone). The
+     * person learns that, the state and approval the change reads now, and what to do.
      */
-    private void stepToAuthorize(String sysId, String current) {
+    private ToolError partway(ToolError e, String sysId, String number) {
+        String now;
+        try {
+            now = client.get(TABLE, sysId, "state,approval")
+                    .map(r -> "it now reads state " + maps.toContract(SnMaps.CHANGE_STATE, r.value("state"))
+                            + ", approval " + maps.toContract(SnMaps.APPROVAL_STATE, r.value("approval")))
+                    .orElse("it could not be read back");
+        } catch (ToolError again) {
+            now = "it could not be read back";
+        }
+        return new ToolError(e.code(), e.detail() + ". Change " + number + " is not approved, but it may have moved"
+                + " part way before the refusal: " + now + ". Check it in ServiceNow before trying again; a change"
+                + " manager can continue or cancel it there.");
+    }
+
+    /**
+     * Before Scheduled, the change model wants Authorize. From New the store first tries New -> Authorize (the
+     * emergency model). Only when ServiceNow names that refusal as a change-model one does it attempt the other path,
+     * New -> Assess -> Authorize (the normal model); any other refusal stops the approval. Assess goes to Authorize.
+     * Each step is read back before the next.
+     */
+    private void stepToAuthorize(String sysId, String number, String current) {
         if ("new".equals(current)) {
             try {
-                step(sysId, "authorize");
+                step(sysId, number, "authorize");
                 return;
             } catch (ToolError e) {
-                if (!ToolError.SN_FORBIDDEN.equals(e.code()) || !e.detail().startsWith("ServiceNow denied access")) {
+                if (!ToolError.SN_FORBIDDEN.equals(e.code()) || !e.detail().startsWith(SnClient.STATE_MODEL_REFUSAL)) {
                     throw e;
                 }
-                LOG.info("change model refused New -> Authorize; stepping through Assess");
+                LOG.info("change model refused New -> Authorize for " + number + "; attempting New -> Assess -> Authorize");
             }
-            step(sysId, "assess");
-            step(sysId, "authorize");
+            step(sysId, number, "assess");
+            step(sysId, number, "authorize");
         } else if ("assess".equals(current)) {
-            step(sysId, "authorize");
+            step(sysId, number, "authorize");
         }
     }
 
-    private void step(String sysId, String state) {
+    private void step(String sysId, String number, String state) {
         var body = client.body();
         body.put("state", state(state));
-        client.patch(TABLE, sysId, body).orElseThrow(() -> ToolError.notFound("Change " + sysId));
+        client.patch(TABLE, sysId, body).orElseThrow(() -> ToolError.notFound("Change " + number));
+        String got = client.get(TABLE, sysId, "state").map(r -> r.value("state")).orElse(null);
+        if (!state(state).equals(got)) {
+            throw new ToolError(ToolError.WRITE_NOT_CONFIRMED, "Change " + number + " did not read back as state "
+                    + state + " after that step (it reads " + (got == null ? "nothing" : maps.toContract(SnMaps.CHANGE_STATE, got)) + ")");
+        }
     }
 
     /** sys_id of the configured assignment group; empty (and logged) when it is not set or not found. */

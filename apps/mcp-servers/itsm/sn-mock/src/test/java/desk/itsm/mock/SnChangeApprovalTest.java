@@ -132,12 +132,8 @@ class SnChangeApprovalTest {
         assertEquals(2, patches() - before);        // New -> Authorize, then Authorize -> Scheduled
     }
 
-    @Test
-    void aMissingGroupIsRefusedAndTheReasonIsLogged() {
-        mock.instanceLike(true);
-        SnChangeStore none = new SnChangeStore(new SnClient(SnSettings.oauth(mock.url(), SnMock.CLIENT_ID,
-                SnMock.CLIENT_SECRET, Optional.empty()).withChangeGroup(null)), Clock.systemUTC());
-        Change c = none.create(rollback());
+    /** Runs the action with every desk.itsm log line captured; returns the lines. */
+    static List<String> logged(Runnable action) {
         List<String> lines = new ArrayList<>();
         Handler capture = new Handler() {
             @Override
@@ -158,16 +154,89 @@ class SnChangeApprovalTest {
         log.setLevel(Level.ALL);
         log.addHandler(capture);
         try {
-            ToolError e = assertThrows(ToolError.class, () -> none.updateState(c.number(), "scheduled", "approved"));
-            assertEquals(ToolError.SN_FORBIDDEN, e.code());
+            action.run();
         } finally {
             log.removeHandler(capture);
             log.setLevel(before);
         }
+        return lines;
+    }
+
+    @Test
+    void aRefusalAfterAuthorizeSaysTheChangeMovedAndLogsTheReason() {
+        mock.instanceLike(true);
+        SnChangeStore none = new SnChangeStore(new SnClient(SnSettings.oauth(mock.url(), SnMock.CLIENT_ID,
+                SnMock.CLIENT_SECRET, Optional.empty()).withChangeGroup(null)), Clock.systemUTC());
+        Change c = none.create(rollback());
+        ToolError[] e = new ToolError[1];
+        List<String> lines = logged(() -> e[0] = assertThrows(ToolError.class,
+                () -> none.updateState(c.number(), "scheduled", "approved")));
+        assertEquals(ToolError.SN_FORBIDDEN, e[0].code());
+        String said = e[0].detail();
+        assertTrue(said.startsWith("ServiceNow refused the update of change_request: a field the instance requires is missing"), said);
+        assertTrue(said.contains("Change " + c.number() + " is not approved, but it may have moved part way"), said);
+        assertTrue(said.contains("it now reads state authorize, approval requested"), said);
+        assertTrue(said.contains("Check it in ServiceNow before trying again"), said);
         assertTrue(lines.stream().anyMatch(l -> l.contains("PATCH change_request: 403 (reason: Operation Failed: "
                 + "Data Policy Exception: The following fields are mandatory: Assignment group)")), lines.toString());
-        assertTrue(lines.stream().anyMatch(l -> l.contains("Check State Transition")), lines.toString());
-        assertFalse(lines.stream().anyMatch(l -> l.contains(SnMock.CLIENT_SECRET + "-")));
-        assertEquals("-3", row(c.number()).path("state").asText());   // stopped at Authorize, not approved
+        assertTrue(lines.stream().anyMatch(l -> l.contains("attempting New -> Assess -> Authorize")), lines.toString());
+        assertEquals("-3", row(c.number()).path("state").asText());   // the steps before the refusal stay done
+    }
+
+    @Test
+    void aRefusalAfterAssessSaysTheChangeMoved() {
+        mock.instanceLike(true);
+        Change c = changes.create(rollback());
+        // PATCH 1 (New -> Authorize) reaches the change model and is refused there, PATCH 2 (Assess) passes,
+        // PATCH 3 (Authorize) is refused by access control
+        mock.failAfter("PATCH", "change_request", 403, 2);
+        ToolError e = assertThrows(ToolError.class, () -> changes.updateState(c.number(), "scheduled", "approved"));
+        assertEquals(ToolError.SN_FORBIDDEN, e.code());
+        assertTrue(e.detail().startsWith("ServiceNow denied access to change_request"), e.detail());
+        assertTrue(e.detail().contains("it now reads state assess, approval requested"), e.detail());
+        assertTrue(e.detail().contains("may have moved part way"), e.detail());
+        assertEquals("-4", row(c.number()).path("state").asText());
+    }
+
+    @Test
+    void anAccessRefusalOfTheFirstStepIsNotTakenForTheChangeModel() {
+        Change c = changes.create(rollback());
+        mock.failNext("PATCH", "change_request", 403);   // "insufficient rights": access control, not the model
+        long before = patches();
+        ToolError e = assertThrows(ToolError.class, () -> changes.updateState(c.number(), "scheduled", "approved"));
+        assertTrue(e.detail().startsWith("ServiceNow denied access to change_request"), e.detail());
+        assertTrue(e.detail().contains("it now reads state new"), e.detail());
+        assertEquals(1, patches() - before);             // no attempt through Assess
+    }
+
+    @Test
+    void anEchoedCredentialNeverReachesTheLog() {
+        String secret = "Invented-Secret-7Qp2-xx";
+        String token = "AbCdEf0123456789GhIjKlMn0987654321";
+        String jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJsZW5hIn0.c2lnbmF0dXJlLXZhbHVl";
+        mock.clientSecret(secret);
+        try {
+            echoedCredential(secret, token, jwt);
+        } finally {
+            mock.clientSecret(SnMock.CLIENT_SECRET);
+        }
+    }
+
+    private void echoedCredential(String secret, String token, String jwt) {
+        SnChangeStore own = new SnChangeStore(new SnClient(SnSettings.oauth(mock.url(), SnMock.CLIENT_ID, secret,
+                Optional.empty())), Clock.systemUTC());
+        Change c = own.create(rollback());
+        mock.faultText("Operation Failed: request had Authorization: Bearer " + token,
+                "client_secret=" + secret + "; password: hunter2pass; id_token " + jwt + "; raw " + secret);
+        mock.failNext("PATCH", "change_request", 403);
+        ToolError[] e = new ToolError[1];
+        List<String> lines = logged(() -> e[0] = assertThrows(ToolError.class,
+                () -> own.updateState(c.number(), "scheduled", "approved")));
+        String all = String.join("\n", lines) + "\n" + e[0].json();
+        for (String leak : List.of(secret, token, jwt, "hunter2pass")) {
+            assertFalse(all.contains(leak), "leaked " + leak + " in: " + all);
+        }
+        assertTrue(lines.stream().anyMatch(l -> l.contains("403 (reason: Operation Failed: request had Authorization")
+                && l.contains("[redacted]")), lines.toString());
     }
 }
