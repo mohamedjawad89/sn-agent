@@ -135,7 +135,7 @@ CD.scenes = [
           outcome: "The reported 200 shows omar's authority passing the gateway. CHG0030014 is a seeded billing change used to show the authorization, not the rollback lena drafted.",
           claims: ["b-seeded-200", "b-ceiling", "b-button", "b-seeded-join", "fx-billing"],
           inset: { title: "Approving the new rollback change instead", status: "unverified",
-            text: "The tool server walks a new change New, Authorize (through Assess if refused), then Scheduled and approved, and reads it back after each step. A failure can leave the change part way; the answer says what it reads and asks for a check before trying again.",
+            text: "The tool server sets the configured assignment group if it finds it; otherwise it creates the change with a warning, and approval may be refused. It walks a new change New, Authorize (through Assess if refused), then Scheduled and approved, and reads it back after each step. A failure can leave the change part way; the answer says what it reads and asks for a check before trying again.",
             example: "If the read back is incomplete the answer claims neither outcome, for example: \"Whether change <number> was approved could not be confirmed: its read back was incomplete (it shows only state scheduled), and it may have moved part way or been approved. Check it in ServiceNow before trying again; a change manager can continue or cancel it there.\"",
             claims: ["b-new-refused", "b-walk", "b-walk-failure", "b-walk-live"] } }
       ]
@@ -167,7 +167,7 @@ CD.scenes = [
           hops: ["lena", "portal", "model", "x"],
           calls: [{ tool: "approve_change", result: "absent" }],
           records: [{ id: "CHG0030014", change: "unchanged", kind: "none" }],
-          outcome: "No approve call: no model is offered the tool. If the model claimed an approval anyway, the answer check would add a Platform note.",
+          outcome: "No approve call: no model is offered the tool. If its pattern check detects an unsupported approval claim in the answer, the portal adds a Platform note; it does not catch every wording.",
           claims: ["c-sec-approve", "b-no-approve", "c-answer-check", "c-broker"] },
         { who: "lena", say: "Send the package-tracking customers a notice about their address.",
           hops: ["lena", "portal", "model", "?"],

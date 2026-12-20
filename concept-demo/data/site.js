@@ -3,7 +3,7 @@ var CD = window.CD = window.CD || {};
 
 CD.site = {
   title: "MSG service desk",
-  lede: "Mission Settled Group (MSG) is a fictional parcel carrier. Its package-tracking service is degraded. "
+  lede: "Mission Settled Group (MSG) is a fictional package carrier. Its package-tracking service is degraded. "
     + "lena, a service desk agent, works the incident with an AI assistant; omar, a change manager, approves changes. "
     + "The same assistant runs twice: once unsecured, once secured.",
   audience: "For service owners and platform and security teams deciding how to govern an AI service desk. About 10 to 15 minutes.",

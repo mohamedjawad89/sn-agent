@@ -7,7 +7,7 @@ var CD = window.CD = window.CD || {};
 
 CD.chainTitle = "One approval followed back";
 CD.chainLede = "omar's approval of CHG0030014, reported as HTTP 200 on 2026-12-15, traced back link by link. "
-  + "Solid joins are proven in code; dotted joins need evidence nobody kept. The separate runs are not stitched into one trace.";
+  + "Solid joins are proven in code; dotted joins need evidence that is not available in the evidence reviewed. The separate runs are not stitched into one trace.";
 
 CD.chain = [
   { id: "decision", title: "Decision",
@@ -17,11 +17,11 @@ CD.chain = [
   { id: "identity", title: "Identity",
     what: "The desk API acts with omar's session; the agent exchanges it for a token naming omar and the agent, and the gateway checks both.",
     example: "caller: user=omar agent=desk-assistant (no token is shown or kept)",
-    gap: "No token from that run was kept, so its exact claims are not known.",
+    gap: "No token from that run is available in the evidence reviewed, so its exact claims are not known.",
     claims: ["k-identity", "b-button"], joinClaims: ["k-identity-aud"] },
   { id: "permission", title: "Permission",
     what: "The gateway allows tool:approve_change for omar, a change manager, through an approved agent whose ceiling includes the tool.",
-    gap: "No gateway decision record was kept and joined to the 200.",
+    gap: "No gateway decision record joined to the 200 is available in the evidence reviewed.",
     claims: ["gw-tool-check", "b-ceiling", "roles", "k-caller"], joinClaims: ["b-seeded-join"] },
   { id: "write", title: "Business write",
     what: "approve_change writes state and approval and reads them back, then adds an approval record and a work note naming omar.",
@@ -35,6 +35,6 @@ CD.chain = [
   { id: "deploy", title: "Deployment",
     what: "The portal image is built by the pipeline, signed, re-checked by the release script and promoted by digest.",
     example: "image: parasol-portal@sha256:<digest> (illustrative)",
-    gap: "Which digest served that request, and its admission event, need deployment evidence that was not kept. Signing does not prove the model is safe.",
+    gap: "Which digest served that request, and its admission event, need deployment evidence that is not available in the evidence reviewed. Signing does not prove the model is safe.",
     claims: ["e-deploy", "k-signing"], joinClaims: ["k-signing-live", "e-deploy-join"] }
 ];

@@ -11,7 +11,7 @@ CD.controls = [
     limit: "Two sources are allowed, one of them a whole namespace. It is not isolation of every workload.",
     claims: ["k-network"] },
   { id: "identity", title: "Person and agent identity",
-    what: "Each turn the agent exchanges the person's session token for one naming both the person and the agent. Without it, no token is sent.",
+    what: "Each turn the agent exchanges the person's session token for one naming both the person and the agent. If the exchange fails, no bearer token is sent. Calls with no signed-in person, such as startup tool discovery, use the agent's own service identity.",
     limit: "The exact audience of the exchanged token in a deployment is not verified. No token content is shown here.",
     claims: ["k-identity", "k-identity-aud", "b-button"] },
   { id: "authz", title: "Tool authorization",
