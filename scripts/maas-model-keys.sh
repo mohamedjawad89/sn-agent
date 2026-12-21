@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Put each per-model key (install contract env, see install.sh) into its OWN cluster Secret, in the
 # namespaces that consume it. Idempotent; key values are never printed or committed.
-# Usage: scripts/maas-model-keys.sh   (with AGENT_/GUARD_/JUDGE_[/LLAMAGUARD_] ENDPOINT+KEY exported)
+# Usage: scripts/maas-model-keys.sh   (with AGENT_/GUARD_/JUDGE_ ENDPOINT+KEY exported)
 set -euo pipefail
 JUDGE_MODEL="${JUDGE_MODEL:-gpt-oss-120b}"
 # Secret name from the judge model id, DNS-1123 (as install.sh derives GUARD_MODEL_NAME); default: maas-key-gpt-oss-120b
@@ -20,9 +20,6 @@ mk() {
   echo "secret $ns/$name applied"
 }
 
-# guard-tier detector models (granite-guardian required; Llama-Guard optional 3rd detector)
-mk parasol-guardian maas-key-guard           "$GUARD_KEY"
-mk parasol-guardian maas-key-llama-guard      "${LLAMAGUARD_KEY:-}"
 # eval judge (JUDGE_MODEL) — pipeline + eval namespaces
 mk parasol-build "$JUDGE_SECRET"              "${JUDGE_KEY:-}"
 mk parasol-eval  "$JUDGE_SECRET"              "${JUDGE_KEY:-}"
