@@ -4,10 +4,14 @@
 # security.opendatahub.io/authorino-tls-bootstrap annotation so the platform creates a TLS EnvoyFilter
 # for it (interim until Connectivity Link supports this natively, CONNLINK-528).
 # apply: annotate both gateways, enable TLS, wait for TLS EnvoyFilters, then test the MCP gateway.
-#        If the MCP gateway does not answer within the deadline, it reverts on its own.
+#        If the MCP gateway does not pass within the deadline, it reverts on its own.
+# The gateway test needs no MCP server and no user. It passes only when the gateway (a) answers initialize, sent as the
+# desk agent itself, with a real MCP result, and (b) refuses the same call without a token. HTTP 200 alone is no pass:
+# it can carry a JSON-RPC error.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 NS=kuadrant-system
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 GW_URL="https://mcp.apps.$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')/mcp"
 
 revert() {
@@ -23,12 +27,39 @@ for e in json.load(sys.stdin)["items"]:
   if "authorino" in s: print("  %s/%s: %s" % (e["metadata"]["namespace"], e["metadata"]["name"], "tls" if ("transport_socket" in s or "UpstreamTlsContext" in s) else "plaintext"))'
 }
 
-gateway_ok() {  # MCP initialize as rebecca via the claims agent: 200 means the gateway's auth path works
-  local t; t=$(scripts/agent-token.sh rebecca) || return 1
-  [ "$(curl -sk -o /dev/null -w '%{http_code}' "$GW_URL" -H "Authorization: Bearer $t" \
-      -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
-      -H 'X-Mcp-Virtualserver: parasol-secured/claims-db' \
-      -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"tls-check","version":"1"}}}')" = 200 ]
+INIT='{"jsonrpc":"2.0","id":4711,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"tls-check","version":"1"}}}'
+initialize() {  # initialize <body file> [curl option ...]: send it, print the HTTP code (000: no answer in time)
+  local body=$1; shift
+  curl -sk --connect-timeout 5 --max-time 15 -o "$body" -w '%{http_code}' "$GW_URL" \
+    -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' "$@" -d "$INIT"
+}
+mcp_result() {  # mcp_result <body file>: does it hold the result of OUR initialize? Plain JSON or an event stream.
+  python3 - "$1" <<'PY'
+import json, sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read().strip()
+found = [text]
+for event in text.replace("\r\n", "\n").split("\n\n"):
+    found.append("\n".join(l[5:].lstrip() for l in event.split("\n") if l.startswith("data:")))
+for part in found:
+    try:
+        m = json.loads(part)
+    except ValueError:
+        continue
+    if isinstance(m, dict) and m.get("id") == 4711 and "error" not in m:
+        r = m.get("result")
+        if isinstance(r, dict) and r.get("protocolVersion"):
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+gateway_ok() {  # the gateway's auth path works: the desk agent gets in, a call without a token does not
+  local t code b="$TMP/body"; : > "$b"
+  t=$(scripts/agent-token.sh --self) || { echo "  no token for the desk agent (realm msg, scripts/agent-token.sh --self)"; return 1; }
+  code=$(initialize "$b" -H "Authorization: Bearer $t")
+  [ "$code" = 200 ] || { echo "  MCP gateway: initialize as the desk agent: http=$code"; return 1; }
+  mcp_result "$b" || { echo "  MCP gateway: initialize as the desk agent: http=200 without an MCP result"; return 1; }
+  code=$(initialize /dev/null)
+  case "$code" in 401|403) ;; *) echo "  MCP gateway: a call without a token was not refused: http=$code"; return 1;; esac
 }
 
 [ "${1:-apply}" = revert ] && { revert; exit 0; }
@@ -47,11 +78,12 @@ oc set env deployment/authorino -n $NS \
   REQUESTS_CA_BUNDLE=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt
 oc rollout status deploy/authorino -n $NS --timeout=180s
 
-echo "== waiting up to 3 min for TLS EnvoyFilters and a working MCP gateway"
+echo "== waiting for TLS EnvoyFilters and a working MCP gateway (12 tries, 5 min at most)"
+start=$SECONDS
 for i in $(seq 1 12); do
   echo "$(date +%T) try $i"; envoyfilters
   if gateway_ok; then echo "== MCP gateway OK with Authorino TLS"; break; fi
-  [ "$i" = 12 ] && { echo "== MCP gateway still failing"; revert; exit 1; }
+  [ "$i" = 12 ] || [ $((SECONDS - start)) -ge 285 ] && { echo "== MCP gateway still failing"; revert; exit 1; }
   sleep 15
 done
 

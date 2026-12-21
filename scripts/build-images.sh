@@ -26,16 +26,5 @@ oc get istag currency-converter:latest -n parasol-build >/dev/null 2>&1 || \
   oc tag parasol-build/currency-converter:1.4.2 parasol-build/currency-converter:latest >/dev/null 2>&1 || true
 oc get istag parasol-portal:unsigned -n parasol-build >/dev/null 2>&1 || \
   oc tag parasol-build/parasol-portal:latest parasol-build/parasol-portal:unsigned || fail=1
-for d in $want; do oc rollout restart "deploy/${d/parasol-portal/portal}" -n parasol-free 2>/dev/null || true; done
-case "$want" in *" parasol-mail "*) oc rollout restart deploy/parasol-mail -n parasol-mail 2>/dev/null || true;; esac
-# parasol-secured: admission resolved each :latest to a digest on the Deployment (Argo ignores that
-# field), so a restart would keep the OLD image; point each workload at the digest just built.
-# policy-docs in parasol-secured belongs to the MCP lifecycle operator (MCPServer): delete its Deployment and the
-# operator recreates it, admission pinning the new :latest digest.
-case "$want" in *" policy-docs "*) oc delete deploy/policy-docs -n parasol-secured --ignore-not-found >/dev/null || true;; esac
-for d in claims-db parasol-agent fraud-check knowledge-base; do
-  case "$want" in *" $d "*) ;; *) continue;; esac
-  ref=$(oc get istag "${d}:latest" -n parasol-build -o jsonpath='{.image.dockerImageReference}' 2>/dev/null) || continue
-  oc set image "deploy/$d" -n parasol-secured "$d=$ref" >/dev/null 2>&1 || true
-done
+case "$want" in *" parasol-portal "*) oc rollout restart deploy/portal -n parasol-free 2>/dev/null || true;; esac
 [ $fail = 0 ] || { echo "a build failed: oc get builds -n parasol-build; re-run scripts/build-images.sh"; exit 1; }

@@ -8,7 +8,6 @@ resources:
   - mlflow-rbac.yaml
   - uwm.yaml
   - prometheusrule.yaml
-  - servicemonitor.yaml
   - podmonitor-portal.yaml
   - kuadrant-monitors.yaml
   - uiplugin.yaml

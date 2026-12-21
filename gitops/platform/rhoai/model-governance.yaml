@@ -13,8 +13,8 @@ metadata:
   name: parasol-model-client
   namespace: parasol-secured
 ---
-# Additive to the env's `guardrails` policy (ingress from the agent only): the proxy is the model endpoint
-# of the portal and the agent, and of the release evaluation's "system" mode (parasol-build). Port 8080 only.
+# Additive to the env's `guardrails` policy (ingress from monitoring only): the proxy is the model endpoint
+# of the portal, and of the release evaluation's "system" mode (parasol-build). Port 8080 only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -28,7 +28,7 @@ spec:
     - from:
         - podSelector:
             matchExpressions:
-              - {key: app, operator: In, values: [portal, parasol-agent]}
+              - {key: app, operator: In, values: [portal]}
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: parasol-build}
         - namespaceSelector:   # the release gate as an EvalHub job (provider parasol-agent-gate)

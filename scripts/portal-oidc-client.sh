@@ -2,7 +2,8 @@
 # Idempotent: create/update the portal's confidential OIDC client in the desk's realm (ITSM_REALM in
 # gitops/envs/secured/itsm-realm.env, scripts/itsm-realm.sh: parasol -> client parasol-portal, msg -> msg-desk-portal)
 # (quarkus-oidc web-app for the portal login), and mirror its secret and realm URL into a k8s Secret in
-# parasol-free and parasol-secured. The client secret is NEVER printed or committed.
+# parasol-free and parasol-secured. The client secret is NEVER printed or committed. In realm msg it also sets the
+# issuer of this cluster's ServiceAccount tokens, which the desk agent signs in with.
 # The portals log in against that realm only: with msg, the Parasol personas cannot log in to the portals.
 # Browser login only (authorization code). The scripts log personas in through the public client
 # parasol-demo-cli (scripts/agent-clients.sh), so direct grants stay off here.
@@ -107,4 +108,21 @@ for NS in parasol-free parasol-secured; do
     --dry-run=client -o yaml | oc apply -f - >/dev/null
   echo "secret $SECRET_NAME applied in $NS"
 done
+
+# Realm msg: identity provider openshift-sa trusts this cluster's ServiceAccount tokens, the desk agent's login (no
+# client secret). The import carries the default issuer; a cluster with its own issuer needs that one. Last, so that a
+# failure here does not keep the portals from starting: without it the agent gets no token and the desk no tools.
+if [ "$REALM" = msg ]; then
+  SA_ISSUER="$(oc get authentication cluster -o jsonpath='{.spec.serviceAccountIssuer}')" \
+    || { echo "cluster ServiceAccount issuer not readable"; exit 1; }
+  SA_ISSUER="${SA_ISSUER:-https://kubernetes.default.svc}"
+  IDP_URL="$KC/admin/realms/msg/identity-provider/instances/openshift-sa"
+  # the provider as it is with the issuer set: a PUT replaces it, so its other settings are sent back
+  idp="$(curl -skf "$IDP_URL" -H "Authorization: Bearer $TOKEN" | jq -c --arg iss "$SA_ISSUER" 'select(.alias=="openshift-sa") | .config.issuer=$iss')" || idp=""
+  [ -n "$idp" ] || { echo "identity provider openshift-sa not readable in realm msg"; exit 1; }
+  code="$(curl -sk -X PUT "$IDP_URL" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d "$idp" -o /dev/null -w '%{http_code}')"
+  [ "$code" = 204 ] || { echo "identity provider openshift-sa issuer FAILED http=$code"; exit 1; }
+  echo "identity provider openshift-sa issuer $SA_ISSUER http=$code"
+fi
 echo "DONE"

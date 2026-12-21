@@ -72,7 +72,7 @@ identities)
     for i in $(seq 1 60); do curl -skf "https://sso.apps.$CLUSTER_DOMAIN/realms/msg" >/dev/null && break
       echo "$(date +%T) waiting for realm msg at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
   fi
-  scripts/portal-oidc-client.sh || warn "portal OIDC client Secret missing; both portals cannot start" "./install.sh --step identities"
+  scripts/portal-oidc-client.sh || warn "portal login or the desk agent's sign-in not complete (the last line above says which)" "./install.sh --step identities"
   scripts/agent-clients.sh || warn "agent identities (parasol-claims-agent / parasol-fraud-agent) not ensured; secured tool calls fail" "./install.sh --step identities"
   ;;
 maas)
