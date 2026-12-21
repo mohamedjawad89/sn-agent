@@ -21,11 +21,3 @@ CD.site = {
   guideOnline: "",
   repoOnline: ""
 };
-
-CD.sections = [
-  { route: "", label: "Overview" },
-  { route: "scenes", label: "Three scenes" },
-  { route: "controls", label: "Controls" },
-  { route: "chain", label: "One approval followed back" },
-  { route: "sources", label: "Sources" }
-];
