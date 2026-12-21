@@ -27,11 +27,15 @@ if (!chrome) { console.error("no Chrome found; set CHROME"); process.exit(2); }
 
 // the routes come from the data, so a new step is walked without editing this file
 const ctx = {}; ctx.window = ctx; vm.createContext(ctx);
-for (const f of ["sources.js", "site.js", "scenes.js", "capabilities.js", "evidence.js"]) vm.runInContext(fs.readFileSync(path.join(dir, "data", f), "utf8"), ctx);
-const routes = ["#/", "#/scenes", "#/controls", "#/chain", "#/sources"];
+for (const f of ["sources.js", "site.js", "scenes.js", "capabilities.js", "evidence.js", "views.js"]) vm.runInContext(fs.readFileSync(path.join(dir, "data", f), "utf8"), ctx);
+const routes = ["#/", "#/scenes", "#/sources"];
+ctx.CD.controls.forEach((_, i) => ["", "/tech", "/map", "/together", "/demo"].forEach(v => routes.push("#/c/" + (i + 1) + v)));
+["", "/chain", "/stops", "/checks"].forEach(v => routes.push("#/evidence" + v));
+ctx.CD.scenes.forEach((sc, i) => ["case", "built", "record"].concat(ctx.CD.sceneViews[sc.id].rule ? ["rule"] : []).forEach(v => routes.push("#/s/" + (i + 1) + "/" + v)));
 ctx.CD.scenes.forEach((sc, i) => ["free", "secured"].forEach(side =>
   (sc.paths[side] || []).forEach((_, k) => routes.push("#/s/" + (i + 1) + "/" + side + "/" + (k + 1)))));
-const legacy = ["#/s/4", "#/s/8", "#/night", "#/kill", "#/c/3", "#/e/chain", "#/nowhere", "#/s/1/bogus"];
+const legacy = ["#/s/4", "#/s/8/play", "#/night", "#/kill", "#/evidence/night", "#/evidence/kill", "#/c/8", "#/c/1/bogus", "#/nowhere", "#/s/1/bogus", "#/s/3/rule"];
+const alias = { "#/controls": "What it adds", "#/chain": "One approval, followed back", "#/showcases": "", "#/s/2": "The case" };
 const sizes = [[1600, 900], [1280, 720], [390, 844]];
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "cd-walk-"));
@@ -80,7 +84,11 @@ async function main() {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   ({ sessionId: sid } = await send("Target.attachToTarget", { targetId, flatten: true }));
   for (const d of ["Runtime.enable", "Log.enable", "Network.enable", "Page.enable"]) await send(d, {}, sid);
-  const evalJs = async expr => (await send("Runtime.evaluate", { expression: expr, returnByValue: true }, sid)).result.value;
+  const evalJs = async expr => {
+    const e = await send("Runtime.evaluate", { expression: expr, returnByValue: true }, sid);
+    if (e.exceptionDetails) problems.push("walk step failed: " + (e.exceptionDetails.exception || {}).description + " in " + expr.slice(0, 120));
+    return e.result.value;
+  };
   const origin = base.startsWith("file:") ? "file:" : new URL(base).origin;
 
   const runs = sizes.map(([w, h]) => [w, h, "dark"]).concat([[1600, 900, "light"], [390, 844, "light"]]);
@@ -96,23 +104,34 @@ async function main() {
       const v = await evalJs(`(function(){var a=document.getElementById('app'),h=a.querySelector('h1');
         var over=document.documentElement.classList.contains('narrow')&&document.documentElement.scrollWidth>window.innerWidth+1;
         var miss=a.querySelectorAll('.badge.missing').length;
-        var off=[].slice.call(document.querySelectorAll('a[href]')).map(function(l){return l.href;})
+        var off=[].slice.call(document.querySelectorAll('a[href]')).map(function(l){return new URL(l.getAttribute('href'),location.href).href;})
           .filter(function(u){return u.indexOf(location.href.split('#')[0])!==0&&u.indexOf(location.origin==='null'?'file:':location.origin)!==0;});
-        return {h1:h?h.textContent:'',over:over,miss:miss,len:a.textContent.length,off:off};})()`);
+        var cut=document.documentElement.classList.contains('fit')?[].slice.call(a.querySelectorAll('h1,.pg,.btn,.tab,.cpill,.card,.board,.callout,.tcard,.claim-item')).filter(function(e){return e.getBoundingClientRect().right>window.innerWidth+1;}).length:0;
+        return {cut:cut,h1:h?h.textContent:'',over:over,miss:miss,len:a.textContent.length,off:off};})()`);
       checks++;
       if (v.off.length) problems.push(w + "x" + h + " " + r + ": links off the page's origin: " + v.off.join(", "));
       checks++;
       if (!v.h1) problems.push(w + "x" + h + scheme + " " + r + ": no heading");
       if (v.over) problems.push(w + "x" + h + " " + r + ": sideways overflow");
+      if (v.cut) problems.push(w + "x" + h + " " + r + ": content wider than the window: " + v.cut);
       if (v.miss) problems.push(w + "x" + h + " " + r + ": " + v.miss + " missing claim badges");
-      if (legacy.includes(r) && !/retired|Nothing here/.test(v.h1) && r !== "#/s/1/bogus") problems.push(r + ": legacy address shows " + v.h1);
-      if (shots && (w === 1600 && scheme === "dark" ? (r.endsWith("/1") || r === "#/s/1/secured/2" || !r.startsWith("#/s/")) : /^#\/(s\/2\/secured\/4|chain|controls|)$/.test(r))) await shot(w, h, scheme + "-" + r);
+      if (legacy.includes(r) && !/retired|Nothing here/.test(v.h1)) problems.push(r + ": legacy address shows " + v.h1);
+      if (shots && (w === 1600 && scheme === "dark" ? (r.endsWith("/1") || r === "#/s/1/secured/2" || !r.startsWith("#/s/")) : /^#\/(s\/2\/secured\/4|evidence\/chain|c\/3|)$/.test(r))) await shot(w, h, scheme + "-" + r);
     }
-    // keyboard focus: Tab reaches the rail, the side switch, the badges and the player, each one visible
+    for (const [r, tab] of Object.entries(alias)) {   // short names still open their screen
+      await evalJs("location.hash = " + JSON.stringify(r)); await sleep(60);
+      const got = await evalJs("(document.querySelector('.tab.is-on')||{textContent:''}).textContent + '|' + document.querySelector('h1').textContent");
+      checks++; if (!got.startsWith(tab + "|") || /retired|Nothing here/.test(got)) problems.push(r + " opens " + got);
+    }
+    // every image and the three fonts load from the folder
+    await evalJs("location.hash = '#/c/1/tech'"); await sleep(120);
+    const media = await evalJs("JSON.stringify([[].slice.call(document.images).filter(function(i){return !i.complete||!i.naturalWidth;}).length, ['Display','Text','Mono'].map(function(f){return document.fonts.check('500 16px \"Red Hat '+f+'\"');})])");
+    checks++; if (media !== "[0,[true,true,true]]") problems.push(w + "x" + h + " images or fonts did not load: " + media);
+    // keyboard focus: Tab reaches the menu, the tabs, the labels and the player, each one visible
     await evalJs("location.hash = '#/s/2/secured/4'"); await sleep(60);
     await evalJs("document.activeElement && document.activeElement.blur(); document.body.focus()");
     const seen = new Set(); let hidden = 0;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 45; i++) {
       await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, sid);
       await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 }, sid);
       const f = await evalJs(`(function(){var e=document.activeElement;if(!e||e===document.body)return null;var r=e.getBoundingClientRect();
@@ -124,7 +143,7 @@ async function main() {
     checks++;
     if (hidden) problems.push(w + "x" + h + " " + scheme + ": " + hidden + " focused elements without a visible focus ring");
     checks++;
-    for (const want of ["btn", "badge"]) if (![...seen].some(t => t.startsWith(want))) problems.push(w + "x" + h + " " + scheme + ": Tab never reached ." + want);
+    for (const want of ["nav-item", "tab", "seg-b", "btn", "badge"]) if (![...seen].some(t => t.startsWith(want))) problems.push(w + "x" + h + " " + scheme + ": Tab never reached ." + want);
     // the player, keyboard and drawer on scene B secured
     await evalJs("location.hash = '#/s/2/secured/1'"); await sleep(60);
     const steps = [];
@@ -143,19 +162,33 @@ async function main() {
     if (!(drawer[0] > 0 && drawer[1] === true)) problems.push(w + "x" + h + " inset sources drawer: " + JSON.stringify(drawer));
     if (shots && scheme === "dark") { await evalJs("document.querySelector('[data-sources=inset]').click()"); await sleep(60); await shot(w, h, "dark-#/s/2/secured/4-drawer"); await evalJs("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); }
     const play = await evalJs(`(function(){location.hash='#/s/1/free/1';return 0;})()`); void play; await sleep(60);
-    await evalJs("document.querySelector('[data-act=play]').click()");
+    await evalJs("document.querySelector('[data-act=auto]').click()");
     let afterPlay = "";
-    for (let t = 0; t < 40 && !/\/2 /.test(afterPlay); t++) { await sleep(200); afterPlay = await evalJs("location.hash + ' ' + document.querySelector('[data-act=play]').textContent"); }
-    await evalJs("document.querySelector('[data-act=play]').click()");
+    for (let t = 0; t < 40 && !/\/2 /.test(afterPlay); t++) { await sleep(200); afterPlay = await evalJs("location.hash + ' ' + document.querySelector('[data-act=auto]').textContent"); }
+    await evalJs("document.querySelector('[data-act=auto]').click()");
     checks++;
     if (afterPlay !== "#/s/1/free/2 Pause") problems.push(w + "x" + h + " play gave " + afterPlay);
     await evalJs("location.hash='#/sources'"); await sleep(60);
-    const filt = await evalJs("document.querySelector('[data-filter=unverified]').click(); document.querySelectorAll('.claim-item').length");
+    const filt = await evalJs("document.querySelector('[data-src=unverified]').click(); document.querySelectorAll('.claim-item').length");
     checks++;
-    if (!(filt > 0)) problems.push(w + "x" + h + " filter shows " + filt);
+    if (filt !== ctx.CD.claims.filter(c => c.status === "unverified").length) problems.push(w + "x" + h + " filter shows " + filt);
+    // the flows of a control, the diagram flip, the chain and Try the rule
+    const flow = await evalJs(`(function(){location.hash='#/c/3/together';return 0;})()`); void flow; await sleep(60);
+    const flowN = await evalJs("document.querySelector('[data-tstep=\"2\"]').dispatchEvent(new MouseEvent('click',{bubbles:true})); document.querySelector('.sq-step-n').textContent + document.querySelectorAll('.sq-cap .badge').length");
+    checks++; if (!/^Step 3 of 6[1-9]/.test(flowN)) problems.push(w + "x" + h + " flow step shows " + flowN);
+    await evalJs("location.hash='#/'"); await sleep(60);
+    const flip = await evalJs("document.querySelector('[data-flip]').click(); var a = !!document.getElementById('pmap'); document.querySelector('[data-flip]').click(); a && !!document.getElementById('ring')");
+    checks++; if (flip !== true) problems.push(w + "x" + h + " the overview diagram does not flip");
+    await evalJs("location.hash='#/evidence/chain'"); await sleep(60);
+    const link = await evalJs("document.querySelector('[data-link=write]').click(); document.querySelector('.chain-detail').textContent");
+    checks++; if (!/not atomic/.test(link)) problems.push(w + "x" + h + " the chain does not show the gap of a link");
+    await evalJs("location.hash='#/s/2/rule'"); await sleep(60);
+    const pick = (k, v) => evalJs(`document.querySelector('[data-rule=${k}][data-val=${v}]').click(); document.querySelector('.verdict').textContent`);
+    const rule = [await pick("tool", "approve_change"), await pick("who", "omar"), await pick("via", "direct"), await pick("via", "assistant"), await pick("who", "lena")];
+    checks++; if (!/403.*lena may not call approve_change/.test(rule[0]) || !/^Allowed/.test(rule[1]) || !/403.*approved agent/.test(rule[2]) || !/^Allowed/.test(rule[3]) || !/403/.test(rule[4])) problems.push(w + "x" + h + " Try the rule gave " + rule.join(" | "));
   }
   await evalJs("location.hash = '#/s/1/free/1'"); await sleep(60);
-  const guide = await evalJs("[].slice.call(document.querySelectorAll('.side-switch a[target=_blank]')).map(function(a){return a.textContent+' '+a.href;}).join(' | ') || (document.querySelector('.guide-ref')||{}).textContent");
+  const guide = await evalJs("[].slice.call(document.querySelectorAll('.sh-caps a[target=_blank]')).map(function(a){return a.textContent+' '+a.href;}).join(' | ') || (document.querySelector('.sh-guide')||{}).textContent");
   console.log("scene A guide link: " + guide);
   const foreign = requests.filter(u => !(u.startsWith(origin) || u.startsWith("data:") || u === "about:blank"));
   checks++;
@@ -181,4 +214,4 @@ function finish(code) {
   setTimeout(done, 5000).unref();
   try { proc.kill(); } catch (e) { done(); }
 }
-main().then(finish, e => { console.error("WALK DID NOT RUN: " + (e && e.message || e)); finish(2); });
+main().then(finish, e => { problems.forEach(p => console.error("PROBLEM " + p)); console.error("WALK DID NOT RUN: " + (e && e.message || e)); finish(2); });

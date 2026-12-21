@@ -58,6 +58,46 @@ for (const sc of CD.scenes || []) {
 }
 for (const c of CD.controls || []) use("control " + c.id, c.claims);
 for (const e of CD.chain || []) { use("chain " + e.id, e.claims); use("chain " + e.id + " join", e.joinClaims); }
+// the texts and diagrams the views add (data/views.js): each names its claims, and fits the scene and control data
+const need = (w, list) => { ok(); if (!list || !list.length) fail(w + ": no claims"); use(w, list); };
+for (const f of CD.situation.people.concat(CD.situation.facts)) need("situation card " + f.title, f.claims);
+const controlIds = new Set(CD.controls.map(c => c.id));
+ok(); if (Object.keys(CD.controlViews).sort().join() !== [...controlIds].sort().join()) fail("controlViews and controls differ");
+for (const a of CD.home.asks) for (const id of a.caps) { ok(); if (!controlIds.has(id)) fail("overview line: unknown control " + id); }
+for (const [id, v] of Object.entries(CD.controlViews)) {
+  v.tech.forEach(t => need("control " + id + " technology " + t.name, t.claims));
+  const actors = new Set(v.flow.actors.map(a => a[0]));
+  v.flow.steps.forEach((s, i) => { const w = "control " + id + " flow step " + (i + 1); need(w, s[4]); for (const a of s.slice(0, 2)) { ok(); if (!actors.has(a)) fail(w + ": unknown actor " + a); } });
+}
+const pillOf = { committed: "Written", refused: "Refused", none: "No change", unknown: "Expected, not seen" };
+for (const sc of CD.scenes) {
+  const v = CD.sceneViews[sc.id], w = "scene view " + sc.id;
+  for (const k of ["summaryClaims", "peopleClaims", "withoutClaims", "withClaims", "pointClaims"]) need(w + " " + k, v[k]);
+  v.messages.forEach(m => need(w + " message", m.claims));
+  v.parts.forEach(p => { ok(); if (!controlIds.has(p.control)) fail(w + ": unknown control " + p.control); });
+  for (const side of ["free", "secured"]) {
+    ok(); if (v.states[side].length !== sc.paths[side].length) fail(w + ": " + side + " has " + v.states[side].length + " record states for " + sc.paths[side].length + " steps");
+    const lines = new Set(v.rows[side].flatMap(r => r[2]));
+    sc.paths[side].forEach((st, i) => {
+      // the pill on the board says what the step's record says, and a called tool has its line on the board
+      const kinds = (st.records || []).map(r => pillOf[r.kind]), pill = v.states[side][i][0];
+      ok(); if (kinds.length ? !kinds.includes(pill) : !/^No /.test(pill)) fail(w + " " + side + " step " + (i + 1) + ": the board says " + pill + ", the record " + (kinds.join(", ") || "nothing"));
+      (st.calls || []).filter(c => c.result === "ok" || c.result === "blocked").forEach(c => { ok(); if (!lines.has(c.tool) && c.tool !== "add_work_note") fail(w + " " + side + ": " + c.tool + " has no line on the board"); });
+    });
+  }
+}
+need("rule", CD.rule.claims);
+const ev = CD.evidenceViews; need("evidence", ev.ledeClaims); need("evidence refusal", ev.refusal.claims);
+ev.sources.forEach(s => need("evidence " + s.name, s.claims)); ev.checks.forEach(c => need("check " + c.level, c.claims));
+for (const e of CD.chain) { ok(); if (!ev.chain[e.id]) fail("chain " + e.id + " has no view"); }
+// Try the rule repeats the realm's grants: a tool is change-managers only exactly when no other desk group holds it
+const realm = fs.readFileSync(path.join(root, "gitops/platform/keycloak/realm-msg-import.yaml"), "utf8");
+const groups = {}; let g = null;
+for (const l of realm.slice(realm.indexOf("    groups:")).split("\n")) { let m; if ((m = /^    - name: (itsm-\S+)/.exec(l))) groups[g = m[1]] = []; else if (g && (m = /^        - tool:(\S+)/.exec(l))) groups[g].push(m[1]); }
+for (const t of Object.keys(CD.rule.what)) {
+  const others = (groups["itsm-readers"] || []).concat(groups["itsm-agents"] || []).includes(t), mgr = (groups["itsm-change-managers"] || []).includes(t);
+  ok(); if (!(others || mgr) || CD.rule.managersOnly.includes(t) !== (mgr && !others)) fail("Try the rule: " + t + " does not match the realm's groups");
+}
 // until the controls and the chain exist (later work), an unused claim is only listed
 const complete = !!(CD.controls && CD.chain);
 for (const id of ids) { if (!used.has(id)) { if (complete) { ok(); fail("claim " + id + " is used nowhere"); } else console.log("not yet used: " + id); } }
@@ -75,5 +115,9 @@ for (const f of ["index.html", "app.js", "styles.css"].concat(fs.readdirSync(pat
   if (u) fail(f + " names a remote address: " + u[0]);
   ok(); if (/@import|url\(\s*['"]?https?:|fetch\(|XMLHttpRequest|navigator\.sendBeacon|new WebSocket/.test(t)) fail(f + " can make a request");
 }
+// the fonts and images the sheet and the code name are in the folder, and the fonts come with their licence
+const css = fs.readFileSync(path.join(dir, "styles.css"), "utf8"), js = fs.readFileSync(path.join(dir, "app.js"), "utf8");
+for (const f of [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1].replace(/['"]/g, "")).concat([...js.matchAll(/img\/[\w.-]+/g)].map(m => m[0]))) { ok(); if (!fs.existsSync(path.join(dir, f))) fail("missing file: " + f); }
+ok(); if (!/SIL Open Font License, Version 1\.1/.test(fs.readFileSync(path.join(dir, "fonts/OFL.txt"), "utf8"))) fail("fonts/OFL.txt is not the font licence");
 console.log((errors ? "FAILED" : "OK") + ": " + checks + " checks, " + errors + " failures, " + CD.claims.length + " claims");
 process.exit(errors ? 1 : 0);
