@@ -1,9 +1,0 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-# The application, environment-neutral. Overlays decide the namespace and the controls around it.
-resources:
-  - claims-db.yaml
-images:
-  - name: claims-db
-    newName: image-registry.openshift-image-registry.svc:5000/parasol-build/claims-db
-    newTag: latest

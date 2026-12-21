@@ -2,8 +2,8 @@
 # and each tool result to NeMo Guardrails (POST <url>/v1/checks) with the config ids of that server and blocks
 # on "blocked" (the result becomes an error "blocked by guardrails"). Wiring, both annotations:
 #   MCPGatewayExtension mcp-gateway-extension:  mcp.kuadrant.io/guardrails-ref: parasol-guardrails
-#   MCPServerRegistration claims-db:            mcp.kuadrant.io/guardrails-config-ids: parasol-tool-results
-# configIDs empty = no global check: only servers that name a config are checked (today claims-db).
+#   MCPServerRegistration sn-incident:          mcp.kuadrant.io/guardrails-config-ids: itsm-ticket-results
+# configIDs empty = no global check: only servers that name a config are checked (today sn-incident).
 # failMode deny: NeMo unreachable, a 5xx or the 8 s check timeout -> the call is refused, never let through.
 # url: plain HTTP to the in-cluster Service (the operator serves HTTPS only behind its token proxy, and the
 # gateway sends no token); a DNS name, as the gateway rejects literal IPs. model: the name NeMo puts in its

@@ -350,9 +350,6 @@ spec:
                 * `tool release_payment denied for rebecca azp=parasol-claims-agent`: the agent asked, the person lacks the role
 
 
-                Record refusals (the tool was allowed, the claim is not assigned to the user): `oc logs -n parasol-secured deploy/claims-db | grep ''CLAIMS ACL denied''`
-
-
                 429s name the user here (portal counter, labels user and agent) and in the ParasolAssistantTokenSpendHigh alert.'
       guardHits:
         kind: Panel

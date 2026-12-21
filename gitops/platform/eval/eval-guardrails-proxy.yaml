@@ -6,9 +6,9 @@
 # Detection is done locally in-process with the same regexes the production proxy sends to the
 # orchestrator detector (the orchestrator call there only exists to populate its metrics); the
 # guardrails DECISION is identical. Applied directly with oc through envsubst '$AGENT_ENDPOINT'
-# (scripts/garak.sh, scripts/eval-goldenset.sh); not Argo-synced,
+# (scripts/garak.sh); not Argo-synced,
 # so it cannot affect the wave-1 app-of-apps. Nothing here is a secret; AGENT_KEY arrives at runtime
-# in Secret maas-eval-key, created by those scripts and never committed.
+# in Secret maas-eval-key, created by that script and never committed.
 apiVersion: v1
 kind: Namespace
 metadata:

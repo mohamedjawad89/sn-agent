@@ -1,5 +1,5 @@
 # Listener "mcps" (server side): may THIS identity call THIS tool on THIS server?
-# The router sets x-mcp-servername (namespaced MCPServerRegistration name, e.g. parasol-secured/claims-db)
+# The router sets x-mcp-servername (namespaced MCPServerRegistration name, e.g. itsm-secured/sn-incident)
 # and x-mcp-toolname; the token's resource_access[<server>].roles must contain "tool:<name>".
 # This is the 403 Rebecca gets on approve_payout, and the reason Marcus does not.
 # And: the call must come THROUGH AN APPROVED AGENT. The token's azp (the Keycloak client that obtained

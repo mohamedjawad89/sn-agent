@@ -9,7 +9,7 @@ cd "$EV/../.."   # commands are shown relative to the repository root (scripts/.
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then B=$'\e[1m' C=$'\e[36m' D=$'\e[2m' R=$'\e[0m'; else B='' C='' D='' R=''; fi
 DOMAIN=$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')
 GW="https://mcp.apps.$DOMAIN/mcp"
-SERVER=parasol-secured/claims-db
+SERVER=itsm-secured/sn-incident   # a desk server: use it with a desk login (itsm_agent_token, itsm-lib.sh)
 
 title() { printf '\n%s== %s%s\n' "$B" "$*" "$R"; }
 note() { printf '%s%s%s\n' "$D" "$*" "$R"; }

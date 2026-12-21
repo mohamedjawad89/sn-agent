@@ -35,9 +35,9 @@ spec:
             - op: replace
               path: /data/ssoUrl
               value: https://sso.apps.${CLUSTER_DOMAIN}
-        # The agents' projected ServiceAccount tokens are client assertions for the parasol realm: their
+        # The portal's projected ServiceAccount token is a client assertion for the parasol realm: its
         # audience must be the realm issuer.
-        - target: {kind: Deployment, name: "^(portal|fraud-check)$"}
+        - target: {kind: Deployment, name: portal}
           patch: |-
             - op: replace
               path: /spec/template/spec/volumes/0/projected/sources/0/serviceAccountToken/audience
