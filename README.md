@@ -175,9 +175,7 @@ Until the evaluation gate is wired (after 17 Dec), the secured portal is promote
 | Folder | What it is |
 |---|---|
 | `apps/parasol-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant built in; the release pipeline builds this portal, and the platform's agent evaluator models this assistant |
-| `apps/parasol-agent` | A separate, headless agent service kept from the upstream demo and still deployed by the environments; the desk assistant runs inside the portal, not here |
 | `apps/mcp-servers/itsm` | The six tool servers: `sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`, `service-health`, `package-ops`, and their shared code `sn-common` |
-| `apps/mcp-servers/*` (others) | Tool servers of the upstream insurance demo, still installed by the platform |
 | `gitops/` | Everything the cluster runs, declared for Argo CD: platform, the unsecured and secured environments, builds |
 | `scripts/` | Install steps, resets, release and evidence scripts |
 

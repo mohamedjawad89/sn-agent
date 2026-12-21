@@ -1,34 +1,6 @@
 apiVersion: image.openshift.io/v1
 kind: ImageStream
-metadata: {name: parasol-agent}
----
-apiVersion: image.openshift.io/v1
-kind: ImageStream
-metadata: {name: claims-db}
----
-apiVersion: image.openshift.io/v1
-kind: ImageStream
-metadata: {name: policy-docs}
----
-apiVersion: image.openshift.io/v1
-kind: ImageStream
 metadata: {name: parasol-portal}
----
-apiVersion: image.openshift.io/v1
-kind: ImageStream
-metadata: {name: fraud-check}
----
-apiVersion: image.openshift.io/v1
-kind: ImageStream
-metadata: {name: knowledge-base}
----
-apiVersion: image.openshift.io/v1
-kind: ImageStream
-metadata: {name: currency-converter}
----
-apiVersion: image.openshift.io/v1
-kind: ImageStream
-metadata: {name: parasol-mail}
 ---
 # Red Hat build of Keycloak + the agent-effective-permissions mapper (scripts/keycloak-agent-image.sh)
 apiVersion: image.openshift.io/v1
