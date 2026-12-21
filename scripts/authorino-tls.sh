@@ -7,7 +7,7 @@
 #        If the MCP gateway does not pass within the deadline, it reverts on its own.
 # The gateway test needs no MCP server and no user. It passes only when the gateway (a) answers initialize, sent as the
 # desk agent itself, with a real MCP result, and (b) refuses the same call without a token. HTTP 200 alone is no pass:
-# it can carry a JSON-RPC error.
+# it can carry a JSON-RPC error. A transfer that did not end by itself in time is no pass either, whatever its HTTP code.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 NS=kuadrant-system
@@ -28,7 +28,7 @@ for e in json.load(sys.stdin)["items"]:
 }
 
 INIT='{"jsonrpc":"2.0","id":4711,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"tls-check","version":"1"}}}'
-initialize() {  # initialize <body file> [curl option ...]: send it, print the HTTP code (000: no answer in time)
+initialize() {  # initialize <body file> [curl option ...]: send it, print the HTTP code. Exit code: that of curl
   local body=$1; shift
   curl -sk --connect-timeout 5 --max-time 15 -o "$body" -w '%{http_code}' "$GW_URL" \
     -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' "$@" -d "$INIT"
@@ -55,10 +55,10 @@ PY
 gateway_ok() {  # the gateway's auth path works: the desk agent gets in, a call without a token does not
   local t code b="$TMP/body"; : > "$b"
   t=$(scripts/agent-token.sh --self) || { echo "  no token for the desk agent (realm msg, scripts/agent-token.sh --self)"; return 1; }
-  code=$(initialize "$b" -H "Authorization: Bearer $t")
+  code=$(initialize "$b" -H "Authorization: Bearer $t") || { echo "  MCP gateway: initialize as the desk agent did not complete: curl exit $?, http=$code"; return 1; }
   [ "$code" = 200 ] || { echo "  MCP gateway: initialize as the desk agent: http=$code"; return 1; }
   mcp_result "$b" || { echo "  MCP gateway: initialize as the desk agent: http=200 without an MCP result"; return 1; }
-  code=$(initialize /dev/null)
+  code=$(initialize /dev/null) || { echo "  MCP gateway: the call without a token did not complete: curl exit $?, http=$code"; return 1; }
   case "$code" in 401|403) ;; *) echo "  MCP gateway: a call without a token was not refused: http=$code"; return 1;; esac
 }
 
@@ -78,7 +78,7 @@ oc set env deployment/authorino -n $NS \
   REQUESTS_CA_BUNDLE=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt
 oc rollout status deploy/authorino -n $NS --timeout=180s
 
-echo "== waiting for TLS EnvoyFilters and a working MCP gateway (12 tries, 5 min at most)"
+echo "== waiting for TLS EnvoyFilters and a working MCP gateway (12 tries, no new one after 5 min)"
 start=$SECONDS
 for i in $(seq 1 12); do
   echo "$(date +%T) try $i"; envoyfilters

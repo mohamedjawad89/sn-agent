@@ -270,7 +270,7 @@ spec:
         spec:
           display:
             name: Gateway rejections by reason
-            description: Authorino evaluator denials (approved-agent / tool-access-check rules), the portal's per-user 429s, Limitador's 429s and claims-db record refusals (parasol_claims_access_denied_total), cumulative
+            description: Authorino evaluator denials (approved-agent / tool-access-check rules), the portal's per-user 429s and Limitador's 429s, cumulative
           plugin:
             kind: Table
             spec:
@@ -300,7 +300,7 @@ spec:
                 spec:
                   query: label_replace(sum(auth_server_evaluator_denied{evaluator_name="approved-agent"}), "reason", "403 not via an approved agent (MCP gateway)", "", "") or label_replace(sum(auth_server_evaluator_denied{evaluator_name="tool-access-check"}),
                     "reason", "403 role does not allow the tool (MCP gateway)", "", "") or label_replace(sum by (user, agent) (parasol_agent_rejections_total{reason="usage_limit"}), "reason", "429 usage
-                    limit (MaaS token budget)", "", "") or label_replace(sum(limited_calls), "reason", "429 all models, all users (Limitador)", "", "") or label_replace(sum by (user, agent) (parasol_claims_access_denied_total), "reason", "denied, claim not assigned to the user (claims-db record access)", "", "")
+                    limit (MaaS token budget)", "", "") or label_replace(sum(limited_calls), "reason", "429 all models, all users (Limitador)", "", "")
                   seriesNameFormat: ''
       rejectSeries:
         kind: Panel
