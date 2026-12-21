@@ -37,7 +37,6 @@ images:
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000                 # placeholder
 replicas:
   - {name: portal, count: 0}   # placeholder; the promote's Application override sets 1
-# Third-party tools run in parasol-secured from their own Application (env-secured-tools, Showcase 8).
 patches:
   # policy-docs comes from the MCPServer (policy-docs-mcpserver.yaml) here; free keeps base's Deployment
   - patch: |-
@@ -113,7 +112,6 @@ configMapGenerator:
       - policyDocsMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp
       - fraudCheckMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp   # V3: fraud-check agent via the one gateway
       - knowledgeBaseMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp   # RAG: knowledge base via the one gateway
-      - currencyConverterMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp   # Showcase 8: onboarded partner-bank tool
       # Service-desk tools (R2): all six through the one gateway; the client's X-Mcp-Virtualserver picks the server
       - snIncidentMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp
       - snChangeMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp

@@ -190,10 +190,9 @@ spec:
       valuesObject:
         keycloakInstance: $KC
         env:$VALS
-  # The release pipeline promotes a release onto these two Applications (images, replicas): a sync keeps the live pin.
+  # The release pipeline promotes a release onto this Application (images, replicas): a sync keeps the live pin.
   ignoreDifferences:
     - {group: argoproj.io, kind: Application, name: env-secured, jsonPointers: [/spec/source/kustomize/images, /spec/source/kustomize/replicas]}
-    - {group: argoproj.io, kind: Application, name: env-secured-tools, jsonPointers: [/spec/source/kustomize/images, /spec/source/kustomize/replicas]}
   # No automated sync: every sync runs every step, so a sync starts only from install.sh.
   syncPolicy:
     syncOptions: [RespectIgnoreDifferences=true]

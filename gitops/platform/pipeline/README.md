@@ -48,7 +48,7 @@ platform still masks it. The comparison uses only the cases both golden-set vers
 `JUDGE_MODEL` (default gpt-oss-120b) on its own key in secret `maas-eval-key` (data keys endpoint, key, model). Below the 0.95 pass-rate gate the gate is `failed` and `promote` is skipped. `verify-conforma` is the Conforma gate (`ec validate image`, policy `eval/ec-policy.rego`): the image
 signature and the SLSA provenance verify against Tekton Chains' keyless identity (Fulcio certificate, Rekor entries),
 the provenance states that the expected pipeline task built the image (`build-container` of
-`parasol-portal-secure-build` for the portal, `build-onboarded-image` of `parasol-tool-onboarding` for vendor tools),
+`parasol-portal-secure-build`),
 and the image is pinned by digest; a violation fails the task and promote is skipped. The SBOM's sha256 is a
 `generate-sbom` result (`SBOM_SHA256`), so it is part of the PipelineRun provenance Chains signs. `promote` pins the released prompt
 (ConfigMap `parasol-secured/agent-prompt-release`: the registered text the gate evaluated and its registry
@@ -72,8 +72,6 @@ the portal at 0 replicas, so nothing is pulled or admitted before the first prom
 * `admission/` — the policy-controller webhook (`policycontroller.yaml`), the key-based
   `clusterimagepolicy.yaml`, and `demo-unsigned-deploy.yaml`. The live policies trust only Tekton Chains' keyless
   identity with its Rekor entry (`gitops/platform/tas/clusterimagepolicy-keyless.yaml`).
-* `onboarding/` — Showcase 8's vendor-image onboarding pipeline; after its checks pass it builds Parasol's image
-  `FROM` the vendor digest (with the check report and labels), which Chains signs like any build.
 
 ## Signing
 
@@ -91,8 +89,7 @@ time proves the signature was made while the certificate was valid.
 ## Admission (parasol-secured)
 
 `ClusterImagePolicy parasol-portal-must-be-signed` requires Tekton Chains' keyless signature (Fulcio certificate for
-its SPIFFE identity, Rekor entry) for any `…/parasol-build/parasol-portal**` image; `parasol-vendor-tools-must-be-onboarded`
-requires the same for `…/currency-converter**`. The webhook enforces on namespaces
+its SPIFFE identity, Rekor entry) for any `…/parasol-build/parasol-portal**` image. The webhook enforces on namespaces
 labelled `policy.rhtas.com/include=true`. `no-match-policy` is set to `allow` on
 `config-policy-controller` so the *other* (not-yet-signed) workloads in `parasol-secured` are
 untouched — only an unsigned **portal** is refused:
@@ -107,7 +104,7 @@ oc label namespace parasol-secured policy.rhtas.com/include=true --overwrite
 `scripts/supply-chain.sh` (run by the install, idempotent) does them: Securesign (Fulcio trusts SPIRE, client ID
 `sigstore`), the static SPIRE entry for Chains, Chains' keyless settings in TektonConfig, ConfigMap
 `parasol-build/tas-trust` (TAS addresses and the signer identity for `verify-conforma`), `no-match-policy=allow`, the
-TrustRoot/ClusterImagePolicies rendered from this cluster's TUF root, Fulcio, Rekor and OIDC issuer
+TrustRoot and ClusterImagePolicy rendered from this cluster's TUF root, Fulcio, Rekor and OIDC issuer
 (`gitops/platform/tas/clusterimagepolicy-keyless.yaml` is the template), and the
 `policy.rhtas.com/include=true` label on `parasol-secured`. `scripts/pipeline-runs.sh` starts the
 release runs (`parasol-portal-release-production` promotes; `parasol-portal-release-candidate-shortened` is

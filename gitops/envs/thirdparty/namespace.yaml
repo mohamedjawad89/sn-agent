@@ -1,6 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: parasol-thirdparty
-  labels:
-    parasol.example/environment: thirdparty
