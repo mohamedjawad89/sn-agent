@@ -35,7 +35,22 @@ spec:
             severity: warning
           annotations:
             summary: "Assistant token spend high for user {{ $labels.user }} via agent {{ $labels.agent }} in {{ $labels.namespace }}"
-            description: "Agent {{ $labels.agent }} on behalf of user {{ $labels.user }} is spending {{ $value | humanize }} tokens/min, far above normal interactive load. Possible runaway loop or denial-of-wallet. Disable the user in the Keycloak admin console (realm parasol, Users, {{ $labels.user }}, Enabled off), or stop the agent by scaling its Deployment in {{ $labels.namespace }} to 0 (oc scale); the traces are in MLflow (workspace parasol-secured, filter by user)."
+            # Two workloads in parasol-secured report these metrics, both with agent="parasol-claims-agent": the service
+            # desk's portal (Deployment portal, realm = ITSM_REALM in ConfigMap itsm-realm) and the older REST agent
+            # (Deployment parasol-agent, realm parasol). Only the pod label tells them apart, so step 1 asks for it.
+            description: >-
+              Agent {{ $labels.agent }} on behalf of user {{ $labels.user }} is spending {{ $value | humanize }} tokens/min,
+              far above normal interactive load, and hit the model usage limit. Possible runaway loop or denial-of-wallet.
+              (1) Find the workload; the agent name is not a Deployment name. Query
+              sum by (pod) (rate(parasol_agent_tokens_total{namespace="{{ $labels.namespace }}",user="{{ $labels.user }}"}[10m])):
+              pods portal-* are the service desk (Deployment portal), pods parasol-agent-* the older REST agent
+              (Deployment parasol-agent).
+              (2) To stop the user, disable them in Keycloak in the realm that workload uses: for portal, the value of
+              ITSM_REALM in ConfigMap itsm-realm in {{ $labels.namespace }}; for parasol-agent, realm parasol. This does not
+              revoke tokens already issued or stop an answer in progress.
+              (3) To stop the workload for all its users, first turn off automated sync on the Argo CD Application
+              env-secured (self-heal undoes a manual scale), then scale that Deployment to 0 with oc scale. Turn sync on again
+              afterwards. The traces are in MLflow (workspace parasol-secured, filter by user).
         - alert: ParasolAssistantToolDenied
           expr: increase(http_server_requests_seconds_count{job=~"parasol.*", status="403"}[5m]) > 3
           for: 0m
