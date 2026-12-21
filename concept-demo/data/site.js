@@ -17,7 +17,6 @@ CD.site = {
 
   /* The hands-on guide pages for each scene, as Antora builds them next to this folder (hosted only). */
   guidePages: { a: "03-scene-a.html", b: "04-scene-b.html", c: "05-scene-c.html", index: "index.html" },
-  /* Online addresses, opened only by a click. Left empty until the public destination is decided. */
-  guideOnline: "",
-  repoOnline: ""
+  /* The source code: the one address outside this folder. A link, opened only by a click; nothing is loaded from it. */
+  repoOnline: "https://github.com/mohamedjawad89/sn-agent"
 };

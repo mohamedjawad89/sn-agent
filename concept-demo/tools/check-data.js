@@ -109,8 +109,12 @@ for (const m of html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)) {
   ok(); if (!fs.existsSync(path.join(dir, m[1]))) fail("index.html loads a missing file: " + m[1]);
   if (m[1].endsWith(".js")) { ok(); try { new vm.Script(fs.readFileSync(path.join(dir, m[1]), "utf8"), { filename: m[1] }); } catch (e) { fail(m[1] + ": " + e.message); } }
 }
+// one link out is allowed: the source code address, once, as the setting repoOnline in data/site.js
+const REPO = "https://github.com/mohamedjawad89/sn-agent", repoLine = 'repoOnline: "' + REPO + '"';
+ok(); if (CD.site.repoOnline !== REPO) fail("repoOnline is " + CD.site.repoOnline + ", not " + REPO);
 for (const f of ["index.html", "app.js", "styles.css"].concat(fs.readdirSync(path.join(dir, "data")).filter(f => f.endsWith(".js")).map(f => "data/" + f))) {
-  ok(); const t = fs.readFileSync(path.join(dir, f), "utf8");
+  ok(); let t = fs.readFileSync(path.join(dir, f), "utf8");
+  if (f === "data/site.js") t = t.replace(repoLine, "");
   const u = /\b(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i.exec(t.replace(/\/\*[\s\S]*?\*\//g, ""));
   if (u) fail(f + " names a remote address: " + u[0]);
   ok(); if (/@import|url\(\s*['"]?https?:|fetch\(|XMLHttpRequest|navigator\.sendBeacon|new WebSocket/.test(t)) fail(f + " can make a request");

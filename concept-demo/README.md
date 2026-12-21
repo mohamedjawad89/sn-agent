@@ -23,7 +23,7 @@ When the folder is served next to the built guide, each scene links to its guide
 
 Those relative links have not been checked against a real Antora build. Check them before the first hosted use.
 
-The online guide and repository addresses in `data/site.js` (`guideOnline`, `repoOnline`) are empty until the public destination is decided; nothing uses them yet.
+"The source code" (top right) is the only link that leaves the folder. Its address is `repoOnline` in `data/site.js`; it opens on a click, and nothing is loaded from it. The guide has no online address yet, so from disk it is not linked.
 
 ## Use it
 
@@ -96,7 +96,7 @@ node concept-demo/tools/test-walk-fail.js
   * every text and diagram step in `data/views.js` names its claims, and the record states match the scene steps;
   * the tools of "Try the rule" match the groups in the realm import;
   * every file `index.html` loads exists and parses, and every font and image is in the folder;
-  * no file contains text that looks like a remote address or a request call.
+  * no file contains text that looks like a remote address or a request call, except the source code address in `data/site.js`, which must be exactly the one the check names.
 
   It checks structure and anchors, not truth. A false sentence with a valid path and line range passes. It does not check that a cited symbol exists, that the cited lines support the sentence, that a run note is genuine, or that `CD.revision` matches the files checked. Its last check is a text search, not an analysis of what the code can request. Each claim still needs a person to read it against its source.
 * `walk.js` needs Node 22 or later and Chrome (set `CHROME` if it is not found). It opens every address and every scene step at 1600 x 900, 1280 x 720 and 390 x 844. It tries the keys, the player, a control flow, the diagram, the chain, Try the rule, the drawer and the filter. It fails on:
@@ -104,7 +104,7 @@ node concept-demo/tools/test-walk-fail.js
   * sideways overflow or content cut at the right edge;
   * a font or an image that does not load;
   * a missing claim;
-  * any request outside the page's origin.
+  * any request outside the page's origin, or any link outside it other than "The source code".
 
   It exits 0 only when the walk ran and found no problem, 1 when it found problems, and 2 with "WALK DID NOT RUN" when Chrome could not start, exited early, or nothing was checked. `node concept-demo/tools/test-walk-fail.js` (Node only) checks that with fake Chrome programs that exit at once, never start, or do not exist.
 

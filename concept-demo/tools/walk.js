@@ -107,9 +107,10 @@ async function main() {
         var off=[].slice.call(document.querySelectorAll('a[href]')).map(function(l){return new URL(l.getAttribute('href'),location.href).href;})
           .filter(function(u){return u.indexOf(location.href.split('#')[0])!==0&&u.indexOf(location.origin==='null'?'file:':location.origin)!==0;});
         var cut=document.documentElement.classList.contains('fit')?[].slice.call(a.querySelectorAll('h1,.pg,.btn,.tab,.cpill,.card,.board,.callout,.tcard,.claim-item')).filter(function(e){return e.getBoundingClientRect().right>window.innerWidth+1;}).length:0;
-        return {cut:cut,h1:h?h.textContent:'',over:over,miss:miss,len:a.textContent.length,off:off};})()`);
+        return {cut:cut,h1:h?h.textContent:'',over:over,miss:miss,len:a.textContent.length,off:off,repo:(document.querySelector('#top-links #repo-link[target=_blank][rel=noopener]')||{}).textContent==='The source code'};})()`);
       checks++;
-      if (v.off.length) problems.push(w + "x" + h + " " + r + ": links off the page's origin: " + v.off.join(", "));
+      // the only link out is the source code address, once, in the top bar
+      if (v.off.join() !== ctx.CD.site.repoOnline || !v.repo) problems.push(w + "x" + h + " " + r + ": links off the page's origin: " + (v.off.join(", ") || "none, the source code link is missing"));
       checks++;
       if (!v.h1) problems.push(w + "x" + h + scheme + " " + r + ": no heading");
       if (v.over) problems.push(w + "x" + h + " " + r + ": sideways overflow");

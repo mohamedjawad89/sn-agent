@@ -126,7 +126,8 @@
       return '<a class="nav-item' + (on ? ' is-on' : '') + '" href="' + i[1] + '"' + (on ? ' aria-current="page"' : '') + '>' + i[2] + '</a>';
     }).join('');
     document.getElementById('top-links').innerHTML = (HOSTED ? '<a href="' + esc(guide()) + '" target="_blank" rel="noopener">The hands-on guide</a>' : '') +
-      '<a class="no-arrow" href="#/sources"' + (state.route === 'sources' ? ' aria-current="page"' : '') + '>The sources</a>';
+      '<a class="no-arrow" href="#/sources"' + (state.route === 'sources' ? ' aria-current="page"' : '') + '>The sources</a>' +
+      '<a id="repo-link" href="' + esc(CD.site.repoOnline) + '" target="_blank" rel="noopener">The source code</a>';
   }
 
   /* ------------------------------------------------------------------ the frame of a screen: a compact head, the views, the pager */
