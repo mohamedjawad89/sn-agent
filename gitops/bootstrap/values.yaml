@@ -19,5 +19,4 @@ steps:
   - {name: supply-chain, hook: PostSync, wave: 4,  deadline: 2700}
   - {name: demo,         hook: PostSync, wave: 5,  deadline: 3600}
   - {name: release,      hook: PostSync, wave: 6,  deadline: 3600}
-  - {name: assistant,    hook: PostSync, wave: 7,  deadline: 1800}
   - {name: status,       hook: PostSync, wave: 8,  deadline: 600}

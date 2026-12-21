@@ -4,7 +4,7 @@
 # Environment: the values ConfigMap install-values (non-secret settings computed by install.sh) and the Secret
 # install-secrets (AGENT_KEY, GUARD_KEY, JUDGE_KEY, ASSISTANT_KEY). A WARN is printed with its re-run command and the
 # step continues (install.sh lists them at the end); only a failed precondition exits 1.
-# Steps, in order: operators secrets keycloak rhoai | images identities maas supply-chain demo release assistant status
+# Steps, in order: operators secrets keycloak rhoai | images identities maas supply-chain demo release status
 set -uo pipefail
 cd "$(dirname "$0")/.."
 STEP="${1:?usage: $0 <step>}"
@@ -27,13 +27,6 @@ secrets)
     oc -n $ns create secret generic maas-credentials --from-literal=GENAI_API_KEY="$AGENT_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
   done
   oc -n parasol-secured delete secret agent-service-identity --ignore-not-found >/dev/null   # retired dev/dev service identity
-  # OpenShell supervisors re-originate TLS: they trust the cluster's service CA (in-cluster MaaS) through this ConfigMap
-  # (key ca.crt, gitops/platform/openshell/values.yaml); the gateway pod waits for it.
-  oc get ns openshell >/dev/null 2>&1 || oc create ns openshell >/dev/null
-  svc_ca=""
-  for i in $(seq 1 30); do   # the service CA ConfigMap appears in a new namespace within seconds
-    svc_ca=$(oc get cm openshift-service-ca.crt -n openshell -o jsonpath='{.data.service-ca\.crt}' 2>/dev/null || true); [ -n "$svc_ca" ] && break; sleep 2; done
-  oc -n openshell create configmap openshell-destination-ca --from-literal=ca.crt="$svc_ca" --dry-run=client -o yaml | oc apply -f - >/dev/null
   scripts/maas-ext-model-secrets.sh   # upstream keys: agent model <- AGENT_KEY, guard <- GUARD_KEY, judge <- JUDGE_KEY, assistant <- ASSISTANT_KEY
   ns=redhat-ai-gateway-infra   # MaaS API database (gitops/platform/rhoai/maas-db.yaml): password generated once, never printed
   if ! oc get secret maas-postgres -n $ns >/dev/null 2>&1; then
@@ -117,20 +110,6 @@ demo)
 release)
   log "First release: the production prompt is promoted onto env-secured, the shortened candidate is blocked by the gate (~20-30 min)"
   scripts/pipeline-runs.sh --wait || warn "production release not promoted; the secured portal stays at 0 replicas" "./install.sh --step release"
-  ;;
-assistant)
-  log "OpenShell gateway (the personal assistants that ran on it are not part of this demo)"
-  # Argo CD keeps the cluster's API list it read before the Agent Sandbox CRDs existed, so the OpenShell chart's preflight
-  # fails (sync Unknown) until the application controller restarts.
-  if [ "$(oc get application platform-openshell-gateway -n openshift-gitops -o jsonpath='{.status.sync.status}')" = Unknown ]; then
-    echo "platform-openshell-gateway does not render (Argo CD's API list predates the Agent Sandbox CRDs): restarting the application controller"
-    oc delete pod openshift-gitops-application-controller-0 -n openshift-gitops >/dev/null
-    oc rollout status sts/openshift-gitops-application-controller -n openshift-gitops --timeout=300s >/dev/null; sleep 30
-    oc annotate application platform-openshell-gateway -n openshift-gitops argocd.argoproj.io/refresh=hard --overwrite >/dev/null
-  fi
-  for i in $(seq 1 60); do oc get statefulset openshell -n openshell >/dev/null 2>&1 && break
-    echo "$(date +%T) waiting for the OpenShell gateway (Argo platform-openshell-gateway) ($i/60)"; sleep 10; done
-  oc rollout status statefulset/openshell -n openshell --timeout=600s >/dev/null 2>&1 || true
   ;;
 status)
   scripts/status.sh || true

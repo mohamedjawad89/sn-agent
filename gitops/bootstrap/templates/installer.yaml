@@ -51,14 +51,10 @@ spec:
       FROM registry.access.redhat.com/ubi9/ubi
       COPY oc /usr/bin/oc
       RUN dnf -y install jq python3-pyyaml gettext git-core tar gzip findutils diffutils procps-ng && dnf clean all \
-       && curl -fsSL --retry 3 -o /tmp/os.tgz \
-          https://github.com/NVIDIA/OpenShell/releases/download/v0.1.7/openshell-x86_64-unknown-linux-musl.tar.gz \
-       && echo "5c1adfcae797eac9b2e8b9280c66c1f75e4e84d9e31ce6938c5b994314ef6098  /tmp/os.tgz" | sha256sum -c - \
-       && tar -xzf /tmp/os.tgz -C /usr/local/bin openshell && rm /tmp/os.tgz \
        && printf '#!/bin/sh\n[ "$1" = build ] && shift\nexec oc kustomize "$@"\n' > /usr/local/bin/kustomize \
        && printf '#!/bin/sh\n[ "$1" = -a ] && shift 2\nexec sha256sum "$@"\n' > /usr/local/bin/shasum \
        && chmod 755 /usr/local/bin/kustomize /usr/local/bin/shasum \
-       && oc version --client && openshell --version && jq --version && python3 -c 'import yaml'
+       && oc version --client && jq --version && python3 -c 'import yaml'
       USER 1001
   strategy: {type: Docker, dockerStrategy: {}}
   output: {to: {kind: ImageStreamTag, name: "installer:latest"}}

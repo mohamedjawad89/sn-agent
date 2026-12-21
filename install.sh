@@ -6,7 +6,7 @@
 # failure or a WARN (a new sync, every step again).
 #   ./install.sh                 install, or re-run every step
 #   ./install.sh --step <name>   re-run one step: operators secrets keycloak rhoai images identities maas supply-chain
-#                                demo release assistant status
+#                                demo release status
 #   ./install.sh --apps          after a commit that changes gitops/bootstrap/apps: re-render only the demo's
 #                                Applications from the root Application (no step runs; promoted image pins are kept)
 # Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The four keys go to the
@@ -206,7 +206,7 @@ else
 fi
 
 echo "==> Watching (every 30 s): Argo CD console https://$(oc get route openshift-gitops-server -n $GNS -o jsonpath='{.spec.host}')/applications/$GNS/parasol"
-STEPS="image operators secrets keycloak rhoai images identities maas supply-chain demo release assistant status"
+STEPS="image operators secrets keycloak rhoai images identities maas supply-chain demo release status"
 last=""
 while :; do
   op="$(oc get application parasol -n $GNS -o jsonpath='{.operation.sync}')"
