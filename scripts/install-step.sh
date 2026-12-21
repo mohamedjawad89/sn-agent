@@ -100,12 +100,8 @@ demo)
   else scripts/seed-demo.sh || warn "demo data incomplete (the lines above name each step)" "./install.sh --step demo"; fi
   scripts/showroom-framing.sh || warn "console framing headers not applied; Showroom console tabs stay blank" "./install.sh --step demo"
   scripts/console-plugins.sh || warn "console plugins not enabled; the PipelineRun graph and the Connectivity Link views will be missing" "./install.sh --step demo"
-  envsubst '$CLUSTER_DOMAIN' < gitops/platform/mcp-catalog/parasol-mcp-catalog.yaml | oc apply -f - >/dev/null \
-    || warn "Parasol MCP servers missing from the OpenShift AI catalog" "./install.sh --step demo"
   envsubst '$CLUSTER_DOMAIN' < gitops/platform/mcp-catalog/gen-ai-mcp-servers.yaml | oc apply -f - >/dev/null \
-    || warn "Parasol MCP gateway missing from Gen AI studio AI asset endpoints" "./install.sh --step demo"
-  oc apply -f gitops/platform/agent-catalog/parasol-agent-catalog.yaml >/dev/null \
-    || warn "Parasol agents missing from the OpenShift AI catalog" "./install.sh --step demo"
+    || warn "MSG MCP gateway missing from Gen AI studio AI asset endpoints" "./install.sh --step demo"
   ;;
 release)
   log "First release: the production prompt is promoted onto env-secured, the shortened candidate is blocked by the gate (~20-30 min)"
