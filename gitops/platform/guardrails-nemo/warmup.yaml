@@ -35,9 +35,6 @@ spec:
                   url = "http://parasol-nemo.parasol-secured.svc.cluster.local/v1/checks"
                   checks = {"parasol-chat": {"role": "user", "content": "What is the status of my claim?"},
                             "parasol-tool-results": {"role": "assistant", "name": "get_claim", "content": "Claim status: UnderReview."},
-                            # empty text: the config loads, no judge call (the judge skips empty text), no review
-                            "parasol-mail-results": {"role": "assistant", "name": "read_message", "content": ""},
-                            "parasol-memory": {"role": "assistant", "content": ""},
                             "itsm-ticket-results": {"role": "assistant", "name": "get_incident", "content": "Incident INC0010001: tracking page shows old status."}}
                   for i in range(6):
                       for cid, msg in checks.items():

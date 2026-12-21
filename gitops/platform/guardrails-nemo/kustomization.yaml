@@ -6,9 +6,6 @@ namespace: parasol-secured
 resources:
   - config-chat.yaml
   - config-tool-results.yaml
-  - config-tool-descriptions.yaml
-  - config-mail-results.yaml
-  - config-memory.yaml
   - config-itsm-results.yaml
   - nemoguardrails.yaml
   - networkpolicy.yaml
@@ -18,15 +15,6 @@ configMapGenerator:
     behavior: merge
     files: [actions.py]
   - name: nemo-parasol-tool-results
-    behavior: merge
-    files: [actions.py]
-  - name: nemo-parasol-tool-descriptions
-    behavior: merge
-    files: [actions.py]
-  - name: nemo-parasol-mail-results
-    behavior: merge
-    files: [actions.py]
-  - name: nemo-parasol-memory
     behavior: merge
     files: [actions.py]
   - name: nemo-itsm-ticket-results
