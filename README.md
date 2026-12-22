@@ -233,26 +233,20 @@ of sync, runs no install step and keeps the promoted image pins. Run it right af
 updates Applications only: a change to the AppProject (`gitops/bootstrap/apps/project.yaml`), to
 `gitops/bootstrap/templates` or `optional`, or a new install setting still needs a full `./install.sh`.
 
-## Desk realm (one setting)
+## Desk realm
 
-The service desk signs in against one Keycloak realm: `parasol` (default) or `msg` (display name MSG Service Desk,
-`gitops/platform/keycloak/realm-msg-import.yaml`). The one setting is the line `ITSM_REALM=` in
+The service desk signs in against Keycloak realm `msg` (display name MSG Service Desk,
+`gitops/platform/keycloak/realm-msg-import.yaml`), named in the line `ITSM_REALM=msg` in
 `gitops/envs/secured/itsm-realm.env`. The secured portal reads it, and so do `scripts/portal-oidc-client.sh`,
 `scripts/itsm-identities.sh`, `scripts/itsm-smoke.sh` and the desk evidence scripts. The MCP gateway accepts
 tokens from both realms. Its approved-agent rule is the one it had before realm `msg`, plus one case: the desk agent
 `msg-desk-agent` is accepted only in a token whose issuer is exactly realm `msg` (a `parasol` token with that `azp`
 is refused). `scripts/test/gateway-approved-agent-test.sh` checks the issuer and `azp` combinations without a cluster.
 
-To flip to `msg`: set `ITSM_REALM=msg`, commit and push to the branch the cluster follows, let Argo CD sync
-`env-secured`, then run `scripts/itsm-realm-apply.sh`. It first saves the portal sign-in Secret of realm `parasol`
-(`parasol-portal-oidc`) as `parasol-portal-oidc-parasol` in `parasol-free` and `parasol-secured`, then sets up realm
-`msg` only (its portal client and the desk users and grants), restarts both portals and waits until both are ready.
-To switch back, do the same with `parasol`: the script then puts the saved Secret back and restarts the portals,
-with no call to Keycloak, so realm `parasol` (its clients, users, passwords and grants) is never changed. Without
-the saved Secret it refuses and changes nothing. It stops with an error, and without `DONE`, if a lookup, a restart
-or a readiness wait fails, and it prints how many seconds the flip took. `scripts/test/itsm-realm-apply-test.sh`
-checks this with a stub `oc`. While the desk uses `msg`, the portals sign in against `msg` only, so the Parasol
-personas cannot sign in to them.
+The desk uses realm `msg`. There is no switch back to `parasol`: the portals no longer carry what that realm
+needs (its audience and its ServiceAccount token), and `scripts/itsm-realm.sh` refuses any other value. The portals sign
+in against `msg` only, so the Parasol personas cannot sign in to them. For a cluster that still runs the desk on
+`parasol`, move it to `msg` with the revision before this change first.
 
 What the desk has on `parasol`: knowledge search works there too. Realm `parasol` holds the desk's search role
 `tool:search_articles` next to its earlier `tool:search_knowledge` (realm-import.yaml; `scripts/itsm-identities.sh

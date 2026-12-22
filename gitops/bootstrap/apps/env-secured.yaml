@@ -19,37 +19,22 @@ spec:
             - op: replace
               path: /data/model
               value: ${AGENT_MODEL}   # same model as the unsecured portal: the controls, not model luck, stop the payout
-            # Keycloak by its in-cluster Service (transport only; tokens keep the public issuer below)
-            - op: replace
-              path: /data/realmUrl
-              value: ${KEYCLOAK_INTERNAL_URL}/realms/parasol
-            - op: replace
-              path: /data/tokenUrl
-              value: ${KEYCLOAK_INTERNAL_URL}/realms/parasol/protocol/openid-connect/token
-            - op: replace
-              path: /data/issuer
-              value: https://sso.apps.${CLUSTER_DOMAIN}/realms/parasol
+            # Keycloak by its in-cluster Service (transport only; tokens keep the public issuer, ssoUrl)
             - op: replace
               path: /data/keycloakUrl
               value: ${KEYCLOAK_INTERNAL_URL}
             - op: replace
               path: /data/ssoUrl
               value: https://sso.apps.${CLUSTER_DOMAIN}
-        # The portal's projected ServiceAccount token is a client assertion for the parasol realm: its
-        # audience must be the realm issuer.
-        - target: {kind: Deployment, name: portal}
-          patch: |-
-            - op: replace
-              path: /spec/template/spec/volumes/0/projected/sources/0/serviceAccountToken/audience
-              value: https://sso.apps.${CLUSTER_DOMAIN}/realms/parasol
-        # The portal's second token, for the desk realm msg (gitops/envs/secured/itsm-realm.env)
+        # The portal's projected ServiceAccount token is a client assertion for realm msg: its audience must be
+        # the realm's issuer. The test stops the sync if volumes/0 is not that token.
         - target: {kind: Deployment, name: portal}
           patch: |-
             - op: test
-              path: /spec/template/spec/volumes/2/name
-              value: agent-token-msg
+              path: /spec/template/spec/volumes/0/name
+              value: agent-token
             - op: replace
-              path: /spec/template/spec/volumes/2/projected/sources/0/serviceAccountToken/audience
+              path: /spec/template/spec/volumes/0/projected/sources/0/serviceAccountToken/audience
               value: https://sso.apps.${CLUSTER_DOMAIN}/realms/msg
         - target: {kind: Route, name: portal}
           patch: |-

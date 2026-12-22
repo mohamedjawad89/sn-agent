@@ -63,17 +63,10 @@ images)
   fi
   ;;
 identities)
-  log "Keycloak realm, portal login client, agent identities"
-  for i in $(seq 1 60); do curl -skf "https://sso.apps.$CLUSTER_DOMAIN/realms/parasol" >/dev/null && break
-    echo "$(date +%T) waiting for realm parasol at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
-  # the desk's realm (gitops/envs/secured/itsm-realm.env): portal-oidc-client.sh makes the portal login there
-  desk_realm="$(sed -n 's/^ITSM_REALM=//p' gitops/envs/secured/itsm-realm.env 2>/dev/null | tail -1 | tr -d '[:space:]')"
-  if [ "$desk_realm" = msg ]; then
-    for i in $(seq 1 60); do curl -skf "https://sso.apps.$CLUSTER_DOMAIN/realms/msg" >/dev/null && break
-      echo "$(date +%T) waiting for realm msg at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
-  fi
+  log "Keycloak realm msg, portal login client, the desk agent's sign-in"
+  for i in $(seq 1 60); do curl -skf "https://sso.apps.$CLUSTER_DOMAIN/realms/msg" >/dev/null && break
+    echo "$(date +%T) waiting for realm msg at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
   scripts/portal-oidc-client.sh || warn "portal login or the desk agent's sign-in not complete (the last line above says which)" "./install.sh --step identities"
-  scripts/agent-clients.sh || warn "agent identities (parasol-claims-agent / parasol-fraud-agent) not ensured; secured tool calls fail" "./install.sh --step identities"
   ;;
 maas)
   log "MaaS: Authorino TLS, tiers, keys"

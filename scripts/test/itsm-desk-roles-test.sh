@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Test (no cluster, no Keycloak, no gateway): the desk's tool roles in both realms.
+# Test (no cluster, no Keycloak, no gateway): the desk's tool roles in realm msg.
 #  1 scripts/itsm-identities.sh roles against a stub Keycloak admin API (curl) and a stub oc: in realm msg it creates
-#    and grants tool:search_articles (and the msg-desk-agent ceiling); in realm parasol it creates and grants
-#    tool:search_articles next to the earlier tool:search_knowledge and adds search_articles to the claims agent's
-#    ceiling, with no DELETE, no package-ops and no other ceiling.
+#    and grants tool:search_articles (and the msg-desk-agent ceiling). Any other realm is refused before any call.
 #  2 scripts/evidence/itsm-permissions.sh against a stub gateway (mcp-list.sh, agent-token.sh) and a stub broker log:
-#    both realms expect get_article + search_articles on sn-knowledge (realm parasol: no package-ops); a gateway that
-#    drops search_articles fails, and so does a broker tool conflict for a desk server.
+#    get_article + search_articles on sn-knowledge; a gateway that drops search_articles fails, and so does a broker
+#    tool conflict for a desk server. Any other realm is refused.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc and curl are never reached.
 # Usage: scripts/test/itsm-desk-roles-test.sh     (needs jq)
 set -euo pipefail
@@ -84,27 +82,19 @@ wrote() { grep -qF -- "$1" "$STATE/writes.log"; }
 not_wrote() { ! grep -qF -- "$1" "$STATE/writes.log"; }
 
 # --- 1 itsm-identities.sh roles --------------------------------------------------------------------------------
-for r in msg parasol; do
+for r in parasol other msg; do
   realm $r; : > "$STATE/writes.log"
   rc=0; out="$(bash "$W/repo/scripts/itsm-identities.sh" roles 2>&1)" || rc=$?
-  cp "$STATE/writes.log" "$STATE/writes.$r.log"
-  check "$r roles: exit 0" [ "$rc" -eq 0 ]
+  if [ $r = msg ]; then check "msg roles: exit 0" [ "$rc" -eq 0 ]
+  else check "$r roles: refused" [ "$rc" -ne 0 ]
+    check "$r roles: nothing written" [ ! -s "$STATE/writes.log" ]
+    check "$r roles: says the realm must be msg" grep -q 'ITSM_REALM must be msg' <<<"$out"; fi
 done
-cp "$STATE/writes.msg.log" "$STATE/writes.log"
 check "msg: creates tool:search_articles on sn-knowledge" wrote 'POST /admin/realms/msg/clients/c-itsm-secured_sn-knowledge/roles {"name":"tool:search_articles"}'
 check "msg: grants itsm-readers search_articles + get_article" wrote 'POST /admin/realms/msg/groups/g-itsm-readers/role-mappings/clients/c-itsm-secured_sn-knowledge [{"id":"r-tool:search_articles","name":"tool:search_articles"},{"id":"r-tool:get_article","name":"tool:get_article"}]'
 check "msg: ceiling of msg-desk-agent gets search_articles" wrote 'POST /admin/realms/msg/clients/c-msg-desk-agent/scope-mappings/clients/c-itsm-secured_sn-knowledge [{"id":"r-tool:search_articles"'
 check "msg: no tool:search_knowledge anywhere" not_wrote 'search_knowledge'
 check "msg: package-ops provisioned" wrote 'c-itsm-secured_package-ops/roles'
-cp "$STATE/writes.parasol.log" "$STATE/writes.log"
-check "parasol: every write goes to realm parasol" bash -c '! grep -v " /admin/realms/parasol/" "$1"' _ "$STATE/writes.log"
-check "parasol: creates tool:search_articles on sn-knowledge" wrote 'POST /admin/realms/parasol/clients/c-itsm-secured_sn-knowledge/roles {"name":"tool:search_articles"}'
-check "parasol: sn-knowledge keeps tool:search_knowledge" wrote 'POST /admin/realms/parasol/clients/c-itsm-secured_sn-knowledge/roles {"name":"tool:search_knowledge"}'
-check "parasol: itsm-readers granted search_knowledge + search_articles + get_article" wrote 'POST /admin/realms/parasol/groups/g-itsm-readers/role-mappings/clients/c-itsm-secured_sn-knowledge [{"id":"r-tool:search_knowledge","name":"tool:search_knowledge"},{"id":"r-tool:search_articles","name":"tool:search_articles"},{"id":"r-tool:get_article","name":"tool:get_article"}]'
-check "parasol: claims agent ceiling gets exactly search_articles on sn-knowledge" wrote 'POST /admin/realms/parasol/clients/c-parasol-claims-agent/scope-mappings/clients/c-itsm-secured_sn-knowledge [{"id":"r-tool:search_articles","name":"tool:search_articles"}]'
-check "parasol: one ceiling write only" [ "$(grep -c scope-mappings "$STATE/writes.log")" = 1 ]
-check "parasol: nothing removed (no DELETE)" not_wrote 'DELETE '
-check "parasol: no package-ops" not_wrote 'package-ops'
 
 # --- 2 itsm-permissions.sh -------------------------------------------------------------------------------------
 gateway() {  # gateway <knowledge tools for both people> [package-ops on|off]
@@ -137,7 +127,6 @@ realm msg; gateway "get_article search_articles"; broker conflict; perms
 check "msg, broker conflict on sn-knowledge: fails" [ "$rc" -ne 0 ]
 check "msg, broker conflict: names the server and tool" grep -q 'FAIL sn-knowledge .*conflict \[search_articles\]' <<<"$out"
 realm parasol; gateway "get_article search_articles" off; broker; perms
-check "parasol, knowledge search and no package-ops: exit 0" [ "$rc" -eq 0 ]
-realm parasol; gateway "get_article" off; broker; perms
-check "parasol, search_articles missing: fails" [ "$rc" -ne 0 ]
+check "parasol: refused" [ "$rc" -ne 0 ]
+check "parasol: says the realm must be msg" grep -q 'ITSM_REALM must be msg' <<<"$out"
 echo "$pass checks passed"

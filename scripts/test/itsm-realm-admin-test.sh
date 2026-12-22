@@ -2,11 +2,11 @@
 # Test (no cluster, no Keycloak): the Showroom Identity tab's sign-in user msg-admin, made by
 # scripts/itsm-identities.sh users against a stub Keycloak admin API (curl) and a stub oc that keep state.
 #  - realm msg: msg-admin is created with one role, realm-management realm-admin, posted to realm msg only; no
-#    group; no write to realm master or parasol; every other write is the same as without msg-admin (the script
+#    group; no write to any other realm; every other write is the same as without msg-admin (the script
 #    before this user, from git, run on the same stubs); the Secret gets key msg-admin (lena and omar kept) and the
 #    password is printed nowhere;
 #  - a re-run creates nothing and does not change the Secret again;
-#  - realm parasol: no msg-admin, no key, the same writes as before.
+#  - any other realm (parasol included): refused before any call, Secret unchanged.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc and curl are never reached.
 # Usage: scripts/test/itsm-realm-admin-test.sh     (needs jq, git)
 set -euo pipefail
@@ -131,7 +131,7 @@ check "msg-admin gets exactly one role: realm-management realm-admin, in realm m
   "$(grep '/users/u-msg-admin/role-mappings' "$S/writes.log")" \
   'POST /admin/realms/msg/users/u-msg-admin/role-mappings/clients/c-realm-management [{"id":"r-realm-admin","name":"realm-admin"}]'
 check "msg-admin joins no group" eq "$(grep -c '/users/u-msg-admin/groups/' "$S/writes.log" || true)" "0"
-check "no write to realm master or parasol" eq "$(grep -vc '^[A-Z]* /admin/realms/msg/' "$S/writes.log" || true)" "0"
+check "no write to any other realm" eq "$(grep -vc '^[A-Z]* /admin/realms/msg/' "$S/writes.log" || true)" "0"
 [ -z "$base" ] || check "every other write is the same as without msg-admin" eq \
   "$(grep -v 'msg-admin' "$S/writes.log")" "$(cat "$W/o-msg/writes.log")"
 check "the output says the key was added and does not print it" eq \
@@ -147,12 +147,13 @@ check "a re-run sets the same password and the same one role again (Keycloak ans
   "$(grep -c 'u-msg-admin/reset-password {"type":"password","value":"len:16"' "$S/writes.log"):$(grep -c 'u-msg-admin/role-mappings/clients/c-realm-management' "$S/writes.log")" "1:1"
 check "a re-run says the user exists" eq "$(grep -c '^user msg-admin exists$' "$S/out")" "1"
 
-echo "--- realm parasol"
-run old parasol "$W/o-par"
-run new parasol "$W/n-par"
-check "realm parasol: no msg-admin, no key added, the same writes as before" eq \
-  "$(grep -c msg-admin "$W/n-par/writes.log" "$W/n-par/oc.log" | awk -F: '{s += $2} END {print s}'):$(jq -c 'keys' "$W/n-par/secret.json")" "0:[\"lena\",\"omar\"]"
-[ -z "$base" ] || check "realm parasol: writes unchanged" eq "$(cat "$W/n-par/writes.log")" "$(cat "$W/o-par/writes.log")"
+echo "--- any other realm"
+for r in parasol other; do
+  rc=0; run new $r "$W/n-$r" || rc=$?
+  check "realm $r: refused before any call, Secret unchanged" eq \
+    "$([ $rc -ne 0 ] && echo refused):$(wc -l < "$W/n-$r/writes.log" | tr -d ' '):$(jq -c 'keys' "$W/n-$r/secret.json")" "refused:0:[\"lena\",\"omar\"]"
+  check "realm $r: says the realm must be msg" grep -q 'ITSM_REALM must be msg' "$W/n-$r/out"
+done
 
 echo "--- an existing key is kept"
 S2="$W/n-key"; mkdir -p "$S2"

@@ -170,15 +170,15 @@ metadata: {name: showroom-terminal-limitador-restart, namespace: kuadrant-system
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-limitador-restart}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
 ---
-# agent-token.sh: mint the agent's short-lived ServiceAccount token, as the
-# agent pod does, to show the token the claims agent gets on the user's behalf. Only these two SAs.
+# agent-token.sh: mint the desk agent's short-lived ServiceAccount token, as the
+# portal's pod does, to show the token the agent gets on the user's behalf. Only this ServiceAccount.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: showroom-terminal-agent-token, namespace: parasol-secured}
 rules:
   - apiGroups: [""]
     resources: [serviceaccounts/token]
-    resourceNames: [claims-agent, fraud-agent]
+    resourceNames: [claims-agent]
     verbs: [create]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

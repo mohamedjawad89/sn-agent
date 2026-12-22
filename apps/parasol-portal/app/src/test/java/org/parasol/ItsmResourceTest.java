@@ -249,30 +249,15 @@ class ItsmResourceTest {
                 "agent", "none", "status", "403").count());
     }
 
-    void realm(String name) {   // ITSM_REALM as the secured portal reads it
-        try {
-            java.lang.reflect.Field f = ItsmResource.class.getDeclaredField("realm");
-            f.setAccessible(true);
-            f.set(api, name);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     @Test
-    void onRealmParasolAPackageToolRefusalSaysPackageToolsAreInRealmMsgOnly() {
+    void aPackageToolRefusalIsTheGatewaysMessageAlone() {
         RuntimeException refusal = new RuntimeException("tool call failed",
                 new RuntimeException("Unexpected status code: 403, body: {\"jsonrpc\":\"2.0\",\"id\":3,\"error\":"
                         + "{\"code\":-32001,\"message\":\"MCP gateway: lena may not call list_customer_notices\"}}"));
         when(packageOps.executeTool(any(ToolExecutionRequest.class))).thenThrow(refusal);
-        realm("parasol");
         Response r = api.notices();
         assertEquals(403, r.getStatus());
-        assertEquals("MCP gateway: lena may not call list_customer_notices Package tools are set up in the MSG realm only; "
-                + "this desk is signed in through realm parasol, where the gateway refuses them.",
-                body(r).get("error").asText());
-        realm("msg");   // in realm msg a refusal is the gateway's message alone
-        assertEquals("MCP gateway: lena may not call list_customer_notices", body(api.notices()).get("error").asText());
+        assertEquals("MCP gateway: lena may not call list_customer_notices", body(r).get("error").asText());
     }
 
     @Test
