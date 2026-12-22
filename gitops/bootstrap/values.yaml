@@ -19,4 +19,5 @@ steps:
   - {name: supply-chain, hook: PostSync, wave: 4,  deadline: 2700}
   - {name: demo,         hook: PostSync, wave: 5,  deadline: 3600}
   - {name: release,      hook: PostSync, wave: 6,  deadline: 3600}
+  - {name: desk-images,  hook: PostSync, wave: 7,  deadline: 8400}   # above the step's own limit of 8,100 s
   - {name: status,       hook: PostSync, wave: 8,  deadline: 600}

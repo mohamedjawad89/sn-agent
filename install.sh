@@ -2,11 +2,12 @@
 # Install the "AI Agents in Production" demo on an OpenShift 4.22 cluster. Needs only `oc`, logged in as a cluster
 # admin. This script starts the install and watches it; Argo CD does the rest: the root Application parasol
 # (gitops/bootstrap) builds the installer image in-cluster, runs each step as a Job (scripts/install-step.sh) and
-# creates the demo's Applications. Expected total: 75-120 min on a bare cluster. Idempotent: run it again after a
+# creates the demo's Applications. Expected total: 75-120 min on a bare cluster, plus the
+# builds of the six desk tool servers. Idempotent: run it again after a
 # failure or a WARN (a new sync, every step again).
 #   ./install.sh                 install, or re-run every step
 #   ./install.sh --step <name>   re-run one step: operators secrets keycloak rhoai images identities maas supply-chain
-#                                demo release status
+#                                demo release desk-images status
 #   ./install.sh --apps          after a commit that changes gitops/bootstrap/apps: re-render only the demo's
 #                                Applications from the root Application (no step runs; promoted image pins are kept)
 # Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The four keys go to the
@@ -56,13 +57,14 @@ done
 [ -z "$missing" ] || { echo "install.sh: missing required settings:$missing (copy install.env.example to install.env and fill it in)" >&2; exit 1; }
 
 job_yaml() {  # $1 step, $2 Job name: the step's Job, as gitops/bootstrap/templates/jobs.yaml renders it
+  local limit=3600; [ "$1" != desk-images ] || limit=8400   # that step's own limit is 8,100 s (scripts/install-step.sh)
   cat <<YAML
 apiVersion: batch/v1
 kind: Job
 metadata: {name: $2, namespace: $NS}
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 3600
+  activeDeadlineSeconds: $limit
   template:
     metadata: {labels: {parasol-install/step: $1}}
     spec:
@@ -205,7 +207,7 @@ else
 fi
 
 echo "==> Watching (every 30 s): Argo CD console https://$(oc get route openshift-gitops-server -n $GNS -o jsonpath='{.spec.host}')/applications/$GNS/parasol"
-STEPS="image operators secrets keycloak rhoai images identities maas supply-chain demo release status"
+STEPS="image operators secrets keycloak rhoai images identities maas supply-chain demo release desk-images status"
 last=""
 while :; do
   op="$(oc get application parasol -n $GNS -o jsonpath='{.operation.sync}')"

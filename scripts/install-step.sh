@@ -4,7 +4,7 @@
 # Environment: the values ConfigMap install-values (non-secret settings computed by install.sh) and the Secret
 # install-secrets (AGENT_KEY, GUARD_KEY, JUDGE_KEY, ASSISTANT_KEY). A WARN is printed with its re-run command and the
 # step continues (install.sh lists them at the end); only a failed precondition exits 1.
-# Steps, in order: operators secrets keycloak rhoai | images identities maas supply-chain demo release status
+# Steps, in order: operators secrets keycloak rhoai | images identities maas supply-chain demo release desk-images status
 set -uo pipefail
 cd "$(dirname "$0")/.."
 STEP="${1:?usage: $0 <step>}"
@@ -99,6 +99,21 @@ demo)
 release)
   log "First release: the production prompt is promoted onto env-secured, the shortened candidate is blocked by the gate (~20-30 min)"
   scripts/pipeline-runs.sh --wait || warn "production release not promoted; the secured portal stays at 0 replicas" "./install.sh --step release"
+  ;;
+desk-images)
+  log "Desk tool servers: build the six images, then roll them out (at worst 2 h 15 min)"
+  if [ "${SKIP_BUILDS:-0}" = 1 ]; then echo "SKIP_BUILDS=1"
+  else
+    # One limit for all of it, below the Job's own (8,400 s, gitops/bootstrap/values.yaml and install.sh): a Job that hits
+    # its limit stops the whole install, this only warns. A step of its own after release: it cannot stop the platform steps.
+    rc=0; timeout -k 30 8100 scripts/itsm-build.sh || rc=$?
+    case $rc in
+      0) ;;
+      3) warn "the desk images are built, but not every tool server is ready (the lines above name them; a server set to ServiceNow needs Secret itsm-servicenow first)" "./install.sh --step desk-images" ;;
+      124|137) warn "the desk images were not finished within 8,100 s" "./install.sh --step desk-images" ;;
+      *) warn "a desk image was not built; the desk's tool servers cannot start" "./install.sh --step desk-images" ;;
+    esac
+  fi
   ;;
 status)
   scripts/status.sh || true

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Build the ITSM tool servers in-cluster from the local source (binary builds, BuildConfigs in
-# gitops/platform/builds), two at a time, then restart them in itsm-free and, once it exists, itsm-secured.
+# gitops/platform/builds), two at a time, then restart them in itsm-free and itsm-secured.
 # Usage: scripts/itsm-build.sh [module ...|all]   modules: sn-incident sn-change sn-knowledge sn-cmdb service-health package-ops
+# Exit: 0 all built and rolled out, 1 a build failed (nothing was restarted), 3 the images are built but a server is not
+# ready or a namespace is not there, 2 wrong arguments. At worst it takes 8,100 s: 900 for the BuildConfigs, three pairs
+# of builds at 1,200, twelve rollouts at 300. The install step desk-images (scripts/install-step.sh) counts on that.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ALL="sn-incident sn-change sn-knowledge sn-cmdb service-health package-ops"
@@ -31,13 +34,13 @@ while [ $# -gt 0 ]; do
 done
 [ $fail = 0 ] || { echo "a build failed: oc get builds -n parasol-build; re-run scripts/itsm-build.sh <module>"; exit 1; }
 
-# Roll the new images out. itsm-secured exists only from R2: an absent namespace is skipped. In a namespace that
-# exists every server must have its Deployment: a missing Deployment, any lookup error (Forbidden, no
+# Roll the new images out. Both namespaces must be there, and in each every server must have its Deployment: a missing
+# namespace or Deployment, any lookup error (Forbidden, no
 # connection), a failed restart or a server that does not become ready fails the run. --ignore-not-found prints
 # nothing for "not found" and still fails on errors.
 for ns in itsm-free itsm-secured; do
   found=$(oc get ns "$ns" --ignore-not-found -o name) || { echo "$ns: lookup FAILED"; fail=1; continue; }
-  [ -n "$found" ] || { echo "$ns: not there, skipped"; continue; }
+  [ -n "$found" ] || { echo "$ns: namespace missing, its servers are not deployed"; fail=1; continue; }
   here=""
   for m in $want; do
     found=$(oc get "deploy/$m" -n "$ns" --ignore-not-found -o name) || { echo "$ns/$m: lookup FAILED"; fail=1; continue; }
@@ -47,4 +50,4 @@ for ns in itsm-free itsm-secured; do
   for m in $here; do oc rollout restart "deploy/$m" -n "$ns" || { echo "restart $ns/$m FAILED"; fail=1; }; done
   for m in $here; do oc rollout status "deploy/$m" -n "$ns" --timeout=300s || { echo "$ns/$m not ready"; fail=1; }; done
 done
-[ $fail = 0 ] || { echo "rollout failed: oc get pods -n itsm-free; the images are built, re-run scripts/itsm-reset.sh free"; exit 1; }
+[ $fail = 0 ] || { echo "the images are built, but not every server runs them (lines above): oc get pods -n itsm-free; oc get pods -n itsm-secured"; exit 3; }

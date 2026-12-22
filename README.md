@@ -225,6 +225,10 @@ cp install.env.example install.env      # git-ignored: it holds your model keys
 rest. Re-running it is safe; `./install.sh --step <name>` re-runs one step. The settings are explained in
 `install.env.example`.
 
+The step `desk-images` builds the six tool servers near the end of the install and rolls them out. If a build fails or a
+server is not ready, the install still finishes and prints a warning with the command to run again. After a change to
+`apps/mcp-servers/itsm`, run `./install.sh --step desk-images`, or `scripts/itsm-build.sh <module>` for one server.
+
 A commit that changes an Application under `gitops/bootstrap/apps` (its patches, its values) needs one more command
 after it is pushed: `./install.sh --apps`. The root Application has no automated sync, so without it the demo's
 Applications keep their old definition while the manifests they deploy are already new (an unreplaced
