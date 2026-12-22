@@ -16,7 +16,7 @@ if [ "${1:-}" = "--revert" ]; then
   echo "showroom framing: header actions removed"; exit 0
 fi
 DOMAIN=$(oc get ingresses.config cluster -o jsonpath='{.spec.domain}')
-SHOWROOM="https://showroom-parasol-showroom.${DOMAIN}"
+SHOWROOM="https://showroom-desk-guide.${DOMAIN}"
 oc patch ingresscontroller default -n openshift-ingress-operator --type=merge -p "$(cat <<JSON
 {"spec":{"httpHeaders":{"actions":{"response":[
   {"name":"X-Frame-Options","action":{"type":"Delete"}},

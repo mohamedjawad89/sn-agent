@@ -36,7 +36,7 @@ terminal only exist in the in-cluster deployment.
 
 == In-cluster deployment
 
-Deployed to the `parasol-showroom` namespace from `gitops/platform/showroom` and wired as
+Deployed to the `desk-guide` namespace from `gitops/platform/showroom` and wired as
 the `platform-showroom` Argo CD Application. An Antora init container clones this
 repository and builds `showroom/site.yml` at pod start (restart the deployment to pick up
 new content); the `quay.io/rhpds/nookbag` cockpit serves it; the RHDP showroom terminal

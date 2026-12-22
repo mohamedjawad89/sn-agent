@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: showroom-terminal
-  namespace: parasol-showroom
+  namespace: desk-guide
 # Each Terminal session starts here: fetch the demo repository and branch this install deploys (REPO_URL,
 # REPO_REVISION from ConfigMap showroom-cluster, the same values the guide is built from) into the home volume, then
 # open bash in it. `oc` uses the pod's ServiceAccount token (showroom-terminal) via in-cluster config.

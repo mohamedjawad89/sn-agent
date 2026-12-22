@@ -7,7 +7,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: showroom-cluster
-  namespace: parasol-showroom
+  namespace: desk-guide
 data:
   domain: CLUSTER_DOMAIN
   repo: https://github.com/mohamedjawad89/sn-agent.git

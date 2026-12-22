@@ -117,7 +117,7 @@ desk-images)
   ;;
 status)
   scripts/status.sh || true
-  echo; echo "Showroom guide: https://showroom-parasol-showroom.apps.$CLUSTER_DOMAIN"
+  echo; echo "Showroom guide: https://showroom-desk-guide.apps.$CLUSTER_DOMAIN"
   ;;
 *) echo "unknown step: $STEP" >&2; exit 2;;
 esac

@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: showroom
-  namespace: parasol-showroom
+  namespace: desk-guide
   labels:
     app: showroom
 spec:
@@ -166,13 +166,13 @@ spec:
             requests: {cpu: 50m, memory: 256Mi}
             limits: {cpu: "1", memory: 1Gi}
         # OpenShift sign-in in front of everything: the Service/Route target this container. Only
-        # signed-in cluster users who can get Services in parasol-showroom reach nginx and the Terminal.
+        # signed-in cluster users who can get Services in desk-guide reach nginx and the Terminal.
         - name: oauth-proxy
           image: image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4
           args:
             - --provider=openshift
             - --openshift-service-account=showroom-terminal
-            - '--openshift-sar={"namespace":"parasol-showroom","resource":"services","verb":"get"}'
+            - '--openshift-sar={"namespace":"desk-guide","resource":"services","verb":"get"}'
             - --http-address=:4180
             - --https-address=
             - --upstream=http://localhost:8081

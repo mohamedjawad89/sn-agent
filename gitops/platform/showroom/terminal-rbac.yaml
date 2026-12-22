@@ -2,12 +2,12 @@
 # token, scoped to what the scripts need (status.sh, reset.sh, the `oc logs` checks). No cluster-admin and no Secret
 # access. pods/exec is granted in mcp-system only, for the tool scanner's check.
 # The Showroom Route sits behind an OpenShift oauth-proxy: only signed-in cluster users who can get
-# Services in parasol-showroom reach the Terminal. Keep it that way before granting anything here.
+# Services in desk-guide reach the Terminal. Keep it that way before granting anything here.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: showroom-terminal
-  namespace: parasol-showroom
+  namespace: desk-guide
   annotations:
     # The oauth-proxy in front of the Showroom uses this ServiceAccount as its OpenShift OAuth client.
     serviceaccounts.openshift.io/oauth-redirectreference.showroom: '{"kind":"OAuthRedirectReference","apiVersion":"v1","reference":{"kind":"Route","name":"showroom"}}'
@@ -16,7 +16,7 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: parasol-showroom-presenter
+  name: desk-guide-presenter
 rules:
   - apiGroups: [""]
     resources: [pods, pods/log, services, endpoints, configmaps, events]
@@ -45,7 +45,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: parasol-showroom-presenter-exec
+  name: desk-guide-presenter-exec
 rules:
   - apiGroups: [""]
     resources: [pods/exec]
@@ -55,7 +55,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: parasol-showroom-presenter-cluster
+  name: desk-guide-presenter-cluster
 rules:
   - apiGroups: [config.openshift.io]
     resources: [dnses, ingresses]
@@ -79,72 +79,72 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: parasol-showroom-presenter-cluster
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter-cluster}
+  name: desk-guide-presenter-cluster
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter-cluster}
 subjects:
-  - {kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}
+  - {kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}
 ---
-# Read access in every demo namespace.
+# Read access in every demo namespace. (A binding cannot be pointed at another role: rename it with its ClusterRole.)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: parasol-free}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: parasol-secured}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: parasol-free}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: parasol-build}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: parasol-secured}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: parasol-eval}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: parasol-build}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: parasol-showroom}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: parasol-eval}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: models-as-a-service}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: desk-guide}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: desk-guide-view, namespace: models-as-a-service}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 # The AgenticOps CronJob's run logs, read-only
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: observability}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: observability}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: mcp-system}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: mcp-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-view, namespace: kuadrant-system}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-view, namespace: kuadrant-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: {name: showroom-terminal-view, namespace: openshift-gitops}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-argo-view}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -168,7 +168,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: {name: showroom-terminal-limitador-restart, namespace: kuadrant-system}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-limitador-restart}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 # agent-token.sh: mint the desk agent's short-lived ServiceAccount token, as the
 # portal's pod does, to show the token the agent gets on the user's behalf. Only this ServiceAccount.
@@ -185,20 +185,20 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: {name: showroom-terminal-agent-token, namespace: parasol-secured}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-agent-token}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 # The tool scanner's pre-registration check (oc exec ... scan.py --check).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-exec, namespace: mcp-system}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter-exec}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-exec, namespace: mcp-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter-exec}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 # reset.sh: restart a Kuadrant gateway whose policy plugin did not load (read its pods' logs, restart only these two).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: parasol-showroom-presenter-gateways
+  name: desk-guide-presenter-gateways
 rules:
   - apiGroups: [""]
     resources: [pods, pods/log]
@@ -213,12 +213,12 @@ rules:
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-gateways, namespace: gateway-system}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter-gateways}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-gateways, namespace: gateway-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter-gateways}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: showroom-terminal-gateways, namespace: openshift-ingress}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-showroom-presenter-gateways}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: parasol-showroom}]
+metadata: {name: desk-guide-gateways, namespace: openshift-ingress}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter-gateways}
+subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]

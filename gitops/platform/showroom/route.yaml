@@ -2,7 +2,7 @@ apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: showroom
-  namespace: parasol-showroom
+  namespace: desk-guide
   labels:
     app: showroom
 spec:

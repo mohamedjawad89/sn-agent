@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: showroom-sitecfg
-  namespace: parasol-showroom
+  namespace: desk-guide
 # Antora playbook for the build initContainer. Mirror of showroom/site.yml.
 # Keep in sync with showroom/site.yml, except the content source: REPO_URL and REPO_REVISION here are
 # placeholders that the sitecfg init container (deployment.yaml) replaces from ConfigMap showroom-cluster.

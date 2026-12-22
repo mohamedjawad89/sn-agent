@@ -229,6 +229,12 @@ The step `desk-images` builds the six tool servers near the end of the install a
 server is not ready, the install still finishes and prints a warning with the command to run again. After a change to
 `apps/mcp-servers/itsm`, run `./install.sh --step desk-images`, or `scripts/itsm-build.sh <module>` for one server.
 
+The guide runs in namespace `desk-guide`, at `https://showroom-desk-guide.apps.<cluster domain>`. **A cluster that has it
+in `parasol-showroom`** gets a new namespace, since a namespace cannot be renamed: run `./install.sh --apps`, let
+`platform-showroom` sync, then run `scripts/showroom-framing.sh`, without which the console tabs in the guide stay blank.
+Check the new address and its Terminal, and give people the new link; the old one stops working. Delete the old
+namespace only when it is empty.
+
 A commit that changes an Application under `gitops/bootstrap/apps` (its patches, its values) needs one more command
 after it is pushed: `./install.sh --apps`. The root Application has no automated sync, so without it the demo's
 Applications keep their old definition while the manifests they deploy are already new (an unreplaced

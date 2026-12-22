@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: showroom-proxy
-  namespace: parasol-showroom
+  namespace: desk-guide
 # Front proxy. The Route targets this container only.
 #   /       -> nookbag cockpit SPA (:8080), which also serves /nookbag.yml and /antora
 #   /wetty/ -> ttyd terminal sidecar (:7681), with websocket upgrade

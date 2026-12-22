@@ -44,7 +44,7 @@ The right pane has six tabs, and a seventh, *ServiceNow*, when the secured desk 
 
 . Select the *Terminal* tab. Its first line names the repository checkout it opened in.
 . Sign in as a cluster administrator: `oc login` with the API server address and your administrator credentials. Do this before the audience arrives or while the screen is not shared, and never paste a token or password into the guide or the chat.
-. Check: `oc whoami` names your administrator, not `system:serviceaccount:parasol-showroom:showroom-terminal`.
+. Check: `oc whoami` names your administrator, not `system:serviceaccount:desk-guide:showroom-terminal`.
 
 From then on, run the guide's commands there: `scripts/itsm-identities.sh all`, `scripts/itsm-reset.sh free|secured|all` and `scripts/itsm-smoke.sh free`. The same shell serves for the fixes under _If it goes wrong_.
 

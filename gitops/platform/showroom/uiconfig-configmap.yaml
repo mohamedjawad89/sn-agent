@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: showroom-uiconfig
-  namespace: parasol-showroom
+  namespace: desk-guide
 # Mirror of showroom/ui-config.yml (keep identical). Mounted as /ui-config.yml in the cockpit,
 # which reads its module list and tab list from it.
 data:
