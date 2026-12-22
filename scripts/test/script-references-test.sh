@@ -229,15 +229,15 @@ order() {
   if [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]; then ok; else bad "$1: expected $2 before $3 (lines ${a:-none}, ${b:-none})"; fi
 }
 called() { if awk -v m="== $1" -v p="$2" '$0==m{on=1; next} /^== /{on=0} on && index($1,p)==1 {f=1} END{exit !f}' "$LOG"; then ok; else bad "$1: $2 not called"; fi; }
-notcalled() { if awk -v m="== $1" -v p="$2" '$0==m{on=1; next} /^== /{on=0} on && index($1,p)==1 {f=1} END{exit !f}' "$LOG"; then bad "$1: $2 called"; else ok; fi; }
 order seed-demo scripts/mlflow-experiment.sh gitops/platform/pipeline/prompts/register.sh
 order seed-demo scripts/evalhub-run.sh scripts/evalhub-gate.sh
 order seed-demo scripts/evalhub-gate.sh scripts/pipeline-runs.sh
 called "step maas" scripts/maas-eval-key.sh
 called "step demo" scripts/seed-demo.sh
 called "step identities" scripts/portal-oidc-client.sh
-notcalled "step identities" scripts/agent-clients.sh
-if grep -q 'realms/parasol' scripts/install-step.sh; then bad "install-step.sh still names realm parasol"; else ok; fi
+# the retired realm: nothing sets it up, signs in to it or trusts it (tests may name it, to see it refused)
+if grep -rnE 'realms/parasol|parasol-realm|agent-clients\.sh|parasol-(fraud-agent|demo-cli)' install.sh scripts gitops --include='*.sh' --include='*.yaml' \
+    --exclude-dir=test; then bad "realm parasol is still named (lines above)"; else ok; fi
 called "step release" scripts/pipeline-runs.sh
 called "step secrets" scripts/gen-trusted-keys.sh
 

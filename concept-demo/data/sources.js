@@ -72,7 +72,7 @@ CD.statusLabel = {
       text: "Secured steps the guide marks \"not run by us\": what they show here follows from code and configuration, not from a run." },
     { id: "roles", status: "code",
       text: "lena is in itsm-readers and itsm-agents; omar is in all three groups (the identities script assigns them). The realm import grants the tool roles to the groups: resolve_incident, approve_change and send_customer_notice belong to itsm-change-managers only.",
-      src: [{ path: K + "platform/keycloak/realm-msg-import.yaml", lines: "270-311" }, { path: "scripts/itsm-identities.sh", symbol: "user", lines: "186-217" }] },
+      src: [{ path: K + "platform/keycloak/realm-msg-import.yaml", lines: "270-311" }, { path: "scripts/itsm-identities.sh", symbol: "user", lines: "163-193" }] },
 
     // ---- Scene A ----------------------------------------------------------------------------------------
     { id: "a-tools", status: "code",

@@ -44,9 +44,9 @@ keycloak)
     oc get secret keycloak-db -n keycloak >/dev/null 2>&1 || \
       oc -n keycloak create secret generic keycloak-db --from-literal=username=keycloak --from-literal=password="$(openssl rand -hex 16)" >/dev/null
   else
-    echo "already installed: Keycloak ($(oc get keycloaks.k8s.keycloak.org -n keycloak -o name | head -1)), realm parasol is imported into it"
+    echo "already installed: Keycloak ($(oc get keycloaks.k8s.keycloak.org -n keycloak -o name | head -1)), realm msg is imported into it"
     [ -n "$(oc get keycloaks.k8s.keycloak.org keycloak -n keycloak -o name 2>/dev/null)" ] || \
-      warn "the lab Keycloak in namespace keycloak is not named 'keycloak' (realm-import keycloakCRName)" "edit gitops/platform/keycloak/realm-import.yaml"
+      warn "the lab Keycloak in namespace keycloak is not named 'keycloak' (keycloakCRName)" "edit gitops/platform/keycloak/realm-msg-import.yaml"
   fi
   scripts/java4shell-keycloak.sh || warn "java4shell mitigation not applied to Keycloak" "./install.sh --step keycloak"
   ;;
@@ -58,8 +58,8 @@ images)
   log "Images (built from this revision; the secured portal is built by the release pipeline)"
   if [ "${SKIP_BUILDS:-0}" = 1 ]; then echo "SKIP_BUILDS=1"
   else scripts/build-images.sh || warn "an image build failed" "./install.sh --step images"
-    # Keycloak with the agent mapper (personal assistants); an image change restarts Keycloak once
-    scripts/keycloak-agent-image.sh || warn "Keycloak agent image not applied: personal assistants get no tool rights" "./install.sh --step images"
+    # Keycloak with the agent mapper (the desk does not use the mapper); an image change restarts Keycloak once
+    scripts/keycloak-agent-image.sh || warn "Keycloak agent image not applied; the desk does not need it" "./install.sh --step images"
   fi
   ;;
 identities)

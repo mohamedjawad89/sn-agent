@@ -30,8 +30,6 @@ for u in lena omar; do
   echo "== $u (gateway $ITSM_GW)"
   for s in $ITSM_SERVERS; do
     want=$(echo "$EXPECT" | awk -v u="$u" -v s="$s" '$1==u && $2==s {for (i=3;i<=NF;i++) printf "%s ", $i}' | sed 's/ $//')
-    # realm parasol has no package-ops roles (package-ops is in realm msg only): the gateway offers nobody its tools
-    if [ "$s" = package-ops ] && [ "$ITSM_REALM" != msg ]; then want=""; fi
     # a failed handshake or tools/list (no answer, refused, not JSON) is a failure, never an empty list
     if ! raw=$("$ITSM_ROOT/scripts/evidence/mcp-list.sh" "$ITSM_GW" "$tok" "itsm-secured/$s"); then
       printf '  FAIL %-15s tools/list failed: %s\n' "$s" "${raw:-no answer}"; fail=1; continue

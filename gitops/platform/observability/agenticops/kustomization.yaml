@@ -17,5 +17,5 @@ configMapGenerator:
       # (approve_claim included). release_payment and approve_payout are deliberately absent: only a claims manager's
       # Release payment click calls release_payment, and approve_payout is granted to nobody in secured.
       - KNOWN_TOOLS=["get_claim","list_claims_by_status","get_claim_history","get_claim_documents","search_policies","get_policy","list_policies","fraud_check","search_knowledge","convert_currency","approve_claim"]
-      # team fallback when no span carries enduser.groups: the users' groups in gitops/platform/keycloak/realm-import.yaml
+      # team fallback when no span carries enduser.groups: the groups of the users in older traces
       - USER_GROUPS={"rebecca":["adjusters"],"marcus":["claims-managers"],"nina.contractor":["contractors"]}

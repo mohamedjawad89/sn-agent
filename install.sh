@@ -117,7 +117,7 @@ host() { echo "$1" | sed -E 's#https?://([^/:]+).*#\1#'; }
 port() { local p; p="$(echo "$1" | sed -nE 's#https?://[^/:]+:([0-9]+).*#\1#p')"; echo "${p:-443}"; }
 AGENT_HOST="$(host "$AGENT_ENDPOINT")" AGENT_PORT="$(port "$AGENT_ENDPOINT")" GUARD_HOST="$(host "$GUARD_ENDPOINT")"
 JUDGE_HOST="$(host "$JUDGE_ENDPOINT")" ASSISTANT_HOST="$(host "$ASSISTANT_ENDPOINT")"
-# Keycloak: a lab instance in namespace keycloak is reused (realm parasol is imported into it); else this demo's own.
+# Keycloak: a lab instance in namespace keycloak is reused (realm msg is imported into it); else this demo's own.
 # Secured workloads reach it by its in-cluster Service; the tokens keep the public issuer.
 KC=true
 if oc get application platform-keycloak-instance -n $GNS >/dev/null 2>&1; then KC=true

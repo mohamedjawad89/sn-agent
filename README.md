@@ -242,19 +242,27 @@ The service desk signs in against Keycloak realm `msg` (display name MSG Service
 one agent, `msg-desk-agent`, in a token whose issuer is exactly realm `msg`, and refuses everything else.
 `scripts/test/gateway-approved-agent-test.sh` checks the issuer and `azp` combinations without a cluster.
 
-The desk uses realm `msg`. There is no switch back to `parasol`: the portals no longer carry what that realm
-needs (its audience and its ServiceAccount token), and `scripts/itsm-realm.sh` refuses any other value. The portals sign
-in against `msg` only, so the Parasol personas cannot sign in to them. For a cluster that still runs the desk on
-`parasol`, move it to `msg` with the revision before this change first.
+There is no other realm: `scripts/itsm-realm.sh` refuses any other value. The people who sign in are `lena`, `omar` and
+`msg-admin` (`scripts/itsm-identities.sh`).
 
-What the desk has on `parasol`: knowledge search works there too. Realm `parasol` holds the desk's search role
-`tool:search_articles` next to its earlier `tool:search_knowledge` (realm-import.yaml; `scripts/itsm-identities.sh
-roles` adds it to an existing realm, with the claims agent's ceiling, and removes nothing). The package-ops tools
-(shipment impact, customer notices) stay absent on `parasol`: the realm has no package-ops roles, so the gateway does
-not offer them there. `scripts/evidence/itsm-permissions.sh` expects exactly this on `parasol`.
+**A cluster installed before realm `parasol` was removed** keeps that realm: taking its import out of Git does not
+delete it from Keycloak. A person removes it, in this order:
 
-Names under `msg`: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
-`desk-assistant` in both realms. The portal's metrics and traces keep the label `parasol-claims-agent`
+1. Before this revision is synced, check that the desk is on `msg`: `ITSM_REALM` in ConfigMap `parasol-secured/itsm-realm`,
+   and the address in Secret `parasol-portal-oidc` in `parasol-free` and `parasol-secured`. If it is not, switch it with
+   the revision before, as its README says ("Desk realm"); this one no longer can.
+2. Look at the realm's events for clients that others use. If someone may need the realm, export it, and keep the
+   export out of Git: it holds secrets.
+3. In realm `parasol`, switch off client `parasol-fraud-agent`. Do this before its ServiceAccount goes.
+4. Run `./install.sh --apps` (above), let `env-secured`, `platform-mcp-gateway` and `platform-keycloak` sync, then run
+   `./install.sh --step identities`. Check that `lena` and `omar` can sign in and that `scripts/itsm-smoke.sh` passes.
+   From here the gateway refuses tokens of the old realm.
+5. Switch the realm off and test again. This is the last easy way back.
+6. Delete the realm, and Secret `parasol-portal-oidc-parasol` in both portal namespaces if it is there. Leave `master`,
+   `msg` and the realms of others alone.
+
+Names: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
+`desk-assistant`. The portal's metrics and traces keep the label `parasol-claims-agent`
 (`MCP_AUTH_AGENT_ID` in `gitops/envs/secured/portal.yaml`), so the dashboards need no change.
 
 ## Names that still say parasol

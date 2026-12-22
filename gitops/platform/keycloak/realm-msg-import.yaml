@@ -1,6 +1,6 @@
-# Realm 'msg' (display name MSG Service Desk): the service desk only. Realm 'parasol' (realm-import.yaml) is not
-# touched; the desk uses this realm when gitops/envs/secured/itsm-realm.env says ITSM_REALM=msg (README, "Desk realm").
-# What is here is the desk part of realm parasol, with the desk's own portal, agent and script clients:
+# Realm 'msg' (display name MSG Service Desk): the service desk's only realm (README, "Desk realm").
+# A KeycloakRealmImport only creates a realm: later changes to an existing one come from scripts/itsm-identities.sh.
+# It holds the desk's portal, agent and script clients:
 #   msg-desk-portal  portal login (quarkus-oidc web-app); scripts/portal-oidc-client.sh mirrors its secret into
 #                    Secret parasol-portal-oidc in parasol-free and parasol-secured (never committed)
 #   msg-desk-agent   the secured portal's agent identity: no secret, its pod's ServiceAccount token (claims-agent in
@@ -253,7 +253,7 @@ spec:
       itsm-secured/package-ops:
       - client: msg-desk-agent
         roles: [tool:get_shipment_impact, tool:get_shipment, tool:list_customer_notices, tool:send_customer_notice]
-    # This cluster's ServiceAccount tokens as client assertions (as in realm parasol)
+    # This cluster's ServiceAccount tokens as client assertions
     identityProviders:
     - alias: openshift-sa
       displayName: OpenShift service accounts
@@ -308,7 +308,7 @@ spec:
         - tool:approve_change
         itsm-secured/package-ops:
         - tool:send_customer_notice
-    # client scopes, defaults and policies: as in realm parasol
+    # client scopes, defaults and policies
     clientScopes:
     - name: groups
       protocol: openid-connect
