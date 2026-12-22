@@ -31,14 +31,11 @@ spec:
               value: https://mcp.apps.${CLUSTER_DOMAIN}/mcp
             - op: replace
               path: /spec/oauthProtectedResource/authorizationServers
-              value: ["https://sso.apps.${CLUSTER_DOMAIN}/realms/parasol", "https://sso.apps.${CLUSTER_DOMAIN}/realms/msg"]
+              value: ["https://sso.apps.${CLUSTER_DOMAIN}/realms/msg"]
         - target: {kind: AuthPolicy, name: mcp-auth-policy}
           patch: |-
             - op: replace
               path: /spec/rules/authentication/keycloak/jwt/issuerUrl
-              value: https://sso.apps.${CLUSTER_DOMAIN}/realms/parasol
-            - op: replace
-              path: /spec/rules/authentication/keycloak-msg/jwt/issuerUrl
               value: https://sso.apps.${CLUSTER_DOMAIN}/realms/msg
             - op: replace
               path: /spec/rules/response/unauthenticated/headers/WWW-Authenticate/value
@@ -47,9 +44,6 @@ spec:
           patch: |-
             - op: replace
               path: /spec/rules/authentication/keycloak/jwt/issuerUrl
-              value: https://sso.apps.${CLUSTER_DOMAIN}/realms/parasol
-            - op: replace
-              path: /spec/rules/authentication/keycloak-msg/jwt/issuerUrl
               value: https://sso.apps.${CLUSTER_DOMAIN}/realms/msg
   syncPolicy:
     automated: {prune: true, selfHeal: true}

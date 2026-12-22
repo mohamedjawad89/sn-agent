@@ -239,9 +239,8 @@ The service desk signs in against Keycloak realm `msg` (display name MSG Service
 `gitops/platform/keycloak/realm-msg-import.yaml`), named in the line `ITSM_REALM=msg` in
 `gitops/envs/secured/itsm-realm.env`. The secured portal reads it, and so do `scripts/portal-oidc-client.sh`,
 `scripts/itsm-identities.sh`, `scripts/itsm-smoke.sh` and the desk evidence scripts. The MCP gateway accepts
-tokens from both realms. Its approved-agent rule is the one it had before realm `msg`, plus one case: the desk agent
-`msg-desk-agent` is accepted only in a token whose issuer is exactly realm `msg` (a `parasol` token with that `azp`
-is refused). `scripts/test/gateway-approved-agent-test.sh` checks the issuer and `azp` combinations without a cluster.
+one agent, `msg-desk-agent`, in a token whose issuer is exactly realm `msg`, and refuses everything else.
+`scripts/test/gateway-approved-agent-test.sh` checks the issuer and `azp` combinations without a cluster.
 
 The desk uses realm `msg`. There is no switch back to `parasol`: the portals no longer carry what that realm
 needs (its audience and its ServiceAccount token), and `scripts/itsm-realm.sh` refuses any other value. The portals sign

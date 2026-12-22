@@ -29,7 +29,6 @@ spec:
     resourceName: "Parasol MCP tools"
     resource: "https://mcp.apps.CLUSTER_DOMAIN/mcp"
     authorizationServers:
-      - "https://sso.apps.CLUSTER_DOMAIN/realms/parasol"
       - "https://sso.apps.CLUSTER_DOMAIN/realms/msg"   # the service desk realm
     bearerMethodsSupported: ["header"]
     scopesSupported: ["basic", "roles", "profile"]

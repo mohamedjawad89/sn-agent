@@ -345,9 +345,9 @@ spec:
                 `oc logs -n kuadrant-system deploy/authorino | grep -E ''approved agent|denied for''`
 
 
-                * `not via an approved agent: rebecca azp=parasol-demo-cli`: a login token presented without an agent
+                * `not via an approved agent: lena azp=msg-desk-cli`: a login token presented without an agent
 
-                * `tool release_payment denied for rebecca azp=parasol-claims-agent`: the agent asked, the person lacks the role
+                * `tool approve_change denied for lena azp=msg-desk-agent`: the agent asked, the person lacks the role
 
 
                 429s name the user here (portal counter, labels user and agent) and in the ParasolAssistantTokenSpendHigh alert.'

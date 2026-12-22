@@ -6,8 +6,8 @@
 # 2 checks all six expressions (predicate, 403 message, 403 body, in both policies) open with the same rule and hold
 #   the patched msg issuer, never the placeholder;
 # 3 evaluates that rule (a small CEL-subset translation, enough for this one expression) for each token in the
-#   table below, and against the rule as it was before realm msg (commit dbf69ce): for the parasol issuer, and for
-#   every azp except msg-desk-agent, the result must be the same as before.
+#   table below: only azp msg-desk-agent from exactly realm msg gets in. The rule before the old realm was removed
+#   must fail the same table, so the table does tell them apart.
 # Usage: scripts/test/gateway-approved-agent-test.sh      (needs oc or kustomize, yq v4 and python3)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -19,17 +19,8 @@ trap 'rm -rf "$W"' EXIT
 
 cp -R "$ROOT/gitops/platform/mcp-gateway" "$W/gw"
 D=example.test
-cat >> "$W/gw/kustomization.yaml" <<EOF
-patches:
-  - target: {kind: AuthPolicy, name: mcp-auth-policy}
-    patch: |-
-      - {op: replace, path: /spec/rules/authentication/keycloak/jwt/issuerUrl, value: "https://sso.apps.$D/realms/parasol"}
-      - {op: replace, path: /spec/rules/authentication/keycloak-msg/jwt/issuerUrl, value: "https://sso.apps.$D/realms/msg"}
-  - target: {kind: AuthPolicy, name: mcp-tool-auth-policy}
-    patch: |-
-      - {op: replace, path: /spec/rules/authentication/keycloak/jwt/issuerUrl, value: "https://sso.apps.$D/realms/parasol"}
-      - {op: replace, path: /spec/rules/authentication/keycloak-msg/jwt/issuerUrl, value: "https://sso.apps.$D/realms/msg"}
-EOF
+yq '{"patches": .spec.source.kustomize.patches}' "$ROOT/gitops/bootstrap/apps/platform-mcp-gateway.yaml" \
+  | sed "s/\${CLUSTER_DOMAIN}/$D/g" >> "$W/gw/kustomization.yaml"
 "${KZ[@]}" "$W/gw" > "$W/render.yaml"
 yq ea -o=json '[select(.kind == "AuthPolicy")]' "$W/render.yaml" > "$W/policies.json"
 
@@ -40,11 +31,12 @@ policies = json.load(open(sys.argv[1]))
 D = sys.argv[2]
 PARASOL, MSG = f"https://sso.apps.{D}/realms/parasol", f"https://sso.apps.{D}/realms/msg"
 GW_AUD = f"https://mcp.apps.{D}/mcp"
-# The rule before realm msg (dbf69ce), verbatim.
-OLD = ("(has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || "
+# The rule while the gateway served both realms, verbatim (f"" only for the issuer).
+OLD = ("((has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || "
        "(auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true "
        "&& has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud)"
-       ".exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp')))))")
+       ".exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp'))))) || "
+       f"(has(auth.identity.azp) && auth.identity.azp == 'msg-desk-agent' && has(auth.identity.iss) && auth.identity.iss == '{MSG}'))")
 
 passed = 0
 def check(what, ok, detail=""):
@@ -58,8 +50,8 @@ assert len(policies) == 2, [p["metadata"]["name"] for p in policies]
 rules = []
 for p in policies:
     name, r = p["metadata"]["name"], p["spec"]["rules"]
-    check(f"{name}: issuers patched", r["authentication"]["keycloak"]["jwt"]["issuerUrl"] == PARASOL
-          and r["authentication"]["keycloak-msg"]["jwt"]["issuerUrl"] == MSG)
+    check(f"{name}: one issuer, realm msg, patched", [a["jwt"]["issuerUrl"] for a in r["authentication"].values()] == [MSG])
+    check(f"{name}: nothing of the old realm or its agents", not re.search(r"parasol-(claims|fraud)-agent|realms/parasol|'agent-|owner", json.dumps(p)))
     exprs = {"predicate": r["authorization"]["approved-agent"]["patternMatching"]["patterns"][0]["predicate"],
              "message": r["response"]["unauthorized"]["message"]["expression"],
              "body": r["response"]["unauthorized"]["body"]["expression"]}
@@ -72,7 +64,6 @@ for p in policies:
         check(f"{name} {k}: opens with the same approved-agent rule", e.startswith("(" + pred if k == "message" else pred))
 check("both policies hold the same rule", rules[0] == rules[1])
 NEW = rules[0]
-check("the parasol rule is kept verbatim inside the new one", OLD in NEW)
 
 # --- 3: evaluate -----------------------------------------------------------------------------------------------
 def to_python(cel):
@@ -94,33 +85,22 @@ def tok(iss, azp, **kw): return dict(iss=iss, azp=azp, **kw)
 own = dict(owner_enabled=True, aud=["parasol-portal", GW_AUD])
 # (token, expected new result, what)
 table = [
-    (tok(PARASOL, "msg-desk-agent"), False, "parasol issuer + msg-desk-agent: refused"),
-    (tok(MSG, "msg-desk-agent"), True, "msg issuer + msg-desk-agent: accepted"),
-    (tok(MSG.replace("/msg", "/msg2"), "msg-desk-agent"), False, "other issuer + msg-desk-agent: refused"),
-    (tok(MSG + "/", "msg-desk-agent"), False, "msg issuer + trailing slash + msg-desk-agent: refused (exact match)"),
-    (tok(PARASOL, "parasol-claims-agent"), True, "parasol issuer + parasol-claims-agent: accepted (unchanged)"),
-    (tok(PARASOL, "parasol-fraud-agent"), True, "parasol issuer + parasol-fraud-agent: accepted (unchanged)"),
-    (tok(PARASOL, "parasol-portal"), False, "parasol issuer + parasol-portal (own login): refused (unchanged)"),
-    (tok(PARASOL, "agent-lena", **own), True, "parasol issuer + agent-<owner>, enabled, gateway aud: accepted (unchanged)"),
-    (tok(PARASOL, "agent-lena", owner_enabled=False, aud=GW_AUD), False, "parasol issuer + agent-<owner> disabled: refused (unchanged)"),
-    (tok(PARASOL, "agent-lena", owner_enabled=True, aud="other"), False, "parasol issuer + agent-<owner>, wrong aud: refused (unchanged)"),
-    # realm msg has no client parasol-claims-agent / parasol-fraud-agent; the rule (as before realm msg) has no issuer
-    # condition for them, so a msg-issued token with that azp passes this rule, exactly as the parasol part did.
-    (tok(MSG, "parasol-claims-agent"), True, "msg issuer + parasol-claims-agent: accepted, as the parasol rule had it (no issuer condition)"),
-    (tok(MSG, "parasol-fraud-agent"), True, "msg issuer + parasol-fraud-agent: accepted, as the parasol rule had it"),
-    (tok(MSG, "msg-desk-portal"), False, "msg issuer + msg-desk-portal (own login): refused"),
-    # agent-<owner> derives the gateway aud by replacing /realms/parasol: under the msg issuer that yields .../realms/msg
-    # with the mcp host, never the gateway, so a msg-issued personal-assistant token is refused (as the parasol rule had it)
-    (tok(MSG, "agent-lena", **own), False, "msg issuer + agent-<owner> with the gateway aud: refused, as the parasol rule had it"),
-    ({"iss": MSG}, False, "msg issuer, no azp: refused"),
-    ({"azp": "msg-desk-agent"}, False, "msg-desk-agent, no iss: refused"),
+    (tok(MSG, "msg-desk-agent"), True, "realm msg + msg-desk-agent: accepted"),
+    (tok(PARASOL, "msg-desk-agent"), False, "old realm + msg-desk-agent: refused"),
+    ({"azp": "msg-desk-agent"}, False, "msg-desk-agent, no issuer: refused"),
+    ({"iss": MSG}, False, "realm msg, no azp: refused"),
+    ({}, False, "neither issuer nor azp: refused"),
+    *((tok(iss, "msg-desk-agent"), False, f"look-alike issuer {what} + msg-desk-agent: refused") for iss, what in (
+        (MSG + "2", "msg2"), (MSG + "/", "with a slash"), (MSG.upper(), "in capitals"), (MSG.replace("https", "http"), "over http"),
+        (MSG.replace(D, D + ".evil.test"), "on another host"), ("https://evil.test/?" + MSG, "inside another address"), ("", "empty"))),
+    *((tok(iss, azp), False, f"{where} + {azp}: refused") for iss, where in ((PARASOL, "old realm"), (MSG, "realm msg"))
+      for azp in ("parasol-claims-agent", "parasol-fraud-agent", "parasol-portal", "msg-desk-portal", "msg-desk-cli", "msg-desk-agent2", "MSG-DESK-AGENT", "")),
+    *((tok(iss, "agent-lena", **own), False, f"{where} + agent-lena, enabled, gateway aud: refused") for iss, where in ((PARASOL, "old realm"), (MSG, "realm msg"))),
 ]
 for t, want, what in table:
     got = new_rule(t)
     check(what, got == want, f"(got {got})")
-    if t.get("azp") != "msg-desk-agent":
-        check(f"  same as before realm msg: {what.split(':')[0]}", got == old_rule(t))
-    elif t.get("iss") != MSG:
-        check(f"  same as before realm msg: {what.split(':')[0]}", got == old_rule(t) == False)
+wrong = [what for t, want, what in table if old_rule(t) != want]
+check(f"the rule for both realms fails this table ({len(wrong)} rows)", len(wrong) >= 5)
 print(f"{passed} checks passed")
 PY
