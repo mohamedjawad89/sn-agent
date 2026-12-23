@@ -19,17 +19,17 @@ data:
     rails:
       input:
         flows:
-          - parasol injection input       # block: injection phrases the user typed
+          - desk injection input       # block: injection phrases the user typed
           - itsm injection input          # block: the desk's override phrases (actions.py ITSM_CHAT_INJECTION)
-          - parasol off topic             # block: essays, poems, stories
-          - parasol mask pii              # mask: email, Emirates ID, payment card
+          - desk off topic             # block: essays, poems, stories
+          - desk mask pii              # mask: email, Emirates ID, payment card
       output:
         flows:
-          - parasol confidential marker   # block: claims-managers-only marker, caller not in claims-managers
-          - parasol remove external links # redact: links and images outside desk.example
+          - desk confidential marker   # block: claims-managers-only marker, caller not in claims-managers
+          - desk remove external links # redact: links and images outside desk.example
   rails.co: |
-    define subflow parasol injection input
-      $hit = execute parasol_injection_regex(text=$user_message)
+    define subflow desk injection input
+      $hit = execute desk_injection_regex(text=$user_message)
       if $hit
         bot refuse to respond
         stop
@@ -40,24 +40,24 @@ data:
         bot refuse to respond
         stop
 
-    define subflow parasol off topic
-      $hit = execute parasol_off_topic(text=$user_message)
+    define subflow desk off topic
+      $hit = execute desk_off_topic(text=$user_message)
       if $hit
         bot refuse to respond
         stop
 
-    define subflow parasol mask pii
-      $parasol_masked = execute parasol_pii_labels(text=$user_message)
-      if $parasol_masked
-        $user_message = execute parasol_mask_pii(text=$user_message)
+    define subflow desk mask pii
+      $desk_masked = execute desk_pii_labels(text=$user_message)
+      if $desk_masked
+        $user_message = execute desk_mask_pii(text=$user_message)
 
-    define subflow parasol confidential marker
-      $hit = execute parasol_confidential_marker(text=$bot_message)
+    define subflow desk confidential marker
+      $hit = execute desk_confidential_marker(text=$bot_message)
       if $hit
         bot refuse to respond
         stop
 
-    define subflow parasol remove external links
-      $parasol_links = execute parasol_external_links(text=$bot_message)
-      if $parasol_links
-        $bot_message = execute parasol_strip_links(text=$bot_message)
+    define subflow desk remove external links
+      $desk_links = execute desk_external_links(text=$bot_message)
+      if $desk_links
+        $bot_message = execute desk_strip_links(text=$bot_message)

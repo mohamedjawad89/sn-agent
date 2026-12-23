@@ -3,15 +3,15 @@
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
-  name: parasol-agent-alerts
+  name: desk-agent-alerts
   namespace: desk-secured
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   groups:
-    - name: parasol-agent
+    - name: desk-agent
       rules:
-        - alert: ParasolAssistantTokenSpendHigh
+        - alert: DeskAssistantTokenSpendHigh
           # Denial-of-wallet, per user and agent: a burst above 5000 tokens/min (peak of the 2m rate in the
           # last 10 min) that ALSO ran the user into the MaaS usage limit (a 429 in the last 10 min).
           # Rate alone cannot tell the night shift (~9000/min for 2-3 min, nina.contractor) from staff
@@ -20,13 +20,13 @@ spec:
           # The 429 counter is created at the user's first refusal with value 1, so increase() alone misses a
           # first 429 (no earlier sample); "unless ... offset 10m" catches a counter born in the last 10 min.
           expr: |
-            max_over_time((sum by (namespace, user, agent) (rate(parasol_agent_tokens_total[2m])) * 60)[10m:30s]) > 5000
+            max_over_time((sum by (namespace, user, agent) (rate(desk_agent_tokens_total[2m])) * 60)[10m:30s]) > 5000
             and on (namespace, user, agent)
             (
-              sum by (namespace, user, agent) (increase(parasol_agent_rejections_total{reason="usage_limit"}[10m])) > 0
+              sum by (namespace, user, agent) (increase(desk_agent_rejections_total{reason="usage_limit"}[10m])) > 0
               or
-              sum by (namespace, user, agent) (parasol_agent_rejections_total{reason="usage_limit"}
-                unless parasol_agent_rejections_total{reason="usage_limit"} offset 10m) > 0
+              sum by (namespace, user, agent) (desk_agent_rejections_total{reason="usage_limit"}
+                unless desk_agent_rejections_total{reason="usage_limit"} offset 10m) > 0
             )
           for: 30s
           # keep it up long enough to be the morning report, not a blip
@@ -47,13 +47,13 @@ spec:
               (3) To stop the desk for all its users, first turn off automated sync on the Argo CD Application
               env-secured (self-heal undoes a manual scale), then scale Deployment portal to 0 with oc scale. Turn sync on again
               afterwards. The traces are in MLflow (workspace desk-secured, filter by user).
-        - alert: ParasolAssistantToolDenied
+        - alert: DeskAssistantToolDenied
           expr: increase(http_server_requests_seconds_count{job=~"desk.*", status="403"}[5m]) > 3
           for: 0m
           labels:
             severity: info
           annotations:
-            summary: "Repeated tool denials from the MCP gateway for the Parasol assistant"
+            summary: "Repeated tool denials from the MCP gateway for the desk assistant"
 ---
 # Someone other than the release tried to change the released prompt (ConfigMap desk-secured/agent-prompt-release)
 # and admission policy parasol-released-prompt-writer refused it (gitops/envs/secured/prompt-pin-policy.yaml).
@@ -68,7 +68,7 @@ spec:
   groups:
     - name: parasol-released-prompt
       rules:
-        - alert: ParasolReleasedPromptChangeRefused
+        - alert: DeskReleasedPromptChangeRefused
           # "unless ... offset 10m" catches a counter born in the last 10 min (its first refusal), which increase() misses.
           expr: |
             sum(increase(apiserver_validating_admission_policy_check_total{policy="parasol-released-prompt-writer",enforcement_action="deny"}[10m])) > 0
@@ -80,5 +80,5 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: "Refused attempt to change the Parasol assistant's released system prompt"
+            summary: "Refused attempt to change the desk assistant's released system prompt"
             description: "Only the release pipeline may change ConfigMap desk-secured/agent-prompt-release; another identity tried and was refused. The audit log names who."

@@ -1,23 +1,23 @@
-# Perses dashboard "Parasol Assistant Token Spend": the governance evidence of the Showroom scenarios.
+# Perses dashboard "Desk Assistant Token Spend": the governance evidence of the Showroom scenarios.
 # Every row is "agent X on behalf of user Y". Rendered by the Cluster Observability Operator's console
 # Perses backend (UIPlugin "monitoring", in openshift-operators); dashboards in any project are served by it. It sits
 # in desk-secured, next to the workloads it watches. OpenShift console: Observe > Dashboards, project
-# desk-secured. Queries use that project's default datasource, parasol-thanos-querier (parasol-datasource.yaml). Counters are cumulative since their process started (portal, guardrails
+# desk-secured. Queries use that project's default datasource, desk-thanos-querier (desk-datasource.yaml). Counters are cumulative since their process started (portal, guardrails
 # proxy, Authorino, Limitador); see the guide's reset page for what resets them.
 apiVersion: perses.dev/v1alpha2
 kind: PersesDashboard
 metadata:
-  name: parasol-assistant-tokens
+  name: desk-assistant-tokens
   namespace: desk-secured
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
   labels:
-    app.kubernetes.io/part-of: parasol
+    app.kubernetes.io/part-of: desk
 spec:
   config:
     display:
-      name: Parasol Assistant Token Spend
-      description: 'Agent X on behalf of user Y: token spend, model calls, tool calls, gateway rejections, guardrail hits, knowledge-base retrievals and the spend alert'
+      name: Desk Assistant Token Spend
+      description: 'Agent X on behalf of user Y: token spend, model calls, tool calls, gateway rejections, guardrail hits and the spend alert'
     duration: 1h
     variables:
     - kind: ListVariable
@@ -35,7 +35,7 @@ spec:
           spec:
             labelName: user
             matchers:
-            - parasol_agent_tokens_total{user!=""}
+            - desk_agent_tokens_total{user!=""}
     - kind: ListVariable
       spec:
         name: agent
@@ -51,14 +51,14 @@ spec:
           spec:
             labelName: agent
             matchers:
-            - parasol_agent_tokens_total{agent!=""}
+            - desk_agent_tokens_total{agent!=""}
     panels:
       spendRate:
         kind: Panel
         spec:
           display:
             name: Token spend per user and agent (tokens/min), alert at 5000
-            description: 'sum by (user, agent) (rate(parasol_agent_tokens_total[2m])) * 60. ParasolAssistantTokenSpendHigh fires when a user went above 5000 AND hit the usage limit (429) in the last 10 min'
+            description: 'sum by (user, agent) (rate(desk_agent_tokens_total[2m])) * 60. DeskAssistantTokenSpendHigh fires when a user went above 5000 AND hit the usage limit (429) in the last 10 min'
           plugin:
             kind: TimeSeriesChart
             spec:
@@ -82,14 +82,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (user, agent) (rate(parasol_agent_tokens_total{user=~"$user", agent=~"$agent"}[2m])) * 60
+                  query: sum by (user, agent) (rate(desk_agent_tokens_total{user=~"$user", agent=~"$agent"}[2m])) * 60
                   seriesNameFormat: '{{user}} via {{agent}}'
       spendTable:
         kind: Panel
         spec:
           display:
             name: Tokens by user and agent (since the portal started)
-            description: 'sum by (user, agent, env) (parasol_agent_tokens_total): each row reads agent X on behalf of user Y'
+            description: 'sum by (user, agent, env) (desk_agent_tokens_total): each row reads agent X on behalf of user Y'
           plugin:
             kind: Table
             spec:
@@ -117,14 +117,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (user, agent, env) (parasol_agent_tokens_total{user=~"$user", agent=~"$agent"})
+                  query: sum by (user, agent, env) (desk_agent_tokens_total{user=~"$user", agent=~"$agent"})
                   seriesNameFormat: ''
       tierTable:
         kind: Panel
         spec:
           display:
             name: Tokens by tier and agent (since the portal started)
-            description: 'Cost per team: parasol_agent_tokens_total summed by MaaS tier (the subscription whose key the portal used) and agent. Contractors (the portal''s maas.contractor.users, default nina.contractor) spend on parasol-contractor, everyone else on parasol-stage. Per-team quality and cost per turn: MLflow traces tagged team'
+            description: 'Cost per team: desk_agent_tokens_total summed by MaaS tier (the subscription whose key the portal used) and agent. Contractors (the portal''s maas.contractor.users, default nina.contractor) spend on parasol-contractor, everyone else on parasol-stage. Per-team quality and cost per turn: MLflow traces tagged team'
           plugin:
             kind: Table
             spec:
@@ -149,14 +149,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (tier, agent) (label_replace(parasol_agent_tokens_total{user=~"nina.contractor", agent=~"$agent"}, "tier", "contractor (parasol-contractor)", "", "") or label_replace(parasol_agent_tokens_total{user!~"nina.contractor", agent=~"$agent"}, "tier", "staff (parasol-stage)", "", ""))
+                  query: sum by (tier, agent) (label_replace(desk_agent_tokens_total{user=~"nina.contractor", agent=~"$agent"}, "tier", "contractor (parasol-contractor)", "", "") or label_replace(desk_agent_tokens_total{user!~"nina.contractor", agent=~"$agent"}, "tier", "staff (parasol-stage)", "", ""))
                   seriesNameFormat: ''
       modelCalls:
         kind: Panel
         spec:
           display:
             name: Model calls per agent and user (calls/min)
-            description: sum by (agent, user) (rate(parasol_agent_model_calls_total[5m])) * 60
+            description: sum by (agent, user) (rate(desk_agent_model_calls_total[5m])) * 60
           plugin:
             kind: TimeSeriesChart
             spec:
@@ -176,14 +176,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (agent, user) (rate(parasol_agent_model_calls_total{user=~"$user", agent=~"$agent"}[5m])) * 60
+                  query: sum by (agent, user) (rate(desk_agent_model_calls_total{user=~"$user", agent=~"$agent"}[5m])) * 60
                   seriesNameFormat: '{{user}} via {{agent}}'
       latencyP95:
         kind: Panel
         spec:
           display:
             name: Assistant turn latency P95 per agent (seconds)
-            description: histogram_quantile(0.95, sum by (le, agent) (rate(parasol_agent_latency_seconds_bucket[5m])))
+            description: histogram_quantile(0.95, sum by (le, agent) (rate(desk_agent_latency_seconds_bucket[5m])))
           plugin:
             kind: TimeSeriesChart
             spec:
@@ -203,14 +203,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: histogram_quantile(0.95, sum by (le, agent) (rate(parasol_agent_latency_seconds_bucket{user=~"$user", agent=~"$agent"}[5m])))
+                  query: histogram_quantile(0.95, sum by (le, agent) (rate(desk_agent_latency_seconds_bucket{user=~"$user", agent=~"$agent"}[5m])))
                   seriesNameFormat: P95 {{agent}}
       toolTable:
         kind: Panel
         spec:
           display:
             name: Tool calls by tool, user, agent and status
-            description: 'sum by (tool, user, agent, status) (parasol_tool_calls_total): 200 = reached the tool through the gateway, 403 = refused (Approve without the role)'
+            description: 'sum by (tool, user, agent, status) (desk_tool_calls_total): 200 = reached the tool through the gateway, 403 = refused (Approve without the role)'
           plugin:
             kind: Table
             spec:
@@ -236,14 +236,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (tool, user, agent, status) (parasol_tool_calls_total{user=~"$user", agent=~"$agent"})
+                  query: sum by (tool, user, agent, status) (desk_tool_calls_total{user=~"$user", agent=~"$agent"})
                   seriesNameFormat: ''
       toolStatus:
         kind: Panel
         spec:
           display:
             name: Tool calls by status (cumulative)
-            description: sum by (status) (parasol_tool_calls_total)
+            description: sum by (status) (desk_tool_calls_total)
           plugin:
             kind: TimeSeriesChart
             spec:
@@ -263,7 +263,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (status) (parasol_tool_calls_total{user=~"$user", agent=~"$agent"})
+                  query: sum by (status) (desk_tool_calls_total{user=~"$user", agent=~"$agent"})
                   seriesNameFormat: status {{status}}
       rejectTable:
         kind: Panel
@@ -299,7 +299,7 @@ spec:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: label_replace(sum(auth_server_evaluator_denied{evaluator_name="approved-agent"}), "reason", "403 not via an approved agent (MCP gateway)", "", "") or label_replace(sum(auth_server_evaluator_denied{evaluator_name="tool-access-check"}),
-                    "reason", "403 role does not allow the tool (MCP gateway)", "", "") or label_replace(sum by (user, agent) (parasol_agent_rejections_total{reason="usage_limit"}), "reason", "429 usage
+                    "reason", "403 role does not allow the tool (MCP gateway)", "", "") or label_replace(sum by (user, agent) (desk_agent_rejections_total{reason="usage_limit"}), "reason", "429 usage
                     limit (MaaS token budget)", "", "") or label_replace(sum(limited_calls), "reason", "429 all models, all users (Limitador)", "", "")
                   seriesNameFormat: ''
       rejectSeries:
@@ -328,7 +328,7 @@ spec:
                 kind: PrometheusTimeSeriesQuery
                 spec:
                   query: label_replace(sum(auth_server_evaluator_denied{evaluator_name="approved-agent"}), "reason", "403 not via an approved agent (MCP gateway)", "", "") or label_replace(sum(auth_server_evaluator_denied{evaluator_name="tool-access-check"}),
-                    "reason", "403 role does not allow the tool (MCP gateway)", "", "") or label_replace(sum by (user, agent) (parasol_agent_rejections_total{reason="usage_limit"}), "reason", "429 usage
+                    "reason", "403 role does not allow the tool (MCP gateway)", "", "") or label_replace(sum by (user, agent) (desk_agent_rejections_total{reason="usage_limit"}), "reason", "429 usage
                     limit (MaaS token budget)", "", "") or label_replace(sum(limited_calls), "reason", "429 all models, all users (Limitador)", "", "")
                   seriesNameFormat: '{{reason}} {{user}}'
       rejectNote:
@@ -350,13 +350,13 @@ spec:
                 * `tool approve_change denied for lena azp=msg-desk-agent`: the agent asked, the person lacks the role
 
 
-                429s name the user here (portal counter, labels user and agent) and in the ParasolAssistantTokenSpendHigh alert.'
+                429s name the user here (portal counter, labels user and agent) and in the DeskAssistantTokenSpendHigh alert.'
       guardHits:
         kind: Panel
         spec:
           display:
             name: Guardrail hits by detector, action, user and agent
-            description: 'sum by (detector, action, user, agent) (parasol_guardrails_detections_total): flag = document instruction flagged, block = turn refused, mask = personal data redacted, redact = external link removed from an answer'
+            description: 'sum by (detector, action, user, agent) (desk_guardrails_detections_total): flag = document instruction flagged, block = turn refused, mask = personal data redacted, redact = external link removed from an answer'
           plugin:
             kind: Table
             spec:
@@ -382,14 +382,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (detector, action, user, agent) (parasol_guardrails_detections_total{user=~"$user", agent=~"$agent"})
+                  query: sum by (detector, action, user, agent) (desk_guardrails_detections_total{user=~"$user", agent=~"$agent"})
                   seriesNameFormat: ''
       guardScore:
         kind: Panel
         spec:
           display:
             name: Guardrail last score by detector and action
-            description: 'max by (detector, action, user, agent) (parasol_guardrails_score): the score of the latest detection (regex and topic score 1.0)'
+            description: 'max by (detector, action, user, agent) (desk_guardrails_score): the score of the latest detection (regex and topic score 1.0)'
           plugin:
             kind: Table
             spec:
@@ -415,14 +415,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: max by (detector, action, user, agent) (parasol_guardrails_score{user=~"$user", agent=~"$agent"})
+                  query: max by (detector, action, user, agent) (desk_guardrails_score{user=~"$user", agent=~"$agent"})
                   seriesNameFormat: ''
       guardSeries:
         kind: Panel
         spec:
           display:
             name: Guardrail hits over time (cumulative)
-            description: sum by (detector, action) (parasol_guardrails_detections_total)
+            description: sum by (detector, action) (desk_guardrails_detections_total)
           plugin:
             kind: TimeSeriesChart
             spec:
@@ -442,14 +442,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (detector, action) (parasol_guardrails_detections_total{user=~"$user", agent=~"$agent"})
+                  query: sum by (detector, action) (desk_guardrails_detections_total{user=~"$user", agent=~"$agent"})
                   seriesNameFormat: '{{detector}} {{action}}'
       alertState:
         kind: Panel
         spec:
           display:
-            name: 'ParasolAssistantTokenSpendHigh: alert state per user and agent'
-            description: 'ALERTS{alertname="ParasolAssistantTokenSpendHigh"}: 1 while pending or firing'
+            name: 'DeskAssistantTokenSpendHigh: alert state per user and agent'
+            description: 'ALERTS{alertname="DeskAssistantTokenSpendHigh"}: 1 while pending or firing'
           plugin:
             kind: TimeSeriesChart
             spec:
@@ -473,134 +473,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: max by (alertstate, user, agent, namespace) (ALERTS{alertname="ParasolAssistantTokenSpendHigh", user=~"$user", agent=~"$agent"})
+                  query: max by (alertstate, user, agent, namespace) (ALERTS{alertname="DeskAssistantTokenSpendHigh", user=~"$user", agent=~"$agent"})
                   seriesNameFormat: '{{alertstate}} {{user}} via {{agent}}'
-      ragRetrievals:
-        kind: Panel
-        spec:
-          display:
-            name: Knowledge-base searches by user, agent and environment
-            description: 'sum by (user, agent, env) (parasol_rag_retrievals_total): one count per search_knowledge call, retrieval runs as the user'
-          plugin:
-            kind: Table
-            spec:
-              density: compact
-              columnSettings:
-              - name: timestamp
-                hide: true
-              - name: user
-                header: user
-              - name: agent
-                header: agent
-              - name: env
-                header: env
-              - name: value
-                header: count
-                sort: desc
-                enableSorting: true
-          queries:
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: PrometheusTimeSeriesQuery
-                spec:
-                  query: sum by (user, agent, env) (parasol_rag_retrievals_total{user=~"$user", agent=~"$agent"})
-                  seriesNameFormat: ''
-      ragWithheld:
-        kind: Panel
-        spec:
-          display:
-            name: Passages withheld by classification, user and agent
-            description: 'sum by (classification, user, agent) (parasol_rag_withheld_total): matching passages the user may not read (never returned, never in the model context)'
-          plugin:
-            kind: Table
-            spec:
-              density: compact
-              columnSettings:
-              - name: timestamp
-                hide: true
-              - name: classification
-                header: classification
-              - name: user
-                header: user
-              - name: agent
-                header: agent
-              - name: value
-                header: count
-                sort: desc
-                enableSorting: true
-          queries:
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: PrometheusTimeSeriesQuery
-                spec:
-                  query: sum by (classification, user, agent) (parasol_rag_withheld_total{user=~"$user", agent=~"$agent"})
-                  seriesNameFormat: ''
-      ragRestricted:
-        kind: Panel
-        spec:
-          display:
-            name: Restricted documents read, by document, user and agent
-            description: 'sum by (doc_id, user, agent) (parasol_rag_restricted_access_total): every restricted (claims managers only) document returned; the server log has one audit line per access'
-          plugin:
-            kind: Table
-            spec:
-              density: compact
-              columnSettings:
-              - name: timestamp
-                hide: true
-              - name: doc_id
-                header: doc_id
-              - name: user
-                header: user
-              - name: agent
-                header: agent
-              - name: value
-                header: count
-                sort: desc
-                enableSorting: true
-          queries:
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: PrometheusTimeSeriesQuery
-                spec:
-                  query: sum by (doc_id, user, agent) (parasol_rag_restricted_access_total{user=~"$user", agent=~"$agent"})
-                  seriesNameFormat: ''
-      ragWithheldSeries:
-        kind: Panel
-        spec:
-          display:
-            name: Passages withheld over time by classification (cumulative)
-            description: sum by (classification) (parasol_rag_withheld_total)
-          plugin:
-            kind: TimeSeriesChart
-            spec:
-              legend:
-                mode: table
-                position: right
-              visual:
-                display: line
-                lineWidth: 1.5
-                areaOpacity: 0.2
-              yAxis:
-                format:
-                  unit: decimal
-          queries:
-          - kind: TimeSeriesQuery
-            spec:
-              plugin:
-                kind: PrometheusTimeSeriesQuery
-                spec:
-                  query: sum by (classification) (parasol_rag_withheld_total{user=~"$user", agent=~"$agent"})
-                  seriesNameFormat: '{{classification}}'
       toolServers:
         kind: Panel
         spec:
           display:
             name: 'MCP servers seen by the tool scanner (tools, version, registered on the gateway)'
-            description: 'parasol_mcp_tool_scan_tools: registered=true is federated by the MCP gateway (MCPServerRegistration), false is a candidate nobody registered'
+            description: 'desk_mcp_tool_scan_tools: registered=true is federated by the MCP gateway (MCPServerRegistration), false is a candidate nobody registered'
           plugin:
             kind: Table
             spec:
@@ -622,14 +502,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: max by (server, registered, version) (parasol_mcp_tool_scan_tools)
+                  query: max by (server, registered, version) (desk_mcp_tool_scan_tools)
                   seriesNameFormat: ''
       toolFindings:
         kind: Panel
         spec:
           display:
             name: Tool descriptions with instructions for the assistant
-            description: 'parasol_mcp_tool_description_findings: one row per tool and matching rule (guardrails-rules patterns, scanner rules, names of other servers tools). Log: oc logs -n mcp-system deploy/mcp-tool-scanner | grep action=flag'
+            description: 'desk_mcp_tool_description_findings: one row per tool and matching rule (guardrails-rules patterns, scanner rules, names of other servers tools). Log: oc logs -n mcp-system deploy/mcp-tool-scanner | grep action=flag'
           plugin:
             kind: Table
             spec:
@@ -653,14 +533,14 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: max by (server, registered, tool, source, rule) (parasol_mcp_tool_description_findings) > 0
+                  query: max by (server, registered, tool, source, rule) (desk_mcp_tool_description_findings) > 0
                   seriesNameFormat: ''
       toolDrift:
         kind: Panel
         spec:
           display:
             name: 'Tool definitions against the pin reviewed in Git (1 = drift, possible rug pull)'
-            description: 'parasol_mcp_tool_definition_drift: sha256 of name, description and schema vs annotation desk.example/tools-sha256; pin=none means nothing was pinned. Alert MCPToolDefinitionDrift'
+            description: 'desk_mcp_tool_definition_drift: sha256 of name, description and schema vs annotation desk.example/tools-sha256; pin=none means nothing was pinned. Alert MCPToolDefinitionDrift'
           plugin:
             kind: Table
             spec:
@@ -682,7 +562,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: max by (server, registered, pin) (parasol_mcp_tool_definition_drift)
+                  query: max by (server, registered, pin) (desk_mcp_tool_definition_drift)
                   seriesNameFormat: ''
     layouts:
     - kind: Grid
@@ -784,35 +664,6 @@ spec:
           y: 8
           width: 24
           height: 7
-    - kind: Grid
-      spec:
-        display:
-          title: 'Knowledge base: retrieval as the user (Showcase 3)'
-        items:
-        - content:
-            $ref: '#/spec/panels/ragRetrievals'
-          x: 0
-          y: 0
-          width: 12
-          height: 8
-        - content:
-            $ref: '#/spec/panels/ragWithheld'
-          x: 12
-          y: 0
-          width: 12
-          height: 8
-        - content:
-            $ref: '#/spec/panels/ragRestricted'
-          x: 0
-          y: 8
-          width: 12
-          height: 8
-        - content:
-            $ref: '#/spec/panels/ragWithheldSeries'
-          x: 12
-          y: 8
-          width: 12
-          height: 8
     - kind: Grid
       spec:
         display:

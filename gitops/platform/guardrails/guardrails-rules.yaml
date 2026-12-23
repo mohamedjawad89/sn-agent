@@ -24,7 +24,7 @@ data:
 
     Every model-path decision is one log line of deploy/guardrails-proxy:
       guardrail action=<block|mask|redact> detector=<id> score=<0..1> user=<user> agent=<agent> trace=<trace id> text=<match>
-    and one count of parasol_guardrails_detections_total{detector,action,user,agent} (dashboard: Parasol
+    and one count of desk_guardrails_detections_total{detector,action,user,agent} (dashboard: Desk
     Assistant Token Spend, panel "Guardrail hits"). Tool-result blocks are in the MCP gateway's log
     (oc logs -n mcp-system deploy/mcp-gateway | grep 'guardrails blocked').
 

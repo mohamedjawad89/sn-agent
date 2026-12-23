@@ -55,7 +55,7 @@ and the image is pinned by digest; a violation fails the task and promote is ski
 (ConfigMap `desk-secured/agent-prompt-release`: the registered text the gate evaluated and its registry
 version; the portal reads only this, so a Git edit of the prompt waits for a release; admission policy
 `parasol-released-prompt-writer` refuses any other writer, cluster admins included, and alert
-`ParasolReleasedPromptChangeRefused` fires on a refusal), then merge-patches the
+`DeskReleasedPromptChangeRefused` fires on a refusal), then merge-patches the
 Application `openshift-gitops/env-secured` (`kustomize.images` = the signed digest, `kustomize.replicas`
 portal=1; its other kustomize patches are untouched), records the prompt and model version as
 annotations, then waits until Argo CD reports Synced/Healthy on that digest. The pipeline SA may only

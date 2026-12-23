@@ -1,7 +1,7 @@
 # Guardrails for MCP tool calls (Connectivity Link 1.5 MCP gateway): the gateway sends each tool call's arguments
 # and each tool result to NeMo Guardrails (POST <url>/v1/checks) with the config ids of that server and blocks
 # on "blocked" (the result becomes an error "blocked by guardrails"). Wiring, both annotations:
-#   MCPGatewayExtension mcp-gateway-extension:  mcp.kuadrant.io/guardrails-ref: parasol-guardrails
+#   MCPGatewayExtension mcp-gateway-extension:  mcp.kuadrant.io/guardrails-ref: desk-guardrails
 #   MCPServerRegistration sn-incident:          mcp.kuadrant.io/guardrails-config-ids: itsm-ticket-results
 # configIDs empty = no global check: only servers that name a config are checked (today sn-incident).
 # failMode deny: NeMo unreachable, a 5xx or the 8 s check timeout -> the call is refused, never let through.
@@ -12,7 +12,7 @@
 apiVersion: v1
 kind: Secret
 metadata:
-  name: parasol-guardrails
+  name: desk-guardrails
   namespace: mcp-system
   labels:
     mcp.kuadrant.io/secret: "true"

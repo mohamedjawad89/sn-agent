@@ -34,7 +34,7 @@ spec:
                       - header_filter:
                           header: {name: x-mcp-method, string_match: {exact: tools/call}}
                       - status_code_filter:
-                          comparison: {op: GE, value: {default_value: 401, runtime_key: parasol_decision_log_min_status}}
+                          comparison: {op: GE, value: {default_value: 401, runtime_key: desk_decision_log_min_status}}
                 typed_config:
                   "@type": type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
                   log_format:

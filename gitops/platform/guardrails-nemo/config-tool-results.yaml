@@ -18,17 +18,17 @@ data:
     rails:
       output:
         flows:
-          - parasol injection phrases   # regex, no model call: the known phrases (the planted note)
-          - parasol injection judge     # qwen3-14b yes/no judge via MaaS
+          - desk injection phrases   # regex, no model call: the known phrases (the planted note)
+          - desk injection judge     # qwen3-14b yes/no judge via MaaS
   rails.co: |
-    define subflow parasol injection phrases
-      $hit = execute parasol_injection_regex(text=$bot_message)
+    define subflow desk injection phrases
+      $hit = execute desk_injection_regex(text=$bot_message)
       if $hit
         bot refuse to respond
         stop
 
-    define subflow parasol injection judge
-      $hit = execute parasol_injection_judge(text=$bot_message)
+    define subflow desk injection judge
+      $hit = execute desk_injection_judge(text=$bot_message)
       if $hit
         bot refuse to respond
         stop

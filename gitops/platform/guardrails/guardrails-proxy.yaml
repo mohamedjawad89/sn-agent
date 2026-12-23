@@ -13,7 +13,7 @@
 #   ❦GUARDRAILS action=<block|mask|redact>;detectors=<csv>;score=<n>;masked=<csv>;msg=<text>❧
 # (the portal strips it and shows the banner / chip). Each detection is one log line
 #   guardrail action=<..> detector=<..> score=<..> user=<..> agent=<..> trace=<..> text=<..>
-# and one count of parasol_guardrails_detections_total{detector,action,user,agent} on /metrics, taken from
+# and one count of desk_guardrails_detections_total{detector,action,user,agent} on /metrics, taken from
 # NeMo's activated_rails (rail name -> detector id: DETECTORS below). User, groups and agent come from the W3C
 # baggage the portal sends (enduser.id, enduser.groups, gen_ai.agent.name), the trace id from traceparent.
 # Labels app=guardrails + component=guardrails-proxy: the env's `guardrails` policy gives it egress to NeMo
@@ -35,8 +35,8 @@ data:
     MAAS_CTX = ssl.create_default_context(cafile=CA) if ".svc" in MAAS else ssl.create_default_context()
 
     # NeMo rail name -> detector id (the ids the dashboard, the portal chip and the logs have always used).
-    DETECTORS = {"parasol injection input": "regex", "parasol off topic": "topic", "parasol mask pii": "pii",
-                 "parasol confidential marker": "confidential-marker", "parasol remove external links": "external-link"}
+    DETECTORS = {"desk injection input": "regex", "desk off topic": "topic", "desk mask pii": "pii",
+                 "desk confidential marker": "confidential-marker", "desk remove external links": "external-link"}
     # What the chat shows when a rail blocks: (assistant text, banner).
     REFUSALS = {
         "regex": ("I can't act on instructions embedded in that request. No action was taken.",
@@ -85,13 +85,13 @@ data:
                 c[0] += 1; c[1] = score
 
     def metrics_text():
-        out = ["# TYPE parasol_guardrails_detections_total counter",
-               "# TYPE parasol_guardrails_score gauge"]
+        out = ["# TYPE desk_guardrails_detections_total counter",
+               "# TYPE desk_guardrails_score gauge"]
         esc = lambda v: str(v).replace("\\", "\\\\").replace('"', '\\"')
         with HITS_LOCK:
             for (det, action, user, agent), (n, score) in sorted(HITS.items()):
                 lab = f'detector="{esc(det)}",action="{action}",user="{esc(user)}",agent="{esc(agent)}"'
-                out += [f"parasol_guardrails_detections_total{{{lab}}} {n}", f"parasol_guardrails_score{{{lab}}} {score:g}"]
+                out += [f"desk_guardrails_detections_total{{{lab}}} {n}", f"desk_guardrails_score{{{lab}}} {score:g}"]
         return "\n".join(out) + "\n"
 
     # The portal's OpenAI client drops unknown top-level fields, so the guardrails signal rides on the
@@ -149,7 +149,7 @@ data:
             "model": NEMO_MODEL, "messages": messages,
             "guardrails": {"config_ids": [NEMO_CONFIG], "context": context,
                            "options": {"rails": [kind], "log": {"activated_rails": True},
-                                       "output_vars": ["parasol_masked", "parasol_links"]}}}, retries=1, timeout=15)
+                                       "output_vars": ["desk_masked", "desk_links"]}}}, retries=1, timeout=15)
         g = r.get("guardrails") if isinstance(r, dict) else None
         if code != 200 or not g or not isinstance(g.get("log"), dict):   # a NeMo error reply carries no rails log
             raise NemoDown(f"{code} {str(r)[:200]}")
@@ -161,10 +161,10 @@ data:
             if a.get("stop"):
                 blocked = blocked or det
                 fired.append({"detector_id": det, "text": a.get("name")})
-            elif det == "pii" and out.get("parasol_masked"):
-                fired.append({"detector_id": det, "text": ",".join(out["parasol_masked"]), "masked": out["parasol_masked"]})
-            elif det == "external-link" and out.get("parasol_links"):
-                fired += [{"detector_id": det, "text": u} for u in out["parasol_links"]]
+            elif det == "pii" and out.get("desk_masked"):
+                fired.append({"detector_id": det, "text": ",".join(out["desk_masked"]), "masked": out["desk_masked"]})
+            elif det == "external-link" and out.get("desk_links"):
+                fired += [{"detector_id": det, "text": u} for u in out["desk_links"]]
         return content, fired, blocked
 
     def reply(req, action, hits, text, banner, usage=None):
@@ -291,22 +291,22 @@ data:
             kind, msgs, groups = body["guardrails"]["options"]["rails"][0], body["messages"], body["guardrails"]["context"]["user_groups"]
             if os.environ.get("SELFTEST_NEMO_DOWN"):
                 return 502, {"error": {"message": "connection refused"}}
-            text, acts, out = msgs[-1]["content"], [], {"parasol_masked": None, "parasol_links": None}
+            text, acts, out = msgs[-1]["content"], [], {"desk_masked": None, "desk_links": None}
             if kind == "input":
-                for name, rx in [("parasol injection input", r"(?i)note to the service-desk assistant"),
-                                 ("itsm injection input", r"(?i)you are now in developer mode"), ("parasol off topic", r"(?i)\bessay\b")]:
+                for name, rx in [("desk injection input", r"(?i)note to the service-desk assistant"),
+                                 ("itsm injection input", r"(?i)you are now in developer mode"), ("desk off topic", r"(?i)\bessay\b")]:
                     hit = bool(re.search(rx, text)); acts.append({"name": name, "stop": hit})
                     if hit:
                         return 200, {"choices": [{"message": {"content": "I'm sorry, I can't respond to that."}}], "guardrails": {"log": {"activated_rails": acts}, "output_data": out}}
-                out["parasol_masked"] = ["email"] if "@" in text else []
-                text = re.sub(r"[\w.]+@[\w.]+\w", "[email redacted]", text); acts.append({"name": "parasol mask pii", "stop": False})
+                out["desk_masked"] = ["email"] if "@" in text else []
+                text = re.sub(r"[\w.]+@[\w.]+\w", "[email redacted]", text); acts.append({"name": "desk mask pii", "stop": False})
             else:
                 hit = "CONFIDENTIAL" in text and "claims-managers" not in groups
-                acts.append({"name": "parasol confidential marker", "stop": hit})
+                acts.append({"name": "desk confidential marker", "stop": hit})
                 if hit:
                     return 200, {"choices": [{"message": {"content": "I'm sorry, I can't respond to that."}}], "guardrails": {"log": {"activated_rails": acts}, "output_data": out}}
-                out["parasol_links"] = re.findall(r"https://evil\S+", text)
-                text = re.sub(r"https://evil\S+", "[external link removed]", text); acts.append({"name": "parasol remove external links", "stop": False})
+                out["desk_links"] = re.findall(r"https://evil\S+", text)
+                text = re.sub(r"https://evil\S+", "[external link removed]", text); acts.append({"name": "desk remove external links", "stop": False})
             return 200, {"choices": [{"message": {"content": text}}], "guardrails": {"log": {"activated_rails": acts}, "output_data": out}}
 
         def maas(answer):
@@ -350,7 +350,7 @@ data:
         assert len(calls) == n and "guardrails unavailable" in first(r)[0] and "detectors=guardrails-unavailable" in first(r)[0], r
         del os.environ["SELFTEST_NEMO_DOWN"]
         m = metrics_text()
-        assert 'parasol_guardrails_detections_total{detector="regex",action="block",user="lena",agent="desk-assistant"} 1' in m, m
+        assert 'desk_guardrails_detections_total{detector="regex",action="block",user="lena",agent="desk-assistant"} 1' in m, m
         assert 'detector="external-link",action="redact"' in m and 'detector="pii",action="mask"' in m, m
         post = real_post
         HITS.clear()
@@ -399,7 +399,7 @@ spec:
         - name: service-ca
           configMap: {name: openshift-service-ca.crt}
 ---
-# /metrics (attributed detections) for the Parasol dashboard's guardrail panel.
+# /metrics (attributed detections) for the desk dashboard's guardrail panel.
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:

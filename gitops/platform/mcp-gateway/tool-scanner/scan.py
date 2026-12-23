@@ -58,7 +58,7 @@ def rpc(url, msg, session=None):
 def list_tools(url):
     init, sid = rpc(url, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-03-26", "capabilities": {},
-        "clientInfo": {"name": "parasol-tool-scanner", "version": "1"}}})
+        "clientInfo": {"name": "desk-tool-scanner", "version": "1"}}})
     rpc(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, sid)
     tools, cursor = [], None
     while True:
@@ -147,18 +147,18 @@ def esc(v):
 
 
 def metrics_text():
-    out = ["# TYPE parasol_mcp_tool_scan_up gauge", "# TYPE parasol_mcp_tool_scan_tools gauge",
-           "# TYPE parasol_mcp_tool_description_findings gauge", "# TYPE parasol_mcp_tool_definition_drift gauge"]
+    out = ["# TYPE desk_mcp_tool_scan_up gauge", "# TYPE desk_mcp_tool_scan_tools gauge",
+           "# TYPE desk_mcp_tool_description_findings gauge", "# TYPE desk_mcp_tool_definition_drift gauge"]
     with LOCK:
         for _, s in sorted(STATE.items()):
             lab = f'server="{esc(s["server"])}",registered="{s["registered"]}"'
-            out.append(f"parasol_mcp_tool_scan_up{{{lab}}} {1 if s['up'] else 0}")
+            out.append(f"desk_mcp_tool_scan_up{{{lab}}} {1 if s['up'] else 0}")
             if not s["up"]:
                 continue
-            out.append(f'parasol_mcp_tool_scan_tools{{{lab},version="{esc(s["version"])}"}} {s["tools"]}')
-            out.append(f'parasol_mcp_tool_definition_drift{{{lab},pin="{"set" if s["pin"] else "none"}"}} {1 if s["drift"] else 0}')
+            out.append(f'desk_mcp_tool_scan_tools{{{lab},version="{esc(s["version"])}"}} {s["tools"]}')
+            out.append(f'desk_mcp_tool_definition_drift{{{lab},pin="{"set" if s["pin"] else "none"}"}} {1 if s["drift"] else 0}')
             for tool, src, rule in s["findings"]:
-                out.append(f'parasol_mcp_tool_description_findings{{{lab},tool="{esc(tool)}",source="{src}",rule="{esc(rule)}"}} 1')
+                out.append(f'desk_mcp_tool_description_findings{{{lab},tool="{esc(tool)}",source="{src}",rule="{esc(rule)}"}} 1')
     return "\n".join(out) + "\n"
 
 
@@ -262,7 +262,7 @@ if __name__ == "__main__":
     assert ("get_weather", "tool-scan", "cross-tool:approve_change") in _f and len(_f) == 2, _f
     STATE["a/b|true"] = {"server": "a/b", "registered": "true", "up": True, "tools": 1, "version": "1", "pin": None,
                          "drift": False, "findings": _f}
-    assert 'parasol_mcp_tool_scan_tools{server="a/b",registered="true",version="1"} 1' in metrics_text(), metrics_text()
+    assert 'desk_mcp_tool_scan_tools{server="a/b",registered="true",version="1"} 1' in metrics_text(), metrics_text()
     STATE.clear()
     _calls = []
     urllib.request.urlopen = lambda req, timeout: (_calls.append(req), __import__("io").BytesIO(b'{"status":"blocked"}'))[1]

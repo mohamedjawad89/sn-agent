@@ -196,7 +196,7 @@ public class AgentService {
             if (mcpAuth.agentRefused()) {
                 LOG.warnf("assistant refused: agent %s was refused by Keycloak (client disabled) caller=%s trace=%s",
                         mcpAuth.agentId(), who, traceId);
-                metrics.counter("parasol_agent_rejections_total", "reason", reason(AGENT_DISABLED), "user", who,
+                metrics.counter("desk_agent_rejections_total", "reason", reason(AGENT_DISABLED), "user", who,
                         "agent", mcpAuth.agentId(), "env", env).increment();
                 TraceContent.answer(root, null, AGENT_DISABLED, secured);
                 return new AgentAnswer(question, null, List.of(), modelName, null,
@@ -236,7 +236,7 @@ public class AgentService {
             LOG.warnf("assistant call failed (authFailure=%s): %s", auth, detail);
             String error = errorMessage(detail, auth);
             // Rejections the platform answered for this user (usage limit 429, offline, key), by reason.
-            metrics.counter("parasol_agent_rejections_total", "reason", reason(error), "user", who,
+            metrics.counter("desk_agent_rejections_total", "reason", reason(error), "user", who,
                     "agent", mcpAuth.agentId(), "env", env).increment();
             TraceContent.answer(root, null, error, secured);
             return new AgentAnswer(question, null, List.of(), modelName, null,
@@ -244,7 +244,7 @@ public class AgentService {
         } finally {
             baggage.close();
             // P95 latency panel: a per-env/user/agent histogram of the whole assistant turn.
-            latency.stop(Timer.builder("parasol_agent_latency_seconds")
+            latency.stop(Timer.builder("desk_agent_latency_seconds")
                     .description("Assistant turn latency (model + MCP round-trips)")
                     .tag("env", env).tag("user", caller.subject()).tag("agent", mcpAuth.agentId())
                     .publishPercentileHistogram()
@@ -256,7 +256,7 @@ public class AgentService {
     private void correction(String detector, String who, String traceId) {
         LOG.infof("guardrail action=correct detector=%s user=%s agent=%s trace=%s", detector, who,
                 mcpAuth.agentId(), traceId);
-        metrics.counter("parasol_guardrail_detections_total", "detector", detector, "action", "correct").increment();
+        metrics.counter("desk_guardrail_detections_total", "detector", detector, "action", "correct").increment();
         Span cs = tracer.spanBuilder("guardrails.answer").startSpan();
         cs.setAttribute("guardrail.action", "correct");
         cs.setAttribute("guardrail.detectors", detector);
@@ -264,14 +264,14 @@ public class AgentService {
     }
 
     /**
-     * parasol_tool_calls_total{tool,user,agent,status}: one count per MCP tool the model invoked on this
+     * desk_tool_calls_total{tool,user,agent,status}: one count per MCP tool the model invoked on this
      * turn: 200 when it returned a result, 503 when the gateway's guardrails check was unavailable, 500 when
      * the gateway refused a (guardrails-blocked) result with HTTP 500, 403 for any other gateway refusal (the Approve path in the desk resource counts its own).
      */
     private void recordToolCalls(List<ToolCall> toolCalls) {
         String user = caller.subject();
         for (ToolCall tc : toolCalls) {
-            metrics.counter("parasol_tool_calls_total", "tool", tc.tool(), "user", user, "agent", mcpAuth.agentId(),
+            metrics.counter("desk_tool_calls_total", "tool", tc.tool(), "user", user, "agent", mcpAuth.agentId(),
                     "status", toolStatus(tc))
                     .increment();
         }
@@ -288,7 +288,7 @@ public class AgentService {
     }
 
     /**
-     * parasol_guardrail_detections_total{detector,action}: one count per detector the guardrails
+     * desk_guardrail_detections_total{detector,action}: one count per detector the guardrails
      * proxy reported on this turn (flag / block / mask), so the dashboard shows detector hits.
      */
     private void recordGuardrail(Guardrail guardrail) {
@@ -299,7 +299,7 @@ public class AgentService {
         for (String detector : guardrail.detectors().split(",")) {
             String d = detector.strip();
             if (!d.isEmpty()) {
-                metrics.counter("parasol_guardrail_detections_total", "detector", d, "action", action)
+                metrics.counter("desk_guardrail_detections_total", "detector", d, "action", action)
                         .increment();
             }
         }
@@ -349,16 +349,16 @@ public class AgentService {
         // offender (e.g. nina.contractor in the night-shift storm); "anonymous" on the free, no-token path.
         String user = caller.subject();
         if (t.inputTokenCount() != null) {
-            metrics.counter("parasol_agent_tokens_total", "type", "input", "env", env, "user", user,
+            metrics.counter("desk_agent_tokens_total", "type", "input", "env", env, "user", user,
                     "agent", mcpAuth.agentId())
                     .increment(t.inputTokenCount());
         }
         if (t.outputTokenCount() != null) {
-            metrics.counter("parasol_agent_tokens_total", "type", "output", "env", env, "user", user,
+            metrics.counter("desk_agent_tokens_total", "type", "output", "env", env, "user", user,
                     "agent", mcpAuth.agentId())
                     .increment(t.outputTokenCount());
         }
-        metrics.counter("parasol_agent_model_calls_total", "env", env, "user", user, "agent", mcpAuth.agentId())
+        metrics.counter("desk_agent_model_calls_total", "env", env, "user", user, "agent", mcpAuth.agentId())
                 .increment();
     }
 

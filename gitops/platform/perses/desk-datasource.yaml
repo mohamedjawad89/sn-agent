@@ -5,7 +5,7 @@
 apiVersion: perses.dev/v1alpha2
 kind: PersesDatasource
 metadata:
-  name: parasol-thanos-querier
+  name: desk-thanos-querier
   namespace: desk-secured
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
@@ -24,4 +24,4 @@ spec:
           kind: HTTPProxy
           spec:
             url: https://thanos-querier.openshift-monitoring.svc.cluster.local:9091
-            secret: parasol-thanos-querier-secret
+            secret: desk-thanos-querier-secret

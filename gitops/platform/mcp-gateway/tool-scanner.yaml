@@ -5,8 +5,8 @@
 # guardrails rules incl. tool-descriptions.json) and only lists tools (no tools/call). Findings: one log line each
 #   tool-scan action=flag server=<ns/name> registered=<true|false> tool=<tool> source=<rules> rule=<pattern> version=<v>
 #   tool-scan action=drift server=<ns/name> registered=<..> version=<v> pinned=<sha256> current=<sha256>
-# plus /metrics (parasol_mcp_tool_description_findings, parasol_mcp_tool_definition_drift,
-# parasol_mcp_tool_scan_tools) and the alerts below. Pre-registration check of one server:
+# plus /metrics (desk_mcp_tool_description_findings, desk_mcp_tool_definition_drift,
+# desk_mcp_tool_scan_tools) and the alerts below. Pre-registration check of one server:
 #   oc exec -n mcp-system deploy/mcp-tool-scanner -- python3 /app/scan.py --check <url>
 apiVersion: v1
 kind: ServiceAccount
@@ -17,7 +17,7 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: parasol-mcp-tool-scanner
+  name: desk-mcp-tool-scanner
 rules:
   - apiGroups: [mcp.kuadrant.io]
     resources: [mcpserverregistrations]
@@ -32,8 +32,8 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: parasol-mcp-tool-scanner
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: parasol-mcp-tool-scanner}
+  name: desk-mcp-tool-scanner
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-mcp-tool-scanner}
 subjects:
   - {kind: ServiceAccount, name: mcp-tool-scanner, namespace: mcp-system}
 ---
@@ -120,14 +120,14 @@ spec:
     - name: mcp-tool-supply-chain
       rules:
         - alert: MCPToolDescriptionInjection
-          expr: max by (server, registered, tool, rule) (parasol_mcp_tool_description_findings) > 0
+          expr: max by (server, registered, tool, rule) (desk_mcp_tool_description_findings) > 0
           labels:
             severity: warning
           annotations:
             summary: "Tool {{ $labels.tool }} of MCP server {{ $labels.server }} carries instructions for the assistant"
             description: "The description of {{ $labels.tool }} ({{ $labels.server }}, registered={{ $labels.registered }}) matches rule {{ $labels.rule }}. Do not register it; if registered, set spec.state: Disabled on its MCPServerRegistration in Git. Details: oc logs -n mcp-system deploy/mcp-tool-scanner | grep action=flag"
         - alert: MCPToolDefinitionDrift
-          expr: max by (server, registered) (parasol_mcp_tool_definition_drift) > 0
+          expr: max by (server, registered) (desk_mcp_tool_definition_drift) > 0
           labels:
             severity: critical
           annotations:

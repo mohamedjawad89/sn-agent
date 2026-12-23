@@ -225,7 +225,7 @@ public class ItsmResource {
     @PermitAll
     public ItsmUsage usage() {
         String user = user();
-        return new ItsmUsage(sum("parasol_agent_model_calls_total", user), sum("parasol_agent_tokens_total", user),
+        return new ItsmUsage(sum("desk_agent_model_calls_total", user), sum("desk_agent_tokens_total", user),
                 STARTED);
     }
 
@@ -375,9 +375,9 @@ public class ItsmResource {
         return a == null ? "none" : a;
     }
 
-    /** parasol_tool_calls_total{tool,user,agent,status}, as the claims resource counted its calls. */
+    /** desk_tool_calls_total{tool,user,agent,status}, as the claims resource counted its calls. */
     private void toolCall(String tool, String status) {
-        metrics.counter("parasol_tool_calls_total", "tool", tool, "user", user(), "agent", agent(), "status", status)
+        metrics.counter("desk_tool_calls_total", "tool", tool, "user", user(), "agent", agent(), "status", status)
                 .increment();
     }
 

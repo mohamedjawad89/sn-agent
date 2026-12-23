@@ -4,5 +4,5 @@ kind: Kustomization
 # and its datasource live in desk-secured, the project they describe.
 resources:
   - uiplugin.yaml
-  - parasol-datasource.yaml
-  - parasol-tokens-dashboard.yaml
+  - desk-datasource.yaml
+  - desk-tokens-dashboard.yaml

@@ -1,7 +1,7 @@
 # Only the release may change the released prompt. ConfigMap agent-prompt-release (the registered text the
 # release gate evaluated) is written by the promote task as desk-build/pipeline; every other identity,
 # cluster admins included, is refused. The namespace controller may delete it with the namespace.
-# Alert on refused attempts: ParasolReleasedPromptChangeRefused (gitops/platform/observability/prometheusrule.yaml).
+# Alert on refused attempts: DeskReleasedPromptChangeRefused (gitops/platform/observability/prometheusrule.yaml).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

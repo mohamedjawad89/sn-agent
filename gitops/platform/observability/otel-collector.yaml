@@ -4,7 +4,7 @@
 #   - MLflow (TP)  -> OpenShift AI MLflow UI, agent turns only (prompt, tool calls, tokens)
 # The MLflow pipeline keeps a whole trace only if one of its spans is the portal's turn root
 # (ChatMessage) or carries gen_ai.agent.name (the claims agent's tool spans, the fraud-check agent), or is a turn of a
-# secured personal assistant (OpenClaw, service parasol-personal-assistant, which sets no gen_ai.agent.name): a chat or
+# secured personal assistant (OpenClaw, service desk-personal-assistant, which sets no gen_ai.agent.name): a chat or
 # night-job turn has an openclaw.model.call span, which ends seconds into the turn, so a turn longer than decision_wait
 # (a quarantined turn retrying its tools, a long night job) is still kept; openclaw.message.processed and openclaw.run
 # cover a turn that never reached the model. OpenClaw's other traces (one per Control UI RPC, diagnostic phases) stay
@@ -60,7 +60,7 @@ spec:
       attributes/assistant-owner:
         include:
           match_type: strict
-          services: [parasol-personal-assistant]
+          services: [desk-personal-assistant]
         actions:
           - {key: enduser.id, from_context: metadata.x-desk-owner, action: upsert}
           - {key: user.id, from_context: metadata.x-desk-owner, action: upsert}
@@ -68,7 +68,7 @@ spec:
         error_mode: ignore
         trace_statements:
           - conditions:
-              - 'resource.attributes["service.name"] == "parasol-personal-assistant" and span.name == "openclaw.message.processed"'
+              - 'resource.attributes["service.name"] == "desk-personal-assistant" and span.name == "openclaw.message.processed"'
             statements:
               - 'set(span.parent_span_id, SpanID(0x0000000000000000))'
       tail_sampling/agent-turns:
@@ -87,7 +87,7 @@ spec:
               span:
                 - 'name == "ChatMessage"'
                 - 'attributes["gen_ai.agent.name"] != nil'
-                - 'resource.attributes["service.name"] == "parasol-personal-assistant" and (name == "openclaw.model.call" or name == "openclaw.message.processed" or name == "openclaw.run")'
+                - 'resource.attributes["service.name"] == "desk-personal-assistant" and (name == "openclaw.model.call" or name == "openclaw.message.processed" or name == "openclaw.run")'
     exporters:
       otlp/tempo:
         endpoint: tempo-desk:4317

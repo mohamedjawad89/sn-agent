@@ -11,9 +11,9 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
     argocd.argoproj.io/sync-wave: "3"
-    # NeMo Guardrails checks on tools/call requests and results (Secret parasol-guardrails, guardrails-config.yaml).
+    # NeMo Guardrails checks on tools/call requests and results (Secret desk-guardrails, guardrails-config.yaml).
     # No global config IDs: only servers that name their own (mcp.kuadrant.io/guardrails-config-ids) are checked.
-    mcp.kuadrant.io/guardrails-ref: parasol-guardrails
+    mcp.kuadrant.io/guardrails-ref: desk-guardrails
 spec:
   targetRef:
     group: gateway.networking.k8s.io
@@ -26,7 +26,7 @@ spec:
   trustedHeadersKey:
     secretName: trusted-headers-public-key
   oauthProtectedResource:
-    resourceName: "Parasol MCP tools"
+    resourceName: "Desk MCP tools"
     resource: "https://mcp.apps.CLUSTER_DOMAIN/mcp"
     authorizationServers:
       - "https://sso.apps.CLUSTER_DOMAIN/realms/msg"   # the service desk realm

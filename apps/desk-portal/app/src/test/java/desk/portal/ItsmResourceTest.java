@@ -193,7 +193,7 @@ class ItsmResourceTest {
         assertEquals("scheduled", b.get("state").asText());
         assertEquals("lena", b.get("approvedBy").asText());   // lena is no change manager: no group check here
         assertTrue(b.has("traceId"));
-        assertEquals(1.0, metrics.counter("parasol_tool_calls_total", "tool", "approve_change", "user", "lena",
+        assertEquals(1.0, metrics.counter("desk_tool_calls_total", "tool", "approve_change", "user", "lena",
                 "agent", "none", "status", "200").count());
     }
 
@@ -245,7 +245,7 @@ class ItsmResourceTest {
         assertEquals(403, r.getStatus());
         assertEquals("MCP gateway: lena may not call approve_change", body(r).get("error").asText());
         assertEquals("approve_change", body(r).get("tool").asText());
-        assertEquals(1.0, metrics.counter("parasol_tool_calls_total", "tool", "approve_change", "user", "lena",
+        assertEquals(1.0, metrics.counter("desk_tool_calls_total", "tool", "approve_change", "user", "lena",
                 "agent", "none", "status", "403").count());
     }
 
@@ -311,9 +311,9 @@ class ItsmResourceTest {
 
     @Test
     void usageCountsThisPersonSinceThePortalStarted() {
-        metrics.counter("parasol_agent_model_calls_total", "user", "lena", "env", "free").increment(3);
-        metrics.counter("parasol_agent_tokens_total", "user", "lena", "env", "free", "kind", "input").increment(1200);
-        metrics.counter("parasol_agent_tokens_total", "user", "omar", "env", "free", "kind", "input").increment(99);
+        metrics.counter("desk_agent_model_calls_total", "user", "lena", "env", "free").increment(3);
+        metrics.counter("desk_agent_tokens_total", "user", "lena", "env", "free", "kind", "input").increment(1200);
+        metrics.counter("desk_agent_tokens_total", "user", "omar", "env", "free", "kind", "input").increment(99);
         ItsmUsage u = api.usage();
         assertEquals(3, u.requests());
         assertEquals(1200, u.tokens());
