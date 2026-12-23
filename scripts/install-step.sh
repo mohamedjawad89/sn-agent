@@ -92,7 +92,11 @@ demo)
   log "Demo data, consoles, catalogs"
   if [ "${SKIP_SEED:-0}" = 1 ]; then echo "SKIP_SEED=1"
   else scripts/seed-demo.sh || warn "demo data incomplete (the lines above name each step)" "./install.sh --step demo"; fi
-  scripts/showroom-framing.sh || warn "console framing headers not applied; Showroom console tabs stay blank" "./install.sh --step demo"
+  # Off by default: it changes browser security headers for every application on the cluster. Off never undoes it: a
+  # cluster may have header rules of its own.
+  if [ "${FRAME_CONSOLES:-}" = 1 ]; then
+    scripts/showroom-framing.sh || warn "console framing headers not applied; Showroom console tabs stay blank" "./install.sh --step demo"
+  else echo "FRAME_CONSOLES is not 1: router headers not touched; open Identity, OpenShift Console and Argo CD in browser tabs of their own"; fi
   scripts/console-plugins.sh || warn "console plugins not enabled; the PipelineRun graph and the Connectivity Link views will be missing" "./install.sh --step demo"
   envsubst '$CLUSTER_DOMAIN' < gitops/platform/mcp-catalog/gen-ai-mcp-servers.yaml | oc apply -f - >/dev/null \
     || warn "MSG MCP gateway missing from Gen AI studio AI asset endpoints" "./install.sh --step demo"

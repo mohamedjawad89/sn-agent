@@ -8,7 +8,8 @@
 # may frame me" (lab-only trade-off). OpenShift AI and MLflow are routed through the router too
 # (Route data-science-gateway, reencrypt), so they are covered. Passthrough routes (oauth-openshift)
 # are not: sign in to a console once in a normal browser tab, then its framed tab reuses the session.
-# Idempotent; the router pods roll once on the first apply. --revert removes the header actions.
+# The install runs it only with FRAME_CONSOLES=1 (install.env). Idempotent; the router pods roll once on the first apply.
+# --revert removes all header actions of the default router, also ones that somebody else set.
 set -euo pipefail
 if [ "${1:-}" = "--revert" ]; then
   oc patch ingresscontroller default -n openshift-ingress-operator --type=json \

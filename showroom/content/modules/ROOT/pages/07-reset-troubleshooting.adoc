@@ -176,7 +176,12 @@ What you should see: one line per step with its HTTP code, for example `create u
 |Reload with a cache-buster, for example `?cb=2` on the Showroom URL.
 
 |A console tab shows "refused to connect"
-|Open the console once in a normal browser tab (link:{console_url}[OpenShift Console,window=_blank] or link:{argocd_url}[Argo CD,window=_blank]), sign in, then reload the Showroom tab.
+|By default the consoles refuse to open inside the Showroom: the tabs *Identity*, *OpenShift Console* and *Argo CD* stay blank. Use them in browser tabs of their own: link:{keycloak_url}/admin/msg/console/[Identity,window=_blank], link:{console_url}[OpenShift Console,window=_blank], link:{argocd_url}[Argo CD,window=_blank].
+
+If the install ran with `FRAME_CONSOLES=1` in `install.env`, open the console once in a normal browser tab, sign in, then reload the Showroom tab. That setting changes browser security headers for every application on the cluster. `scripts/showroom-framing.sh --revert` undoes it: it removes all header actions of the default router.
+
+|The *Service desk secured* tab shows "refused to connect" at sign-in
+|The sign-in page is Keycloak's and refuses the frame in the same way. Sign in once at link:{portal_secured_url}[Service desk secured,window=_blank] in a normal browser tab, then reload the Showroom tab.
 
 |===
 

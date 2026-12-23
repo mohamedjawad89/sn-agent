@@ -213,8 +213,11 @@ after a code change (live reload is off in mock mode). Another port: `PORT=8010 
   model keys made for this demo, with a spending limit at the provider, and delete them afterwards.
 - **Use a disposable cluster, never a shared or production one.** The installer and Argo CD keep cluster-admin rights, so
   whoever can push to the branch the cluster follows controls the cluster. Protect that branch.
-- **The install changes browser security headers for every application on the cluster.** To undo this:
-  `scripts/showroom-framing.sh --revert`.
+- **With `FRAME_CONSOLES=1` the install changes browser security headers for every application on the cluster.** It is off
+  by default. Without it, the guide's tabs Identity, OpenShift Console and Argo CD stay blank: open those consoles in browser
+  tabs of their own, and sign in to the secured portal once in a browser tab. To undo it:
+  `scripts/showroom-framing.sh --revert`, which removes all header actions of the default router. Taking the setting out
+  later does not undo it.
 - **The portal does not check TLS certificates, on the unsecured and on the secured side.**
 - **Everyone who can open the guide shares its Terminal,** and with it the sign-in of the presenter. Run `oc logout` in the
   Terminal after each session.
@@ -359,8 +362,10 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
     - Two bindings have the same name in both and move to the new Terminal at once. The old Terminal can then no longer
       restart the rate limiter or read the Argo CD Applications. The new Terminal cannot get the desk agent's token; the old
       one keeps that right until step 11.
-    - The consoles allow one guide address. `scripts/showroom-framing.sh` moves them to the new one, and the console tabs of
-      the old guide go blank. Run it when the checks above pass, then check the console tabs of the new guide.
+    - The consoles allow one guide address, the old one. To show them inside the new guide, run
+      `scripts/showroom-framing.sh` when the checks above pass (the console tabs of the old guide then go blank), check the
+      console tabs of the new guide, and set `FRAME_CONSOLES=1` in `install.env`. To show them in neither, run
+      `scripts/showroom-framing.sh --revert`: it removes all header actions of the default router.
 
     If a check fails, stop here: the old guide still works. Give people the new link only when all pass.
 11. Remove what is left. `sync_app platform-showroom true` deletes the old guide, its roles and its bindings. Check that the

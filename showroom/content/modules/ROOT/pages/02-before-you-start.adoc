@@ -126,7 +126,7 @@ What you should see: the MSG service desk home page. The *Service health* strip 
 === Service desk secured (lena)
 
 . Select the *Service desk secured* tab.
-. Sign in as `lena` with the password from the facilitator sheet.
+. Sign in as `lena` with the password from the facilitator sheet. If the sign-in page does not load inside the tab, sign in once at link:{portal_secured_url}[Service desk secured,window=_blank] in a normal browser tab, then reload the Showroom tab.
 +
 What you should see: the same home page. The *Open the assistant* button is visible. The *Service health* strip shows `package-tracking` as *Degraded*.
 
@@ -142,14 +142,14 @@ What you should see: the MSG service desk home page signed in as Omar Haddad. Ke
 
 === Identity tab
 
-. Select the *Identity* tab.
+. Select the *Identity* tab. If it stays blank, open link:{keycloak_url}/admin/msg/console/[Identity,window=_blank] in a normal browser tab.
 . If the Keycloak admin console asks for credentials, sign in as `msg-admin` with the password from the facilitator sheet. Whoever prepares the sheet reads it with `oc extract secret/desk-users -n keycloak --keys=msg-admin --to=-` (the same way as lena's and omar's, with their key names). Never type it in front of the audience.
 +
 What you should see: the Keycloak admin console opens on realm `msg`. You do not need it during the pre-flight check, but confirm it loads before you start.
 
 === Argo CD tab
 
-Argo CD keeps its own browser session. The *Argo CD* tab may refuse to open inside the Showroom frame on first use.
+Argo CD keeps its own browser session. The *Argo CD* tab opens inside the Showroom only if the install ran with `FRAME_CONSOLES=1`, and then only after a first sign-in in a normal browser tab. Without that setting the tab stays blank: do steps 1 and 2 and keep that browser tab.
 
 . Open link:{argocd_url}[Argo CD,window=_blank] in a normal browser tab (outside the Showroom).
 . Click *Log in via OpenShift* and sign in.
@@ -157,7 +157,7 @@ Argo CD keeps its own browser session. The *Argo CD* tab may refuse to open insi
 +
 What you should see: every component Synced and Healthy.
 +
-This is a one-time step per browser session. After the first sign-in the tab works inside the frame.
+This is a one-time step per browser session.
 
 == Verify the starting state
 

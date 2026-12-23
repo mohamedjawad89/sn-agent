@@ -52,9 +52,9 @@ data:
       - name: Service desk secured
         url: 'https://portal.apps.CLUSTER_DOMAIN/?from=showroom'
 
-      # The platform consoles are framed like the portals. Their own X-Frame-Options / CSP would
-      # block that, so scripts/showroom-framing.sh (run by the install) rewrites both headers on the
-      # default IngressController to allow this Showroom origin only.
+      # The platform consoles. Their own X-Frame-Options / CSP refuse framing, so these tabs stay blank
+      # unless the install ran with FRAME_CONSOLES=1: scripts/showroom-framing.sh then rewrites both
+      # headers on the default IngressController to allow this Showroom origin only.
       - name: Identity
         url: 'https://sso.apps.CLUSTER_DOMAIN/admin/msg/console/'
       - name: OpenShift Console
