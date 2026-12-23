@@ -3,7 +3,8 @@
 # completed Build of REPO_URL at REPO_REVISION? The Build's own record decides, by digest. The BuildConfig does not: it
 # names the new repository before anything is built from it, and a tag can be moved.
 # Returns 0 proven, 1 not proven (no image, or no such Build), 2 the cluster could not be read.
-# Used by evalhub-gate.sh (build or keep) and pipeline-runs.sh (no release run starts without it).
+# gate_ready <run>: the same as a yes or no, with the reason: no release run starts without it (pipeline-runs.sh,
+# itsm-release.sh). evalhub-gate.sh uses the proof to build or keep the image.
 gate_image_proof() {
   local ns=parasol-eval name=parasol-agent-gate digest builds
   digest="$(oc get istag "$name:latest" -n $ns --ignore-not-found -o jsonpath='{.image.metadata.name}')" || return 2
@@ -20,4 +21,13 @@ def proves(b):
             and (to.get("kind"), to.get("name")) == ("ImageStreamTag", name + ":latest")
             and ((status.get("output") or {}).get("to") or {}).get("imageDigest") == digest)
 sys.exit(0 if any(map(proves, items)) else 1)' "$digest" "$name" "$REPO_URL" "$REPO_REVISION" <<<"$builds"
+}
+gate_ready() {
+  local rc=0; gate_image_proof || rc=$?
+  case $rc in
+    0) return 0;;
+    1) echo "$1 not started: no completed build of $REPO_URL $REPO_REVISION made the release gate's image. First: REPO_URL=$REPO_URL REPO_REVISION=$REPO_REVISION scripts/evalhub-gate.sh (the install's own: ./install.sh --step demo)" >&2;;
+    *) echo "$1 not started: the release gate's image or its builds could not be read" >&2;;
+  esac
+  return 1
 }

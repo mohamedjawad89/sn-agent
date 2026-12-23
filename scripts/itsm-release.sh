@@ -6,6 +6,8 @@
 # Usage: scripts/itsm-release.sh [--git-url URL] [--revision REV] [--wait]
 #   defaults: --git-url = this checkout's origin, --revision = development
 #   --wait   waits for build-container and verify-conforma and prints the digest and the signature verdict
+# The run still starts the evaluation gate, so its image must come from the same repository and branch
+# (scripts/gate-image.sh); without that proof nothing starts. To build it: scripts/evalhub-gate.sh.
 # One run takes about 20-30 min (unverified on this cluster). Every run gets its own name; nothing is deleted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +27,7 @@ REPO_URL="$GIT_URL" REPO_REVISION="$REV"
 oc get pipeline parasol-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)" >&2; exit 1; }
 
 NAME="desk-portal-release-$(date -u +%Y%m%d-%H%M%S)"
+. scripts/gate-image.sh; gate_ready "$NAME" || exit 1
 # Same shape as gitops/platform/pipeline/pipelinerun.yaml, with its own release path label.
 oc create -f - >/dev/null <<YAML
 apiVersion: tekton.dev/v1

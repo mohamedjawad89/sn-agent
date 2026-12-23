@@ -127,6 +127,14 @@ for why in "${reasons[@]}"; do
     [ "$rc" != 0 ] && [ ! -s "$STATE/written" ] && [ ! -s "$STATE/calls" ] && grep -q 'not started' <<<"$out" && ok || bad "gate image not proven ($why, old runs: $old) ($rc): $out"
   done
 done
+# the manual release of the desk, which a person may promote with the signed bypass: the same proof
+echo 'exec bash scripts/itsm-release.sh --git-url '"$URL"' --revision '"$REV" > "$W/tree/manual-release"
+state; run manual-release
+[ "$rc" = 0 ] && [ "$(sources)" = "PipelineRun $URL $REV source/gitops/envs/secured/system-prompt.txt" ] && ok || bad "manual release with a proven gate image ($rc): $out"
+for why in "${reasons[@]}"; do
+  state; unproven "$why"; run manual-release
+  [ "$rc" = 1 ] && [ ! -s "$STATE/written" ] && grep -q 'not started' <<<"$out" && ok || bad "manual release, gate image not proven ($why) ($rc): $out"
+done
 
 # ---- 3 evalhub-gate.sh: it ends at the first call to EvalHub (the stub curl fails) -----------------------------------
 cat > "$W/bin/curl" <<'STUB'

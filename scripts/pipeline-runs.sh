@@ -20,15 +20,6 @@ cd "$(dirname "$0")/.."
 NS=parasol-build
 . scripts/repo-source.sh; repo_source || exit 1
 . scripts/gate-image.sh
-gate_ready() {   # before a run is started or an old one deleted
-  local rc=0; gate_image_proof || rc=$?
-  case $rc in
-    0) return 0;;
-    1) echo "$1 not started: no completed build of $REPO_URL $REPO_REVISION made the release gate's image. First: scripts/evalhub-gate.sh (install: ./install.sh --step demo)" >&2;;
-    *) echo "$1 not started: the release gate's image or its builds could not be read" >&2;;
-  esac
-  return 1
-}
 run() {  # run <candidate> <prompt alias> <prompt file in the repo>
   local name="parasol-portal-release-$1" st stale="" d pin src
   st=$(oc get pipelinerun "$name" -n $NS -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || true)
