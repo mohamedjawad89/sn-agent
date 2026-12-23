@@ -28,6 +28,6 @@ oc -n "$NS" label secret $names inference.llm-d.ai/ipp-managed=true --overwrite 
 # An ExternalProvider created before its Secret stays Failed ("secret not found") until something requeues it;
 # touch every provider so a re-run (or an upgrade that adds a model) heals that without manual steps.
 for p in $(oc get externalprovider -n "$NS" -o name 2>/dev/null); do
-  oc annotate -n "$NS" "$p" parasol.example/secrets-written="$(date +%s)" --overwrite >/dev/null
+  oc annotate -n "$NS" "$p" desk.example/secrets-written="$(date +%s)" --overwrite >/dev/null
 done
 echo "upstream secrets written in $NS: $names"

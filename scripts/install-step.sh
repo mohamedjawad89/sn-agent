@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install-step.sh <step> : one step of the install, run by an Argo CD hook Job of the root Application parasol
+# install-step.sh <step> : one step of the install, run by an Argo CD hook Job of the root Application desk
 # (gitops/bootstrap, started by install.sh) from a clone of this repository, in the installer image.
 # Environment: the values ConfigMap install-values (non-secret settings computed by install.sh) and the Secret
 # install-secrets (AGENT_KEY, GUARD_KEY, JUDGE_KEY). A WARN is printed with its re-run command and the
@@ -20,14 +20,14 @@ operators)
   ;;
 secrets)
   log "Secrets that never go to Git"
-  for ns in parasol-free parasol-secured parasol-build parasol-eval models-as-a-service redhat-ai-gateway-infra; do
+  for ns in desk-free desk-secured desk-build desk-eval models-as-a-service redhat-ai-gateway-infra; do
     oc get ns $ns >/dev/null 2>&1 || oc create ns $ns >/dev/null
   done
   scripts/gen-trusted-keys.sh
-  for ns in parasol-free parasol-secured; do   # parasol-secured's is replaced by a MaaS key in step maas
+  for ns in desk-free desk-secured; do   # desk-secured's is replaced by a MaaS key in step maas
     oc -n $ns create secret generic maas-credentials --from-literal=GENAI_API_KEY="$AGENT_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
   done
-  oc -n parasol-secured delete secret agent-service-identity --ignore-not-found >/dev/null   # retired dev/dev service identity
+  oc -n desk-secured delete secret agent-service-identity --ignore-not-found >/dev/null   # retired dev/dev service identity
   scripts/maas-ext-model-secrets.sh   # upstream keys: agent model <- AGENT_KEY, guard <- GUARD_KEY, judge <- JUDGE_KEY
   ns=redhat-ai-gateway-infra   # MaaS API database (gitops/platform/rhoai/maas-db.yaml): password generated once, never printed
   if ! oc get secret maas-postgres -n $ns >/dev/null 2>&1; then
@@ -71,14 +71,14 @@ identities)
   ;;
 maas)
   log "MaaS: Authorino TLS, tiers, keys"
-  for i in $(seq 1 40); do oc rollout status deploy/guardrails-proxy -n parasol-secured --timeout=5s >/dev/null 2>&1 && break
+  for i in $(seq 1 40); do oc rollout status deploy/guardrails-proxy -n desk-secured --timeout=5s >/dev/null 2>&1 && break
     echo "$(date +%T) waiting for guardrails-proxy (Argo platform-guardrails) ($i/40)"; sleep 15; done
   scripts/kuadrant-ready.sh || warn "Kuadrant not Ready: no AuthPolicy is enforced (MaaS keys fail with 500)" "./install.sh --step maas"
   scripts/authorino-tls.sh || warn "Authorino TLS not applied (reverted); MaaS stays NotReady" "./install.sh --step maas"
   for i in $(seq 1 60); do [ "$(oc get datasciencecluster -o jsonpath='{.items[0].status.conditions[?(@.type=="ModelsAsAServiceReady")].status}')" = True ] && break; echo "$(date +%T) waiting for ModelsAsAServiceReady ($i/60)"; sleep 30; done
   kustomize build gitops/platform/maas-tiers | envsubst '$GUARD_HOST $GUARD_MODEL $GUARD_MODEL_NAME $AGENT_MODEL_NAME' | oc apply -f - \
     || warn "MaaS tiers not applied (MaaS CRDs not ready?)" "./install.sh --step maas"
-  scripts/maas-key.sh || warn "no MaaS key minted; parasol-secured keeps the upstream key" "./install.sh --step maas"
+  scripts/maas-key.sh || warn "no MaaS key minted; desk-secured keeps the upstream key" "./install.sh --step maas"
   scripts/maas-portal-keys.sh || warn "secured portal per-group MaaS keys (STAFF/CONTRACTOR) missing; the secured portal cannot start" "./install.sh --step maas"
   scripts/maas-tier-keys.sh || warn "tier keys missing; NeMo (parasol-nemo-judge) cannot start, sn-incident tool calls are refused" "./install.sh --step maas"
   scripts/maas-model-keys.sh || warn "per-model Secrets not all created" "./install.sh --step maas"

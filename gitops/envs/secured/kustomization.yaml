@@ -8,7 +8,7 @@ kind: Kustomization
 #  5 model governance  MaaS subscription + auth policy (see platform/rhoai/maas.yaml), stage quota
 #  6 lifecycle gate (Clip E, stretch)
 #  7 observability + control  OTel traces to Tempo, token metrics + alert
-namespace: parasol-secured
+namespace: desk-secured
 resources:
   - namespace.yaml
   - quota.yaml
@@ -24,10 +24,10 @@ resources:
 # promote the Git values are PLACEHOLDERS: an all-zero digest (admission requires digests in this
 # namespace) on a name outside the admission policy's parasol-portal** glob (admission checks
 # ReplicaSets too, so an unsigned parasol-portal digest would wedge the rollout), and 0 portal replicas,
-# so nothing is pulled and Argo CD stays Healthy. parasol-free stays on :latest.
+# so nothing is pulled and Argo CD stays Healthy. desk-free stays on :latest.
 images:
-  - name: image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal
-    newName: image-registry.openshift-image-registry.svc:5000/parasol-build/awaiting-first-promote   # placeholder
+  - name: image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal
+    newName: image-registry.openshift-image-registry.svc:5000/desk-build/awaiting-first-promote   # placeholder
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000                 # placeholder
 replicas:
   - {name: portal, count: 0}   # placeholder; the promote's Application override sets 1
@@ -43,14 +43,14 @@ patches:
         value: {name: service-ca, configMap: {name: openshift-service-ca.crt}}
       - op: add
         path: /spec/template/spec/containers/0/volumeMounts/-
-        value: {name: service-ca, mountPath: /etc/parasol/service-ca, readOnly: true}
+        value: {name: service-ca, mountPath: /etc/desk/service-ca, readOnly: true}
       - op: add
         path: /spec/template/spec/containers/0/env/-
-        value: {name: SERVICE_CA_FILE, value: /etc/parasol/service-ca/service-ca.crt}
+        value: {name: SERVICE_CA_FILE, value: /etc/desk/service-ca/service-ca.crt}
 configMapGenerator:
   - name: agent-config
     literals:
-      - endpoint=http://guardrails-proxy.parasol-secured.svc:8080/v1   # guardrails-proxy -> MaaS (key, subscription, token budget)
+      - endpoint=http://guardrails-proxy.desk-secured.svc:8080/v1   # guardrails-proxy -> MaaS (key, subscription, token budget)
       - model=MAAS_MODEL
       # the MCP gateway by its in-cluster Service (the gateway's private host): no route through the cluster ingress
       # Service-desk tools (R2): all six through the one gateway; the client's X-Mcp-Virtualserver picks the server

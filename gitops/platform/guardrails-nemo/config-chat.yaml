@@ -26,7 +26,7 @@ data:
       output:
         flows:
           - parasol confidential marker   # block: claims-managers-only marker, caller not in claims-managers
-          - parasol remove external links # redact: links and images outside parasol.example
+          - parasol remove external links # redact: links and images outside desk.example
   rails.co: |
     define subflow parasol injection input
       $hit = execute parasol_injection_regex(text=$user_message)

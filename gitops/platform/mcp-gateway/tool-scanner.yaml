@@ -42,7 +42,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: mcp-tool-scanner-read-rules
-  namespace: parasol-secured
+  namespace: desk-secured
 rules:
   - apiGroups: [""]
     resources: [configmaps]
@@ -53,7 +53,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: mcp-tool-scanner-read-rules
-  namespace: parasol-secured
+  namespace: desk-secured
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: mcp-tool-scanner-read-rules}
 subjects:
   - {kind: ServiceAccount, name: mcp-tool-scanner, namespace: mcp-system}
@@ -79,7 +79,7 @@ spec:
           command: ["python3", "-u", "/app/scan.py"]
           env:
             - {name: SCAN_INTERVAL, value: "30"}
-            - {name: RULES_CONFIGMAP, value: parasol-secured/guardrails-rules}
+            - {name: RULES_CONFIGMAP, value: desk-secured/guardrails-rules}
           ports:
             - {name: http, containerPort: 8080}
           readinessProbe:
@@ -132,4 +132,4 @@ spec:
             severity: critical
           annotations:
             summary: "MCP server {{ $labels.server }} changed its tool definitions without a reviewed change (possible rug pull)"
-            description: "The sha256 of the tool definitions of {{ $labels.server }} (registered={{ $labels.registered }}) no longer matches the pin parasol.example/tools-sha256 reviewed in Git. Same server, new behaviour. Details: oc logs -n mcp-system deploy/mcp-tool-scanner | grep action=drift"
+            description: "The sha256 of the tool definitions of {{ $labels.server }} (registered={{ $labels.registered }}) no longer matches the pin desk.example/tools-sha256 reviewed in Git. Same server, new behaviour. Details: oc logs -n mcp-system deploy/mcp-tool-scanner | grep action=drift"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the "AI Agents in Production" demo on an OpenShift 4.22 cluster. Needs only `oc`, logged in as a cluster
-# admin. This script starts the install and watches it; Argo CD does the rest: the root Application parasol
+# admin. This script starts the install and watches it; Argo CD does the rest: the root Application desk
 # (gitops/bootstrap) builds the installer image in-cluster, runs each step as a Job (scripts/install-step.sh) and
 # creates the demo's Applications. Expected total: 75-120 min on a bare cluster, plus the
 # builds of the six desk tool servers. Idempotent: run it again after a
@@ -14,13 +14,13 @@
 #   ./install.sh --servicenow    write only the ServiceNow values to Secret itsm-servicenow: no step runs, no other Secret
 #                                changes; exit 0 only if it was written
 # Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The three keys go to the
-# Secret install-secrets in namespace parasol-install, never to Git; everything else is a value of the root Application.
+# Secret install-secrets in namespace desk-install, never to Git; everything else is a value of the root Application.
 # The ServiceNow values, when set, go from here straight to Secret itsm-servicenow (a full run, --step secrets, --servicenow):
 # they reach no step Job and no other Secret.
 { set +x; } 2>/dev/null   # never trace: install.env holds credentials (bash -x install.sh traces nothing past here)
 set -euo pipefail
 cd "$(dirname "$0")"
-NS=parasol-install GNS=openshift-gitops
+NS=desk-install GNS=openshift-gitops
 STEP=""; [ "${1:-}" = --step ] && STEP="${2:?usage: $0 [--step <name>|--apps|--servicenow]}"
 ENVF="${INSTALL_ENV:-install.env}"
 case "$ENVF" in /*|./*) ;; *) ENVF="./$ENVF";; esac
@@ -51,7 +51,7 @@ servicenow_secret() {
   if err=$( { printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: itsm-servicenow, namespace: itsm-secured}\ntype: Opaque\ndata:\n'
               for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do   # printf is a builtin: base64 reads the value on stdin
                 printf '  %s: %s\n' "$v" "$(printf '%s' "${!v}" | base64 | tr -d '\n')"
-              done; } | oc apply --server-side --field-manager=parasol-install-servicenow -f - 2>&1 >/dev/null ); then
+              done; } | oc apply --server-side --field-manager=desk-install-servicenow -f - 2>&1 >/dev/null ); then
     echo "Secret itsm-servicenow: written from install.env (the servers read it at their next start)"; rc=0
   elif printf '%s' "$err" | grep -qi conflict; then
     echo "WARN: Secret itsm-servicenow left unchanged: it already holds other values for keys of install.env, set by hand or another tool." \
@@ -67,16 +67,16 @@ if [ "${1:-}" = --apps ]; then
   # The root Application has no automated sync (a full sync runs every step), so a change to an Application under
   # gitops/bootstrap/apps reaches the cluster only through a sync of the root. This one syncs just the Applications
   # that are OutOfSync there, with no hooks, so no install step runs; ignoreDifferences keeps the promoted pins.
-  root() { oc get application parasol -n $GNS -o jsonpath="$1"; }
-  [ -n "$(root '{.metadata.name}')" ] || { echo "no root Application parasol: run ./install.sh first" >&2; exit 1; }
+  root() { oc get application desk -n $GNS -o jsonpath="$1"; }
+  [ -n "$(root '{.metadata.name}')" ] || { echo "no root Application desk: run ./install.sh first" >&2; exit 1; }
   [ -z "$(root '{.operation}')" ] || { echo "a sync of the root is running: try again when it ends" >&2; exit 1; }
   if [ -n "${ITSM_BACKEND:-}" ]; then
-    oc patch application parasol -n $GNS --type merge -p '{"spec":{"source":{"helm":{"valuesObject":{"env":{"ITSM_BACKEND":"'"$ITSM_BACKEND"'"}}}}}}' >/dev/null
+    oc patch application desk -n $GNS --type merge -p '{"spec":{"source":{"helm":{"valuesObject":{"env":{"ITSM_BACKEND":"'"$ITSM_BACKEND"'"}}}}}}' >/dev/null
     echo "data of the secured desk: $ITSM_BACKEND"
   fi
   # Compare with Git now (Argo CD otherwise re-compares only every few minutes): right after a push the status
   # would still say in sync. Argo CD removes the annotation when the comparison is done.
-  oc annotate application parasol -n $GNS argocd.argoproj.io/refresh=normal --overwrite >/dev/null
+  oc annotate application desk -n $GNS argocd.argoproj.io/refresh=normal --overwrite >/dev/null
   for i in $(seq 1 36); do [ -z "$(root '{.metadata.annotations.argocd\.argoproj\.io/refresh}')" ] && break; sleep 5; done
   [ -z "$(root '{.metadata.annotations.argocd\.argoproj\.io/refresh}')" ] || { echo "the root did not refresh within 3 min" >&2; exit 1; }
   cond="$(root '{range .status.conditions[*]}{.type}: {.message}{"\n"}{end}' | grep -i error || true)"
@@ -99,7 +99,7 @@ if [ "${1:-}" = --apps ]; then
   [ -n "$list" ] || data_set
   [ -n "$list" ] || { echo "all Applications of the root are in sync with Git"; exit 0; }
   res="$(for a in $list; do printf '{"group":"argoproj.io","kind":"Application","name":"%s"},' "$a"; done)"
-  oc patch application parasol -n $GNS --type merge -p "{\"operation\":{\"initiatedBy\":{\"username\":\"install.sh --apps\"},\"sync\":{\"syncOptions\":[\"RespectIgnoreDifferences=true\"],\"resources\":[${res%,}]}}}" >/dev/null
+  oc patch application desk -n $GNS --type merge -p "{\"operation\":{\"initiatedBy\":{\"username\":\"install.sh --apps\"},\"sync\":{\"syncOptions\":[\"RespectIgnoreDifferences=true\"],\"resources\":[${res%,}]}}}" >/dev/null
   echo "syncing:" $list
   for i in $(seq 1 60); do [ -z "$(root '{.operation}')" ] && break; sleep 5; done
   phase="$(root '{.status.operationState.phase}')"
@@ -134,7 +134,7 @@ spec:
   backoffLimit: 0
   activeDeadlineSeconds: $limit
   template:
-    metadata: {labels: {parasol-install/step: $1}}
+    metadata: {labels: {desk-install/step: $1}}
     spec:
       serviceAccountName: installer
       restartPolicy: Never
@@ -234,11 +234,11 @@ oc get ns $NS >/dev/null 2>&1 || oc create ns $NS >/dev/null
 oc -n $NS create secret generic install-secrets --from-literal=AGENT_KEY="$AGENT_KEY" --from-literal=GUARD_KEY="$GUARD_KEY" \
   --from-literal=JUDGE_KEY="$JUDGE_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
 
-echo "==> Root Application parasol"
+echo "==> Root Application desk"
 # The data of the secured desk: the setting, or what this cluster already has, or ServiceNow. Without the second a
 # repeated install that lacks the setting would move a desk on built-in data to ServiceNow.
 if [ -z "${ITSM_BACKEND:-}" ]; then
-  ITSM_BACKEND="$(oc get application parasol -n $GNS --ignore-not-found -o jsonpath='{.spec.source.helm.valuesObject.env.ITSM_BACKEND}')" \
+  ITSM_BACKEND="$(oc get application desk -n $GNS --ignore-not-found -o jsonpath='{.spec.source.helm.valuesObject.env.ITSM_BACKEND}')" \
     || { echo "install.sh: could not read the installed settings; set ITSM_BACKEND (memory or servicenow) and run it again" >&2; exit 1; }
   ITSM_BACKEND="${ITSM_BACKEND:-servicenow}"
   case "$ITSM_BACKEND" in memory|servicenow) ;; *)
@@ -257,7 +257,7 @@ done
 oc apply -f - <<YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
-metadata: {name: parasol, namespace: $GNS}
+metadata: {name: desk, namespace: $GNS}
 spec:
   project: default
   destination: {server: https://kubernetes.default.svc, namespace: $NS}
@@ -276,19 +276,19 @@ spec:
   syncPolicy:
     syncOptions: [RespectIgnoreDifferences=true]
 YAML
-if [ -n "$(oc get application parasol -n $GNS -o jsonpath='{.operation}')" ]; then echo "a sync is already running: watching it"
+if [ -n "$(oc get application desk -n $GNS -o jsonpath='{.operation}')" ]; then echo "a sync is already running: watching it"
 else
-  oc patch application parasol -n $GNS --type merge \
+  oc patch application desk -n $GNS --type merge \
     -p '{"operation":{"initiatedBy":{"username":"install.sh"},"sync":{"syncStrategy":{"hook":{}}}}}' >/dev/null
   echo "sync started"
 fi
 
-echo "==> Watching (every 30 s): Argo CD console https://$(oc get route openshift-gitops-server -n $GNS -o jsonpath='{.spec.host}')/applications/$GNS/parasol"
+echo "==> Watching (every 30 s): Argo CD console https://$(oc get route openshift-gitops-server -n $GNS -o jsonpath='{.spec.host}')/applications/$GNS/desk"
 STEPS="image operators secrets keycloak rhoai images identities maas supply-chain demo release desk-images status"
 last=""
 while :; do
-  op="$(oc get application parasol -n $GNS -o jsonpath='{.operation.sync}')"
-  phase="$(oc get application parasol -n $GNS -o jsonpath='{.status.operationState.phase}')"
+  op="$(oc get application desk -n $GNS -o jsonpath='{.operation.sync}')"
+  phase="$(oc get application desk -n $GNS -o jsonpath='{.status.operationState.phase}')"
   line=""
   for s in $STEPS; do
     st="$(oc get job install-$s -n $NS -o jsonpath='{.status.succeeded}/{.status.failed}/{.status.active}' 2>/dev/null || true)"
@@ -304,7 +304,7 @@ while :; do
     exit 0
   fi
   if [ -z "$op" ] && { [ "$phase" = Failed ] || [ "$phase" = Error ]; }; then
-    echo "Install stopped: $(oc get application parasol -n $GNS -o jsonpath='{.status.operationState.message}')"
+    echo "Install stopped: $(oc get application desk -n $GNS -o jsonpath='{.status.operationState.message}')"
     for s in $STEPS; do
       [ "$(oc get job install-$s -n $NS -o jsonpath='{.status.failed}' 2>/dev/null)" = 1 ] || continue
       echo "--- step $s failed, last lines:"; oc logs job/install-$s -n $NS --tail=30 2>/dev/null || true

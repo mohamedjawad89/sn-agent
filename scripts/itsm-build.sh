@@ -13,13 +13,13 @@ want="${*:-all}"; [ "$want" = all ] && want="$ALL"
 for m in $want; do
   case " $ALL " in *" $m "*) ;; *) echo "unknown module: $m (one of: $ALL)" >&2; exit 2;; esac
 done
-for i in $(seq 1 45); do oc get bc -n parasol-build sn-incident >/dev/null 2>&1 && break; echo "$(date +%T) waiting for BuildConfigs from Argo ($i/45)"; sleep 20; done
+for i in $(seq 1 45); do oc get bc -n desk-build sn-incident >/dev/null 2>&1 && break; echo "$(date +%T) waiting for BuildConfigs from Argo ($i/45)"; sleep 20; done
 
 # One source upload per build: the context is apps/mcp-servers/itsm (parent POM, sn-common, the six servers);
 # the BuildConfig's MODULE build argument picks the server. Two builds at a time keep the build nodes free.
 build() {  # build <module>: one binary build, log in $TMPDIR (or /tmp)
   local log="${TMPDIR:-/tmp}/itsm-build-$1.log"
-  if timeout 1200 oc start-build "$1" -n parasol-build --from-dir=apps/mcp-servers/itsm --follow --wait >"$log" 2>&1; then
+  if timeout 1200 oc start-build "$1" -n desk-build --from-dir=apps/mcp-servers/itsm --follow --wait >"$log" 2>&1; then
     echo "built $1"
   else
     echo "build $1 FAILED (log: $log)"; return 1
@@ -33,7 +33,7 @@ while [ $# -gt 0 ]; do
   [ -z "$p2" ] || wait "$p2" || fail=1
   shift; [ $# -gt 0 ] && shift
 done
-[ $fail = 0 ] || { echo "a build failed: oc get builds -n parasol-build; re-run scripts/itsm-build.sh <module>"; exit 1; }
+[ $fail = 0 ] || { echo "a build failed: oc get builds -n desk-build; re-run scripts/itsm-build.sh <module>"; exit 1; }
 
 # Roll the new images out. Both namespaces must be there, and in each every server must have its Deployment: a missing
 # namespace or Deployment, any lookup error (Forbidden, no

@@ -2,9 +2,9 @@
 # A KeycloakRealmImport only creates a realm: later changes to an existing one come from scripts/itsm-identities.sh.
 # It holds the desk's portal, agent and script clients:
 #   msg-desk-portal  portal login (quarkus-oidc web-app); scripts/portal-oidc-client.sh mirrors its secret into
-#                    Secret parasol-portal-oidc in parasol-free and parasol-secured (never committed)
+#                    Secret parasol-portal-oidc in desk-free and desk-secured (never committed)
 #   msg-desk-agent   the secured portal's agent identity: no secret, its pod's ServiceAccount token (claims-agent in
-#                    parasol-secured) as client assertion; token exchange on the user's behalf; ceiling = the desk tools
+#                    desk-secured) as client assertion; token exchange on the user's behalf; ceiling = the desk tools
 #   msg-desk-cli     headless script logins (scripts/token.sh): public, password grant only
 #   itsm-secured/<server>  the six resource servers with their tool: roles; the MCP gateway checks them
 # Groups itsm-readers, itsm-agents, itsm-change-managers carry the grants of the permission table. No users here:
@@ -93,7 +93,7 @@ spec:
       attributes:
         standard.token.exchange.enabled: 'true'
         jwt.credential.issuer: openshift-sa
-        jwt.credential.sub: system:serviceaccount:parasol-secured:claims-agent
+        jwt.credential.sub: system:serviceaccount:desk-secured:claims-agent
         access.token.lifespan: '300'   # a token this agent obtained dies within 5 min of the agent being switched off
       defaultClientScopes: [basic, roles, profile, groups]
     - clientId: msg-desk-cli

@@ -8,7 +8,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "0"
 spec:
-  project: parasol
+  project: desk
   destination: {server: https://kubernetes.default.svc, namespace: keycloak}
   source:
     repoURL: ${REPO_URL}

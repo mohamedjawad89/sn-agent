@@ -3,4 +3,4 @@ kind: Namespace
 metadata:
   name: itsm-free
   labels:
-    parasol.example/environment: free
+    desk.example/environment: free

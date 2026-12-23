@@ -3,11 +3,11 @@
 # from the logged-in user's Keycloak group (Demo 3 per-user 429):
 #   STAFF_MAAS_KEY        -> subscription parasol-stage        (200k tokens / 10m)  adjusters, claims-managers, developers
 #   CONTRACTOR_MAAS_KEY   -> subscription parasol-contractor   ( 20k tokens / 10m)  group contractors (nina.contractor)
-# Both keys belong to ServiceAccount parasol-model-client (group system:serviceaccounts:parasol-secured,
+# Both keys belong to ServiceAccount parasol-model-client (group system:serviceaccounts:desk-secured,
 # which both subscriptions admit); the per-subscription token bucket is what isolates the 429. Stored in
-# Secret maas-portal-keys in parasol-secured; the portal (Stream P) mounts it. Never prints a key.
+# Secret maas-portal-keys in desk-secured; the portal (Stream P) mounts it. Never prints a key.
 set -euo pipefail
-NS=parasol-secured
+NS=desk-secured
 GW=https://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local
 
 mint() {  # $1 = subscription name ; echoes the key (sk-...)

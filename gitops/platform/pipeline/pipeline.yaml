@@ -1,4 +1,4 @@
-# Parasol secure supply-chain pipeline (layer 6), namespace parasol-build.
+# Parasol secure supply-chain pipeline (layer 6), namespace desk-build.
 # Reads like the Red Hat tssc reference: init -> clone-repository -> build-container (the portal, from source;
 # git-clone and buildah are the Tasks OpenShift Pipelines ships, by the cluster resolver) -> scan + SBOM, a lifecycle
 # gate (agent-eval), the Conforma contract, then promote: the released prompt (registered from Git by the gate) is
@@ -20,7 +20,7 @@ spec:
     # The repository and branch to build. No default: a run without them is refused, so it never builds another repository.
     - {name: git-url, type: string}
     - {name: revision, type: string}
-    - {name: output-image, type: string, default: "image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal:signed"}
+    - {name: output-image, type: string, default: "image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal:signed"}
     - {name: path-context, type: string, default: "source/apps/parasol-portal/app"}
     - {name: dockerfile, type: string, default: "Containerfile"}
     # Agent config the gate evaluates: production (the production prompt, passes) or

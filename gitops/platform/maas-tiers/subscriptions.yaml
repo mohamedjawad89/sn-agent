@@ -15,21 +15,21 @@
 # api-key) are created out-of-band by scripts/maas-ext-model-secrets.sh (maas-upstream-agent,
 # maas-upstream-guard) and are never committed.
 #
-# Isolated + additive: own namespace parasol-maas-tiers owns the subscriptions (owner group
-# system:serviceaccounts:parasol-maas-tiers), so scripts/maas-tier-keys.sh mints both keys from one pod
+# Isolated + additive: own namespace desk-maas-tiers owns the subscriptions (owner group
+# system:serviceaccounts:desk-maas-tiers), so scripts/maas-tier-keys.sh mints both keys from one pod
 # WITHOUT touching the shared operational subscriptions (parasol-stage/contractor). Applied by the install
 # (envsubst GUARD_HOST GUARD_MODEL GUARD_MODEL_NAME AGENT_MODEL_NAME; not Argo-wired).
 # Priorities (111/71) differ from the operational 50/10.
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: parasol-maas-tiers
+  name: desk-maas-tiers
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: maas-tier-client
-  namespace: parasol-maas-tiers
+  namespace: desk-maas-tiers
 ---
 # --- External model: the guard model (guard tier). The agent model's ExternalModel lives in
 #     gitops/platform/rhoai/maas.yaml (platform-rhoai); only the guard model is declared here. ---
@@ -67,7 +67,7 @@ metadata:
 spec:
   subjects:
     groups:
-      - {name: "system:serviceaccounts:parasol-maas-tiers"}
+      - {name: "system:serviceaccounts:desk-maas-tiers"}
   modelRefs:
     - {name: "${AGENT_MODEL_NAME}", namespace: models-as-a-service}
     - {name: "${GUARD_MODEL_NAME}", namespace: models-as-a-service}
@@ -79,10 +79,10 @@ metadata:
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
-    parasol.io/tier: prod
+    desk.example/tier: prod
 spec:
   owner:
-    groups: [{name: "system:serviceaccounts:parasol-maas-tiers"}]
+    groups: [{name: "system:serviceaccounts:desk-maas-tiers"}]
   priority: 111
   modelRefs:
     - name: ${AGENT_MODEL_NAME}
@@ -97,10 +97,10 @@ metadata:
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
-    parasol.io/tier: guard
+    desk.example/tier: guard
 spec:
   owner:
-    groups: [{name: "system:serviceaccounts:parasol-maas-tiers"}]
+    groups: [{name: "system:serviceaccounts:desk-maas-tiers"}]
   priority: 71
   modelRefs:
     - name: ${GUARD_MODEL_NAME}

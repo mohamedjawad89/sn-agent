@@ -17,8 +17,8 @@ itsm_user_token() { "$ITSM_ROOT/scripts/token.sh" "$1" "$(itsm_password "$1")"; 
 
 itsm_portal() {  # itsm_portal free|secured: the portal host
   case "$1" in
-    free) oc get route portal-free -n parasol-free -o jsonpath='{.spec.host}';;
-    secured) oc get route portal -n parasol-secured -o jsonpath='{.spec.host}';;
+    free) oc get route portal-free -n desk-free -o jsonpath='{.spec.host}';;
+    secured) oc get route portal -n desk-secured -o jsonpath='{.spec.host}';;
     *) echo "unknown env $1" >&2; return 2;;
   esac
 }

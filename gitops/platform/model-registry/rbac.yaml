@@ -3,7 +3,7 @@
 # exactly what the operator-managed Role registry-user-parasol-model-registry grants). Bind that
 # Role to the identities that register model versions:
 #   - the standalone registrar Job (observability/parasol-model-registrar)
-#   - the Tekton pipeline SA (parasol-build/pipeline) used by the register-model-version gate step
+#   - the Tekton pipeline SA (desk-build/pipeline) used by the register-model-version gate step
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -36,4 +36,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: pipeline
-    namespace: parasol-build
+    namespace: desk-build

@@ -1,4 +1,4 @@
-# Every 10 minutes: score the new agent turns in MLflow (workspace parasol-secured, experiment 1).
+# Every 10 minutes: score the new agent turns in MLflow (workspace desk-secured, experiment 1).
 # The image is OpenShift AI's own MLflow image (the version the MLflow server runs), so nothing is installed at run time.
 apiVersion: batch/v1
 kind: CronJob
@@ -24,7 +24,7 @@ spec:
               command: ["/usr/bin/python3.12", "/config/agenticops.py"]
               env:
                 - {name: MLFLOW_TRACKING_URI, value: "https://mlflow.redhat-ods-applications.svc:8443/mlflow"}
-                - {name: MLFLOW_WORKSPACE, value: parasol-secured}
+                - {name: MLFLOW_WORKSPACE, value: desk-secured}
                 - {name: MLFLOW_TRACKING_INSECURE_TLS, value: "true"}
                 - {name: EXPERIMENT_ID, value: "1"}
                 - {name: LOOKBACK_MIN, value: "60"}

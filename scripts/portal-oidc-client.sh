@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Idempotent: create/update the portal's confidential OIDC client msg-desk-portal in the desk's realm msg
 # (gitops/envs/secured/itsm-realm.env, scripts/itsm-realm.sh) for the portal login (quarkus-oidc web-app), and mirror
-# its secret and realm URL into Secret parasol-portal-oidc in parasol-free and parasol-secured. The client secret is
+# its secret and realm URL into Secret parasol-portal-oidc in desk-free and desk-secured. The client secret is
 # NEVER printed or committed. It also sets the issuer of this cluster's ServiceAccount tokens, which the desk agent
 # signs in with. Browser login only (authorization code). The scripts log desk users in through the public client
 # msg-desk-cli (scripts/token.sh), so direct grants stay off here.
@@ -82,7 +82,7 @@ SECRET="$(curl "${KC_TLS[@]}" "$KC/admin/realms/$REALM/clients/$UUID/client-secr
 echo "client secret retrieved (length ${#SECRET})"
 
 AUTH_URL="$KC/realms/$REALM"
-for NS in parasol-free parasol-secured; do
+for NS in desk-free desk-secured; do
   oc create secret generic "$SECRET_NAME" -n "$NS" \
     --from-literal=client-id="$CLIENT_ID" \
     --from-literal=client-secret="$SECRET" \

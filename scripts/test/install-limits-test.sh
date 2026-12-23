@@ -61,10 +61,10 @@ case "$*" in
     [ "$n" != "${READ_FAILS:-}" ] || exit 1
     [ ! -f "$CALLS.actions" ] || cat "$CALLS.actions";;
   "patch ingresscontroller"*remove*) [ -z "${PATCH_FAILS:-}" ] || exit 1; [ -n "${PATCH_IDLE:-}" ] || rm -f "$CALLS.actions";;
-  "get application parasol"*operationState.phase*) echo Succeeded;;
-  "get application parasol"*valuesObject.env.ITSM_BACKEND*) [ -z "${READ_LIVE_FAILS:-}" ] || exit 1; echo -n "${LIVE:-}";;
-  "get application parasol"*metadata.name*) echo parasol;;
-  "get application parasol"*status.resources*) printf '%b' "${ROWS:-env-itsm-secured OutOfSync\\nenv-secured Synced\\n}";;
+  "get application desk"*operationState.phase*) echo Succeeded;;
+  "get application desk"*valuesObject.env.ITSM_BACKEND*) [ -z "${READ_LIVE_FAILS:-}" ] || exit 1; echo -n "${LIVE:-}";;
+  "get application desk"*metadata.name*) echo desk;;
+  "get application desk"*status.resources*) printf '%b' "${ROWS:-env-itsm-secured OutOfSync\\nenv-secured Synced\\n}";;
   "get application env-itsm-secured"*patches*) [ -z "${PATCHES_FAIL:-}" ] || exit 1; cat "${APPLIED:-/dev/null}";;
 esac
 STUB
@@ -111,16 +111,16 @@ run install-off install.sh - "${keys[@]}"
 "$PY" -c 'import sys, yaml
 for d in yaml.safe_load_all(open(sys.argv[1])):
     if d and d["kind"] == "Application": print(yaml.safe_dump(d["spec"]["source"]["helm"]["valuesObject"]))' "$CALLS.yaml" > "$W/values.yaml"
-helm template parasol gitops/bootstrap -f "$W/values.yaml" > "$W/root.yaml"
+helm template desk gitops/bootstrap -f "$W/values.yaml" > "$W/root.yaml"
 holds "$W/root.yaml" "[x['spec']['sourceRepos'] for x in d if x['kind'] == 'AppProject'] == [['$URL']]" && ok || bad "the project accepts only $URL"
-holds "$W/root.yaml" "{s['repoURL'] for x in d if x['kind'] == 'Application' and x['spec']['project'] == 'parasol' for s in x['spec'].get('sources', [x['spec'].get('source')])} == {'$URL'}" \
+holds "$W/root.yaml" "{s['repoURL'] for x in d if x['kind'] == 'Application' and x['spec']['project'] == 'desk' for s in x['spec'].get('sources', [x['spec'].get('source')])} == {'$URL'}" \
   && ok || bad "an Application of the project uses another repository"
 holds "$W/root.yaml" "not any('\${' in yaml.safe_dump(x) for x in d if x['kind'] in ('AppProject', 'Application'))" && ok || bad "a variable is not replaced"
 
 # ---- 5 the ServiceNow settings alone ------------------------------------------------------------------------------
 sn=(SN_URL=https://sn.example SN_CLIENT_ID=made-up-id SN_CLIENT_SECRET=made-up-secret SN_KB_BASE=made-up-kb)
 # only the sign-in check and the one apply: no namespace, no Job, no patch, no other Secret
-only_secret() { ! grep -vE '^(auth can-i|apply --server-side --field-manager=parasol-install-servicenow -f -$)' "$CALLS"; }
+only_secret() { ! grep -vE '^(auth can-i|apply --server-side --field-manager=desk-install-servicenow -f -$)' "$CALLS"; }
 quiet() { ! grep -q 'made-up' <<<"$out" && ! grep -q 'made-up' "$CALLS"; }
 run sn-written install.sh --servicenow "${sn[@]}"
 [ "$rc" = 0 ] && grep -q '^Secret itsm-servicenow: written' <<<"$out" && [ "$(grep -c '^apply' "$CALLS")" = 1 ] && only_secret && quiet && ok || bad "--servicenow writes one Secret ($rc): $out"
@@ -150,7 +150,7 @@ for d in yaml.safe_load_all(open(sys.argv[1])):
     if d and d["kind"] == "Application": print(yaml.safe_dump(d["spec"]["source"]["helm"]["valuesObject"]))' "$CALLS.yaml"; }
 # desk <values file> <out>: the secured servers as Argo CD renders them, with the patches of their Application
 desk() {
-  helm template parasol gitops/bootstrap -f "$1" > "$W/desk-root.yaml"
+  helm template desk gitops/bootstrap -f "$1" > "$W/desk-root.yaml"
   rm -rf "$W/desk"; mkdir "$W/desk"; cp -R gitops/envs/itsm-secured "$W/desk/base"
   "$PY" -c 'import sys, yaml
 app = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "Application" and d["metadata"]["name"] == "env-itsm-secured"][0]
@@ -187,12 +187,12 @@ for b in Memory mock "memory x"; do for a in - --apps --servicenow; do
   [ "$rc" = 1 ] && grep -q 'must be memory or servicenow' <<<"$out" && [ ! -s "$CALLS" ] && ok || bad "ITSM_BACKEND='$b' $a stops before any call ($rc): $out"
 done; done
 run be-unread install.sh - "${keys[@]}" READ_LIVE_FAILS=1
-[ "$rc" = 1 ] && grep -q 'could not read the installed settings' <<<"$out" && ! grep -q 'name: parasol, ' "$CALLS.yaml" && ok || bad "an unreadable cluster is not taken as the default ($rc): $out"
+[ "$rc" = 1 ] && grep -q 'could not read the installed settings' <<<"$out" && ! grep -q 'name: desk, ' "$CALLS.yaml" && ok || bad "an unreadable cluster is not taken as the default ($rc): $out"
 run be-stored install.sh - "${keys[@]}" LIVE=mock
-[ "$rc" = 1 ] && grep -q 'neither memory nor servicenow' <<<"$out" && ! grep -q 'mock' <<<"$out" && ! grep -q 'name: parasol, ' "$CALLS.yaml" && ok || bad "a stored value that the servers refuse is not kept ($rc): $out"
-env_patch() { grep -c '^patch application parasol .*valuesObject' "$CALLS" || true; }
+[ "$rc" = 1 ] && grep -q 'neither memory nor servicenow' <<<"$out" && ! grep -q 'mock' <<<"$out" && ! grep -q 'name: desk, ' "$CALLS.yaml" && ok || bad "a stored value that the servers refuse is not kept ($rc): $out"
+env_patch() { grep -c '^patch application desk .*valuesObject' "$CALLS" || true; }
 # applied <values file>: the patches of ConfigMap itsm-backend in the rendered Application, as the question to oc prints them
-applied() { helm template parasol gitops/bootstrap -f "$1" | "$PY" -c 'import sys, yaml
+applied() { helm template desk gitops/bootstrap -f "$1" | "$PY" -c 'import sys, yaml
 for d in yaml.safe_load_all(sys.stdin):
     if d and d["kind"] == "Application" and d["metadata"]["name"] == "env-itsm-secured":
         for p in d["spec"]["source"]["kustomize"]["patches"]:

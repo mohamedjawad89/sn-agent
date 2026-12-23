@@ -36,7 +36,7 @@ deny contains result if {
 	}
 }
 
-portal_reference := `^image-registry\.openshift-image-registry\.svc:5000/parasol-build/parasol-portal(:signed)?(@sha256:[0-9a-f]*)?$`
+portal_reference := `^image-registry\.openshift-image-registry\.svc:5000/desk-build/parasol-portal(:signed)?(@sha256:[0-9a-f]*)?$`
 
 # METADATA
 # title: Built by the expected pipeline

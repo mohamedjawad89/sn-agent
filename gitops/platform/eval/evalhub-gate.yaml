@@ -6,7 +6,7 @@ apiVersion: image.openshift.io/v1
 kind: ImageStream
 metadata:
   name: parasol-agent-gate
-  namespace: parasol-eval
+  namespace: desk-eval
 ---
 # In-cluster build from the repository of the install (read only); the Containerfile copies agent_eval.py, the golden
 # set, the fixtures and the portal's correction-rule sources.
@@ -14,7 +14,7 @@ apiVersion: build.openshift.io/v1
 kind: BuildConfig
 metadata:
   name: parasol-agent-gate
-  namespace: parasol-eval
+  namespace: desk-eval
 spec:
   successfulBuildsHistoryLimit: 2
   failedBuildsHistoryLimit: 2
@@ -30,31 +30,31 @@ spec:
     limits: {cpu: "2", memory: 3Gi}
 ---
 # The identity the gate job acts as. evalhub_gate.py mints a short-lived token of it per job (EvalHub job pods
-# carry no ServiceAccount token): MLflow workspace parasol-secured (log the run, read the baseline, register
+# carry no ServiceAccount token): MLflow workspace desk-secured (log the run, read the baseline, register
 # the prompt) and the env-secured Application's annotations (the non-regression baseline).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: parasol-agent-gate
-  namespace: parasol-eval
+  namespace: desk-eval
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: agent-gate-mlflow-edit
-  namespace: parasol-secured
+  namespace: desk-secured
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: mlflow-operator-mlflow-edit}
 subjects:
-  - {kind: ServiceAccount, name: parasol-agent-gate, namespace: parasol-eval}
+  - {kind: ServiceAccount, name: parasol-agent-gate, namespace: desk-eval}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: agent-gate-mlflow-view
-  namespace: parasol-secured
+  namespace: desk-secured
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: mlflow-operator-mlflow-view}
 subjects:
-  - {kind: ServiceAccount, name: parasol-agent-gate, namespace: parasol-eval}
+  - {kind: ServiceAccount, name: parasol-agent-gate, namespace: desk-eval}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -74,16 +74,16 @@ metadata:
   namespace: openshift-gitops
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: agent-gate-release-record}
 subjects:
-  - {kind: ServiceAccount, name: parasol-agent-gate, namespace: parasol-eval}
+  - {kind: ServiceAccount, name: parasol-agent-gate, namespace: desk-eval}
 ---
-# The release pipeline (parasol-build/pipeline) submits the gate job: EvalHub's virtual resources in the tenant
-# parasol-eval (job submission also checks MLflow experiments there), the per-job credentials Secret, and a
+# The release pipeline (desk-build/pipeline) submits the gate job: EvalHub's virtual resources in the tenant
+# desk-eval (job submission also checks MLflow experiments there), the per-job credentials Secret, and a
 # token of the gate's ServiceAccount.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: agent-gate-submitter
-  namespace: parasol-eval
+  namespace: desk-eval
 rules:
   - apiGroups: [trustyai.opendatahub.io]
     resources: [evaluations, providers]
@@ -103,7 +103,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: agent-gate-submitter
-  namespace: parasol-eval
+  namespace: desk-eval
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: agent-gate-submitter}
 subjects:
-  - {kind: ServiceAccount, name: pipeline, namespace: parasol-build}
+  - {kind: ServiceAccount, name: pipeline, namespace: desk-build}

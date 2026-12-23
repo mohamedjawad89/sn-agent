@@ -6,7 +6,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "2"
 spec:
-  project: parasol
+  project: desk
   destination: {server: https://kubernetes.default.svc, namespace: gateway-system}
   source:
     repoURL: ${REPO_URL}

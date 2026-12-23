@@ -17,7 +17,7 @@ cat > "$W/bin/oc" <<'EOF'
 echo "$*" >> "$STATE/oc.log"
 mode=$(cat "$STATE/mode")
 case "$*" in
-  "get bc -n parasol-build sn-incident") [ "$mode" != no-bc ] ;;
+  "get bc -n desk-build sn-incident") [ "$mode" != no-bc ] ;;
   "start-build "*) [ "$mode" != "build:$2" ] && [ "$mode" != no-bc ] ;;
   "get ns "*) [ "$mode" != ns-error ] || exit 1; [ "$mode" = "no-ns:$3" ] || echo "namespace/$3" ;;
   "get deploy/"*) [ "$mode" = "no-deploy:$2" ] || echo "deployment.apps/${2#deploy/}" ;;
@@ -82,7 +82,7 @@ job() { (NS=n; . "$W/job-yaml"; job_yaml "$1" j) | yq .spec.activeDeadlineSecond
 check "./install.sh --step desk-images leaves at least 300 s more" [ "$(job desk-images)" -ge $((own + 300)) ]
 check "the other steps keep their limit" eq "$(job images)" 3600
 if command -v helm >/dev/null; then
-  helm template parasol "$ROOT/gitops/bootstrap" > "$W/chart.yaml"
+  helm template desk "$ROOT/gitops/bootstrap" > "$W/chart.yaml"
   jobs() { yq ea "select(.kind == \"Job\" and .metadata.name == \"install-$1\") | $2" "$W/chart.yaml"; }
   wave() { jobs "$1" '.metadata.annotations["argocd.argoproj.io/sync-wave"]'; }
   check "the Job of the install: the same limit, after release, before status" eq \

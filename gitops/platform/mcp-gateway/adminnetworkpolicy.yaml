@@ -15,7 +15,7 @@ spec:
   subject:
     pods:
       namespaceSelector:
-        matchLabels: {kubernetes.io/metadata.name: parasol-secured}
+        matchLabels: {kubernetes.io/metadata.name: desk-secured}
       podSelector:
         matchExpressions:
           - {key: mcp-server, operator: Exists}

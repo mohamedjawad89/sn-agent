@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ensure the MLflow experiment the OTel collector exports chat traces into exists.
-# MLflow 3.x workspaces have no default experiment, so a fresh parasol-secured workspace needs one
+# MLflow 3.x workspaces have no default experiment, so a fresh desk-secured workspace needs one
 # created before the collector's spans can land (otherwise /v1/traces 404s on experiment lookup).
 # On a fresh workspace the first experiment gets id "1", which is what otel-collector.yaml references.
 # Idempotent: re-running prints the existing id. Run after the MLflow instance is Available.
 set -euo pipefail
-NS=${MLFLOW_NS:-parasol-secured}
+NS=${MLFLOW_NS:-desk-secured}
 NAME=${EXPERIMENT_NAME:-parasol-portal-chat}
 BASE=https://mlflow.redhat-ods-applications.svc:8443
 TOK=$(oc create token otel-collector -n observability)

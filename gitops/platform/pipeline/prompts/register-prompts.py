@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Register the Parasol claims-assistant system prompt in the MLflow Prompt Registry, in the
-parasol-secured workspace: the production prompt (alias `production`) and the candidate shortened prompt
+desk-secured workspace: the production prompt (alias `production`) and the candidate shortened prompt
 (alias `candidate`). APPEND-ONLY and idempotent: nothing is ever deleted. When the alias already points to
 a version with the file's text (same sha256) nothing changes; else a version holding that text is reused,
 else a new version is registered; then the alias moves. Every version carries its prompt_sha256 tag.
 
 Runs in-cluster. Auth: the pod's own ServiceAccount token (must have the
-mlflow-operator-mlflow-edit ClusterRole bound in namespace parasol-secured).
+mlflow-operator-mlflow-edit ClusterRole bound in namespace desk-secured).
 Workspace routing: the x-mlflow-workspace request header (= namespace)."""
 import hashlib, os, sys, pathlib, mlflow
 from mlflow.tracking.request_header.abstract_request_header_provider import (
     RequestHeaderProvider,
 )
 
-WORKSPACE = os.environ.get("MLFLOW_WORKSPACE", "parasol-secured")
+WORKSPACE = os.environ.get("MLFLOW_WORKSPACE", "desk-secured")
 PROMPT = os.environ.get("PROMPT_NAME", "parasol-claims-assistant-system-prompt")
 HERE = pathlib.Path(__file__).parent
 

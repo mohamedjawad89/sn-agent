@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Register the claims-assistant system prompt in the MLflow Prompt Registry, workspace parasol-secured:
+# Register the claims-assistant system prompt in the MLflow Prompt Registry, workspace desk-secured:
 # the production prompt (gitops/envs/secured/system-prompt.txt, the file the production release ships ->
 # alias production) and the candidate shortened prompt (v2.txt -> alias candidate). Append-only and
 # idempotent: an unchanged text keeps its version, a changed text gets a new version (or reuses the version

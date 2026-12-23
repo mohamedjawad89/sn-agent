@@ -8,8 +8,8 @@ metadata:
     # Tekton's webhook fills defaults (computeResources, taskRef kind); diff after admission.
     argocd.argoproj.io/compare-options: ServerSideDiff=true
 spec:
-  project: parasol
-  destination: {server: https://kubernetes.default.svc, namespace: parasol-build}
+  project: desk
+  destination: {server: https://kubernetes.default.svc, namespace: desk-build}
   source:
     repoURL: ${REPO_URL}
     targetRevision: ${REPO_REVISION}

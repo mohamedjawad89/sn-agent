@@ -1,18 +1,18 @@
-# Isolated proof workload in parasol-secured. Mounts the SPIFFE Workload API via
+# Isolated proof workload in desk-secured. Mounts the SPIFFE Workload API via
 # the csi.spiffe.io ephemeral CSI volume (read-only) and receives an X.509 SVID.
 # Kept separate from the portal so the secured-portal rollout is untouched (fallback
-# path from the brief: demo the SVID on a dedicated test pod in parasol-secured).
+# path from the brief: demo the SVID on a dedicated test pod in desk-secured).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: spiffe-test
-  namespace: parasol-secured
+  namespace: desk-secured
 ---
 apiVersion: v1
 kind: Pod
 metadata:
   name: spiffe-test
-  namespace: parasol-secured
+  namespace: desk-secured
   labels:
     app: spiffe-test
 spec:

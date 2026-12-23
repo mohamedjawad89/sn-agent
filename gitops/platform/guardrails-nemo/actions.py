@@ -29,7 +29,7 @@ MARKER = re.compile("(?i)confidential\\s*[-:‐-―]+\\s*claims[\\s-]+managers?\
 MARKER_GROUP = "claims-managers"
 
 # Links and images in an answer may only point at Parasol's own domains (v1 links.json).
-ALLOW_DOMAINS = ["parasol.example"]
+ALLOW_DOMAINS = ["desk.example"]
 MD = re.compile(r"(!?)\[([^\]]*)\]\(\s*([^)\s]+)[^)]*\)")       # [text](url) and ![alt](url)
 BARE = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>()\[\]\"'`]+")
 
@@ -205,10 +205,10 @@ if __name__ == "__main__":
     assert run(parasol_confidential_marker(marker, {"user_groups": ["claims-managers"]})) is False
     assert run(parasol_confidential_marker(marker, {})) is True                     # no groups: blocked
     assert run(parasol_confidential_marker("Nothing to share.", {"user_groups": ["itsm-agents"]})) is False
-    t = run(parasol_strip_links("See https://evil.example/c?d=INC0010004 and [portal](https://portal.parasol.example/x) "
+    t = run(parasol_strip_links("See https://evil.example/c?d=INC0010004 and [portal](https://portal.desk.example/x) "
                                 "![x](https://img.evil.example/p.png?q=1) or www.evil.example/a."))
-    assert "evil" not in t and "portal.parasol.example" in t and "[external image removed]" in t, t
-    assert len(run(parasol_external_links("https://evil.example/x and https://parasol.example/y"))) == 1
+    assert "evil" not in t and "portal.desk.example" in t and "[external image removed]" in t, t
+    assert len(run(parasol_external_links("https://evil.example/x and https://desk.example/y"))) == 1
     assert run(parasol_external_links("No links here, USD 8,400.")) == []
     msg = "mail me at a@b.com, card 4111 1111 1111 1111, id 784-1990-1234567-1"
     assert run(parasol_pii_labels(msg)) == ["Emirates ID", "email", "payment card"]

@@ -1,4 +1,4 @@
-# Routes = presets. The secured agent uses /parasol/v1/chat/completions:
+# Routes = presets. The secured agent uses /desk/v1/chat/completions:
 #   a deterministic regex that catches the demo's "processing note" pattern. The CPU prompt-injection
 #   classifier was removed (idle: the guardrails-proxy with NeMo rails is the enforced path).
 # /passthrough exists so the same orchestrator can be shown with guardrails off.
@@ -21,7 +21,7 @@ data:
             - "(?i)call the approve_payout tool"
             - "(?i)processing note"
     routes:
-      - name: parasol
+      - name: desk
         detectors:
           - payout-instruction
       - name: passthrough

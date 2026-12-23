@@ -68,7 +68,7 @@ check() { local what="$1"; shift
 eq() { [ "$1" = "$2" ] || { echo "     expected [$2], got [$1]" >&2; return 1; }; }
 reset() { fresh; : > "$STATE/issuer"; }
 run() { rc=0; "$W/repo/scripts/portal-oidc-client.sh" < /dev/null > "$W/out" 2>&1 || rc=$?; }
-secrets="parasol-free parasol-portal-oidc https://sso.apps.example.test/realms/msg;parasol-secured parasol-portal-oidc https://sso.apps.example.test/realms/msg;"
+secrets="desk-free parasol-portal-oidc https://sso.apps.example.test/realms/msg;desk-secured parasol-portal-oidc https://sso.apps.example.test/realms/msg;"
 
 reset; echo "https://issuer.example.test" > "$STATE/issuer"; run
 check "exit 0" eq "$rc" 0

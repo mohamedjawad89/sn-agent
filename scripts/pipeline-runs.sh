@@ -17,7 +17,7 @@
 #   --wait  waits for both runs and exits non-zero unless the production run promoted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NS=parasol-build
+NS=desk-build
 . scripts/repo-source.sh; repo_source || exit 1
 . scripts/gate-image.sh
 run() {  # run <candidate> <prompt alias> <prompt file in the repo>
@@ -70,7 +70,7 @@ print(yaml.safe_dump(d))' "$name" "$1" "$2" "$3" | oc create -f - >/dev/null
 oc get pipeline parasol-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)"; exit 1; }
 run candidate-shortened candidate gitops/platform/pipeline/prompts/v2.txt
 run production production gitops/envs/secured/system-prompt.txt
-[ "${1:-}" = --wait ] || { echo "watch: oc get pipelinerun -n $NS -w   (console: Pipelines > parasol-build)"; exit 0; }
+[ "${1:-}" = --wait ] || { echo "watch: oc get pipelinerun -n $NS -w   (console: Pipelines > desk-build)"; exit 0; }
 for i in $(seq 1 90); do   # deadline 45 min
   line=$(oc get pipelinerun -n $NS -l tekton.dev/pipeline=parasol-portal-secure-build \
     -o jsonpath='{range .items[*]}{.metadata.name}={.status.conditions[0].reason} {end}' 2>/dev/null)
@@ -78,5 +78,5 @@ for i in $(seq 1 90); do   # deadline 45 min
   case "$line" in *Running*|*Started*|*=\ *) sleep 30;; *) break;; esac
 done
 d=$(oc get pipelinerun parasol-portal-release-production -n $NS -o jsonpath='{.status.results[?(@.name=="PROMOTED_DIGEST")].value}' 2>/dev/null)
-[ -n "$d" ] || { echo "production did not promote (console: Pipelines > parasol-build > parasol-portal-release-production)"; exit 1; }
+[ -n "$d" ] || { echo "production did not promote (console: Pipelines > desk-build > parasol-portal-release-production)"; exit 1; }
 echo "production promoted $d: $(oc get application env-secured -n openshift-gitops -o jsonpath='{.status.sync.status}/{.status.health.status}')"

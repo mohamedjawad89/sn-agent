@@ -3,22 +3,22 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: installer
-  namespace: parasol-install
+  namespace: desk-install
   annotations: {argocd.argoproj.io/sync-wave: "-10"}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: parasol-installer
+  name: desk-installer
   annotations: {argocd.argoproj.io/sync-wave: "-10"}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
-subjects: [{kind: ServiceAccount, name: installer, namespace: parasol-install}]
+subjects: [{kind: ServiceAccount, name: installer, namespace: desk-install}]
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: install-values
-  namespace: parasol-install
+  namespace: desk-install
   annotations: {argocd.argoproj.io/sync-wave: "-10"}
 data:
 {{- range $k, $v := .Values.env }}
@@ -30,7 +30,7 @@ apiVersion: image.openshift.io/v1
 kind: ImageStream
 metadata:
   name: installer
-  namespace: parasol-install
+  namespace: desk-install
   annotations: {argocd.argoproj.io/sync-wave: "-10"}
 ---
 # oc comes from the cluster's own CLI image (same version as the cluster); kustomize and shasum are thin wrappers
@@ -39,7 +39,7 @@ apiVersion: build.openshift.io/v1
 kind: BuildConfig
 metadata:
   name: installer
-  namespace: parasol-install
+  namespace: desk-install
   annotations: {argocd.argoproj.io/sync-wave: "-10"}
 spec:
   runPolicy: Serial

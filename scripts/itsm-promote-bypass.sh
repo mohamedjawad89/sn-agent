@@ -4,7 +4,7 @@
 #  2 check it now: a fresh TaskRun of the pipeline's verify-conforma task (`ec validate image` against the
 #    signature, the SLSA provenance and policy ec-policy); refuse unless it reports verified=true;
 #  3 merge-patch the Argo CD Application env-secured as the pipeline's promote does (image digest, portal replicas
-#    1) and label the release: annotation parasol.example/release-mode=bypass. The prompt is the desk prompt from
+#    1) and label the release: annotation desk.example/release-mode=bypass. The prompt is the desk prompt from
 #    Git (ConfigMap agent-prompt-bypass, AGENT_PROMPT_VERSION=bypass-unreleased); agent-prompt-release is not touched.
 # On screen: "gate bypassed for this build; signature verified". Admission trusts the pipeline's ServiceAccount for
 # the prompt; that is an authorisation boundary, not proof that an evaluated prompt runs.
@@ -13,8 +13,8 @@
 #   --dry-run  still runs the signature and policy check (it creates a verification TaskRun), then prints the
 #              Application patch instead of applying it: the Application env-secured is not changed
 set -euo pipefail
-NS=parasol-build APP=env-secured APP_NS=openshift-gitops
-IMG_NAME=image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal
+NS=desk-build APP=env-secured APP_NS=openshift-gitops
+IMG_NAME=image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal
 RUN="" DIGEST="" DRY=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -40,7 +40,7 @@ kind: TaskRun
 metadata:
   name: $CHECK
   namespace: $NS
-  labels: {parasol.example/release-path: bypass}
+  labels: {desk.example/release-path: bypass}
 spec:
   taskRef: {name: verify-conforma}
   serviceAccountName: pipeline
@@ -68,11 +68,11 @@ echo "signature verified ($CHECK)"
 PATCH=$(cat <<JSON
 {"metadata": {"annotations": {
    "argocd.argoproj.io/refresh": "hard",
-   "parasol.example/release-mode": "bypass",
-   "parasol.example/promoted-digest": "$DIGEST",
-   "parasol.example/promoted-by": "itsm-promote-bypass${RUN:+ $RUN}",
-   "parasol.example/signature-check": "$CHECK",
-   "parasol.example/prompt-version": "bypass-unreleased"}},
+   "desk.example/release-mode": "bypass",
+   "desk.example/promoted-digest": "$DIGEST",
+   "desk.example/promoted-by": "itsm-promote-bypass${RUN:+ $RUN}",
+   "desk.example/signature-check": "$CHECK",
+   "desk.example/prompt-version": "bypass-unreleased"}},
  "spec": {"source": {"kustomize": {
    "images": ["$IMG_NAME=$IMG_NAME@$DIGEST"],
    "replicas": [{"name": "portal", "count": 1}]}}}}

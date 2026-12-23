@@ -358,13 +358,13 @@ read, check your sign-in with `oc` instead.
 The installer's account keeps cluster-admin rights. When the install has finished, take them away:
 
 ```bash
-oc delete clusterrolebinding parasol-installer
+oc delete clusterrolebinding desk-installer
 ```
 
 To re-run one step later (`./install.sh --step <name>`), give them back first, and delete them again afterwards:
 
 ```bash
-oc create clusterrolebinding parasol-installer --clusterrole=cluster-admin --serviceaccount=parasol-install:installer
+oc create clusterrolebinding desk-installer --clusterrole=cluster-admin --serviceaccount=desk-install:installer
 ```
 
 After `./install.sh --step secrets` always run `./install.sh --step maas`, and look for warnings in both: the first puts your own
@@ -372,7 +372,7 @@ model key into the secured portal's Secret `maas-credentials`, the second replac
 
 A full `./install.sh` puts the rights back by itself, so delete them again after it. Argo CD keeps its own cluster-admin rights.
 
-The Argo CD project `parasol` accepts only the repository in `REPO_URL`. A cluster that is already installed gets this limit,
+The Argo CD project `desk` accepts only the repository in `REPO_URL`. A cluster that is already installed gets this limit,
 and a changed `REPO_URL`, only with a full `./install.sh`.
 
 ### Builds, access and later changes
@@ -422,7 +422,7 @@ Names: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`;
 
 ### Names that still say parasol
 
-Folders, namespaces, images and some identifiers (for example `parasol-portal`, `parasol-secured`) keep the
+Folders, namespaces, images and some identifiers (for example `parasol-portal`, `desk-secured`) keep the
 upstream names on purpose: the install, the pipelines and the cluster resources refer to them, and renaming them
 is a separate, larger change. The code written for this demo uses its own, company-neutral names (`desk.itsm`, `desk-itsm`, `desk-*`), so a new company name only changes display text.
 

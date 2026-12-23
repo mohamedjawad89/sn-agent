@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # Synced by the Argo CD Application platform-pipeline (gitops/bootstrap/apps/platform-pipeline.yaml):
-# the pipeline Tasks and the Pipeline live in parasol-build alongside the
+# the pipeline Tasks and the Pipeline live in desk-build alongside the
 # BuildConfigs. PipelineRuns are run objects, not desired state: pipelinerun.yaml is created by hand
 # and is deliberately not listed here. Operators (operators/), the admission webhook/policy
 # (admission/), the prompt registration (prompts/) and the TAS instance (gitops/platform/tas) are
@@ -17,7 +17,7 @@ transformers:
   - |-
     apiVersion: builtin
     kind: NamespaceTransformer
-    metadata: {name: parasol-build-namespace, namespace: parasol-build}
+    metadata: {name: desk-build-namespace, namespace: desk-build}
     unsetOnly: true
 configMapGenerator:
   - name: ec-policy

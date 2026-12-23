@@ -23,7 +23,7 @@ def api(method, path, body=None):
     r = urllib.request.Request(f"{base}/api/2.0/mlflow/{path}", data=json.dumps(body).encode() if body is not None else None,
                                method=method)
     r.add_header("Authorization", "Bearer " + open(os.environ.get("TOKEN_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/token")).read().strip())
-    r.add_header("X-MLFLOW-WORKSPACE", os.environ.get("MLFLOW_WORKSPACE", "parasol-secured"))
+    r.add_header("X-MLFLOW-WORKSPACE", os.environ.get("MLFLOW_WORKSPACE", "desk-secured"))
     r.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(r, context=CTX, timeout=30) as resp:
         raw = resp.read().decode()

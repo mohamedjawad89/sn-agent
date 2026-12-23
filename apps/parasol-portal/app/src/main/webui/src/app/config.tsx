@@ -2,13 +2,13 @@
 //
 // The turn's trace in MLflow: the portal (portal.apps.<domain>) and the OpenShift AI dashboard
 // (rh-ai.apps.<domain>, MLflow under /mlflow) share the cluster domain; chat traces land in workspace
-// parasol-secured, experiment 1. MLflow trace ids are "tr-" + the OTel trace id. In the template,
+// desk-secured, experiment 1. MLflow trace ids are "tr-" + the OTel trace id. In the template,
 // {host} is the dashboard host, {traceId} the OTel trace id and {workspace} the MLflow workspace.
 const config = {
     backend_api_url: process.env.BACKEND_API_URL || window.location.protocol + '//' + window.location.host + '/api',
     mlflow_trace_url_template: process.env.MLFLOW_TRACE_URL_TEMPLATE ||
         'https://{host}/mlflow/#/experiments/1/traces?selectedEvaluationId=tr-{traceId}&workspace={workspace}',
-    mlflow_workspace: process.env.MLFLOW_WORKSPACE || 'parasol-secured',
+    mlflow_workspace: process.env.MLFLOW_WORKSPACE || 'desk-secured',
 };
 
 /** The MLflow link of one turn's trace (the same URL the chat panel builds today). */

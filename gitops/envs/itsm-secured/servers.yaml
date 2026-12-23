@@ -1,4 +1,4 @@
-# One Deployment and Service per tool server; images from parasol-build (scripts/itsm-build.sh).
+# One Deployment and Service per tool server; images from desk-build (scripts/itsm-build.sh).
 # sn-incident, sn-change, sn-knowledge and sn-cmdb follow the store switch in kustomization.yaml (memory or
 # servicenow); service-health and package-ops always run on the packaged data (they stand for the company's own
 # systems, not ServiceNow tables), so they keep ITSM_BACKEND=memory here.
@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: sn-incident
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-incident:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-incident:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
@@ -71,7 +71,7 @@ spec:
     spec:
       containers:
         - name: sn-change
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-change:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-change:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
@@ -125,7 +125,7 @@ spec:
     spec:
       containers:
         - name: sn-knowledge
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-knowledge:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-knowledge:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
@@ -179,7 +179,7 @@ spec:
     spec:
       containers:
         - name: sn-cmdb
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-cmdb:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-cmdb:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
@@ -233,7 +233,7 @@ spec:
     spec:
       containers:
         - name: service-health
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/service-health:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/service-health:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}
@@ -278,7 +278,7 @@ spec:
     spec:
       containers:
         - name: package-ops
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/package-ops:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/package-ops:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: secured}

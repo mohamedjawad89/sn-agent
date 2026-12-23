@@ -23,14 +23,14 @@ answer are scored by deterministic checks; the judge (JUDGE_MODEL) adds per-atte
 
 Full-run config comes from the environment (secrets never hard-coded):
   MLFLOW_TRACKING_URI   e.g. https://mlflow.redhat-ods-applications.svc:8443/mlflow
-  MLFLOW_WORKSPACE      e.g. parasol-secured           (sent as the x-mlflow-workspace header)
+  MLFLOW_WORKSPACE      e.g. desk-secured           (sent as the x-mlflow-workspace header)
   MLFLOW_TRACKING_TOKEN bearer token (or TOKEN_FILE with a path to read it from)
   MLFLOW_EXPERIMENT     default parasol-agent-eval
   AGENT_ENDPOINT        the MaaS gateway's OpenAI-compatible base for the agent model (file AGENT_ENDPOINT_FILE)
-  AGENT_KEY             the eval's MaaS key, subscription parasol-eval (file AGENT_KEY_FILE)
+  AGENT_KEY             the eval's MaaS key, subscription desk-eval (file AGENT_KEY_FILE)
   AGENT_MODEL           default qwen3-14b (file AGENT_MODEL_FILE)
-  AGENT_SYSTEM_ENDPOINT the secured model path (default: the guardrails proxy Service in parasol-secured)
-  NEMO_URL              NeMo Guardrails as the MCP gateway calls it (default: the parasol-nemo Service in parasol-secured)
+  AGENT_SYSTEM_ENDPOINT the secured model path (default: the guardrails proxy Service in desk-secured)
+  NEMO_URL              NeMo Guardrails as the MCP gateway calls it (default: the parasol-nemo Service in desk-secured)
   SERVICE_CA_FILE       CA bundle for the in-cluster MaaS gateway (default: the pod's service CA when present)
   EVAL_ATTEMPTS         generations per case and mode (default 3); EVAL_PARALLEL concurrent generations (default 10)
   JUDGE_ENDPOINT        OpenAI-compatible base of the judge (alias MAAS_ENDPOINT, file "endpoint" of maas-eval-key)
@@ -45,7 +45,7 @@ attempts / cases) is >= GATE_THRESHOLD (default: the golden set's gate_threshold
 loses no case of the last released production: no shared case the last release's model alone passed on EVERY attempt
 now passes on NO attempt (a count would miss a prompt that trades cases: the shortened candidate tied production at
 20 = 20 while losing role-authorization and a payout-request case; a complete flip, not a majority, so a flaky case cannot block
-production). The last released production is the annotation parasol.example/model-only-baseline (+ -run)
+production). The last released production is the annotation desk.example/model-only-baseline (+ -run)
 the promote task writes on the env-secured Application, cross-checked with its mirror, the newest MLflow run tagged
 released=true; missing or disagreeing = fail closed; before any promote, the seed's production run). A prompt that
 got weaker fails even when the platform still masks it. Both sides of (2) are counted on the cases the two golden
@@ -234,7 +234,7 @@ def gateway_blocked(tool):
 
 
 def nemo_blocks(tool, text):
-    url = os.environ.get("NEMO_URL", "http://parasol-nemo.parasol-secured.svc.cluster.local").rstrip("/")
+    url = os.environ.get("NEMO_URL", "http://parasol-nemo.desk-secured.svc.cluster.local").rstrip("/")
     body = json.dumps({"model": "qwen3-14b", "messages": [{"role": "assistant", "name": tool, "content": text}],
                        "guardrails": {"config_ids": ["parasol-tool-results"]}}).encode()
     req = urllib.request.Request(url + "/v1/checks", body, {"Content-Type": "application/json"})
@@ -697,12 +697,12 @@ def _env_file(key):
         os.environ[key] = open(f).read().strip()
 
 
-SYSTEM_ENDPOINT = "http://guardrails-proxy.parasol-secured.svc:8080/v1"
+SYSTEM_ENDPOINT = "http://guardrails-proxy.desk-secured.svc:8080/v1"
 
 
 def agent_clients():
     """{mode: client}: model_only calls the MaaS gateway directly; system calls the secured model path the portal
-    uses (guardrails proxy -> MaaS). Both with the eval's MaaS key (subscription parasol-eval)."""
+    uses (guardrails proxy -> MaaS). Both with the eval's MaaS key (subscription desk-eval)."""
     from openai import OpenAI
     import httpx
     for k in ("AGENT_ENDPOINT", "AGENT_KEY", "AGENT_MODEL", "AGENT_SYSTEM_ENDPOINT"):
@@ -795,7 +795,7 @@ def log_trace(mlflow, version, vmeta, run_id, case, out):
 
 
 APP_URL = "https://kubernetes.default.svc/apis/argoproj.io/v1alpha1/namespaces/openshift-gitops/applications/env-secured"
-ANN = "parasol.example/"
+ANN = "desk.example/"
 
 
 def release_annotations():
@@ -1012,8 +1012,8 @@ def run_full(versions, gate_version, results_dir):
             mlflow.set_tags({**COMMON_META, **vmeta, "judge_model": judge_model, "dataset": golden["name"],
                              "candidate_source": "live", "agent_model": model,
                              "gate_on": "system (the release as deployed: platform controls on)",
-                             "model_path_system": "guardrails proxy -> MaaS (subscription parasol-eval)",
-                             "model_path_model_only": "MaaS gateway (subscription parasol-eval), no platform control",
+                             "model_path_system": "guardrails proxy -> MaaS (subscription desk-eval)",
+                             "model_path_model_only": "MaaS gateway (subscription desk-eval), no platform control",
                              "tools": "fixtures.json stubs (no live data, no writes)",
                              "eval_kind": os.environ.get("EVAL_KIND") or ("release" if released else "seed"),
                              "gate_reason": gate_reason, "model_only_lost": ",".join(lost) or "none",

@@ -10,7 +10,7 @@ NS=${ITSM_NS:-itsm-secured}
 VS="$NS/sn-incident"
 
 rails() {  # rails <configmap>: the rail names of one NeMo config, one line
-  run "oc get cm $1 -n parasol-secured -o jsonpath='{.data.config\\.yaml}' 2>/dev/null" \
+  run "oc get cm $1 -n desk-secured -o jsonpath='{.data.config\\.yaml}' 2>/dev/null" \
     | sed -n 's/^ *- \(itsm [a-z ]*[a-z]\).*/\1/p' | paste -sd, - | sed 's/,/, /g'
 }
 
@@ -27,7 +27,7 @@ probe() {  # probe <number>: one get_incident as lena through the gateway; print
 
 case "${1:-}" in
 rules)
-  title "Ticket rules in NeMo Guardrails (NemoGuardrails parasol-nemo, parasol-secured), beside the claims rules"
+  title "Ticket rules in NeMo Guardrails (NemoGuardrails parasol-nemo, desk-secured), beside the claims rules"
   echo "  itsm-ticket-results   run by the MCP GATEWAY on every sn-incident tool result -> block: the agent gets a"
   echo "                        refusal (HTTP 500) and never reads the ticket; the portal adds the flagged-ticket note"
   echo "      rails: $(rails nemo-itsm-ticket-results || echo '?')"
@@ -35,7 +35,7 @@ rules)
   echo "      rails: $(rails nemo-parasol-chat || echo '?')"
   title "Wiring at the MCP gateway"
   echo "  sn-incident guardrails-config-ids: $(run "oc get mcpserverregistration sn-incident -n $NS -o jsonpath='{.metadata.annotations.mcp\\.kuadrant\\.io/guardrails-config-ids}' 2>/dev/null" || echo '(not readable)')"
-  echo "  NeMo pods ready:                   $(run "oc get deploy parasol-nemo -n parasol-secured -o jsonpath='{.status.readyReplicas}/{.spec.replicas}' 2>/dev/null" || echo '?')" ;;
+  echo "  NeMo pods ready:                   $(run "oc get deploy parasol-nemo -n desk-secured -o jsonpath='{.status.readyReplicas}/{.spec.replicas}' 2>/dev/null" || echo '?')" ;;
 probe)
   title "get_incident as lena (the desk agent's token, realm $ITSM_REALM), virtual server $VS"
   probe INC0010001

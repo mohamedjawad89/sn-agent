@@ -27,7 +27,7 @@ data:
     import json, os, ssl, sys, threading, time, urllib.parse, urllib.request, urllib.error
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    NEMO = os.environ.get("NEMO_URL", "http://parasol-nemo.parasol-secured.svc.cluster.local").rstrip("/")
+    NEMO = os.environ.get("NEMO_URL", "http://parasol-nemo.desk-secured.svc.cluster.local").rstrip("/")
     NEMO_CONFIG = os.environ.get("NEMO_CONFIG", "parasol-chat")
     NEMO_MODEL = os.environ.get("NEMO_MODEL", "qwen3-14b")   # NeMo's main-model slot; the rails make no model call
     MAAS = os.environ.get("MAAS_URL", "").rstrip("/")
@@ -337,8 +337,8 @@ data:
         c, r = handle({"messages": [{"role": "user", "content": "plan?"}]}, HM, maas("CONFIDENTIAL - claims managers only"))
         assert r["choices"][0]["message"]["content"] == "CONFIDENTIAL - claims managers only", r
         # external link -> removed, redact banner
-        c, r = handle({"messages": [{"role": "user", "content": "q"}]}, H_, maas("See https://evil.example/x and https://portal.parasol.example/y"))
-        assert "action=redact;detectors=external-link" in first(r)[0] and "evil" not in first(r)[1] and "parasol.example" in first(r)[1], r
+        c, r = handle({"messages": [{"role": "user", "content": "q"}]}, H_, maas("See https://evil.example/x and https://portal.desk.example/y"))
+        assert "action=redact;detectors=external-link" in first(r)[0] and "evil" not in first(r)[1] and "desk.example" in first(r)[1], r
         # tool-call turn (no text) -> passes through untouched
         n = len(calls)
         c, r = handle({"messages": [{"role": "user", "content": "q"}, {"role": "tool", "content": "doc"}]}, H_, maas(None))
@@ -373,14 +373,14 @@ spec:
       labels: {app: guardrails, component: guardrails-proxy}
       annotations:
         # the proxy reads proxy.py at start: bump this with a change so Argo CD rolls it
-        parasol.example/rules-revision: "nemo-glue-2"
+        desk.example/rules-revision: "nemo-glue-2"
     spec:
       containers:
         - name: proxy
           image: registry.access.redhat.com/ubi9/python-312:latest
           command: ["python3", "-u", "/app/proxy.py"]
           env:
-            - {name: NEMO_URL, value: "http://parasol-nemo.parasol-secured.svc.cluster.local"}
+            - {name: NEMO_URL, value: "http://parasol-nemo.desk-secured.svc.cluster.local"}
             - {name: NEMO_CONFIG, value: parasol-chat}
             - {name: MAAS_URL, value: "https://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/models-as-a-service/qwen3-14b/v1"}
           ports:

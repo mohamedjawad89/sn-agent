@@ -19,8 +19,8 @@ Benchmark parameters (set by gitops/platform/eval/mlflow-agent-eval/evalhub_gate
 Credentials: EvalHub mounts into the adapter container only the hf-token and ca_cert keys of the job's
 model.auth.secret_ref Secret (api-key goes to the sidecar). The gate's Secret is created per job by
 evalhub_gate.py and deleted after it; its hf-token key holds a JSON object with the agent and judge MaaS
-endpoints, models and keys and a short-lived token of ServiceAccount parasol-eval/parasol-agent-gate (MLflow
-workspace parasol-secured, read of the env-secured Application). ca_cert is the cluster service CA.
+endpoints, models and keys and a short-lived token of ServiceAccount desk-eval/parasol-agent-gate (MLflow
+workspace desk-secured, read of the env-secured Application). ca_cert is the cluster service CA.
 """
 import json
 import os
@@ -43,7 +43,7 @@ def setup_env(p, creds):
         "JUDGE_MODEL": creds.get("judge_model", ""),
         "MLFLOW_TRACKING_TOKEN": creds["token"], "KUBE_TOKEN": creds["token"],
         "MLFLOW_TRACKING_URI": p.get("mlflow_uri", "https://mlflow.redhat-ods-applications.svc:8443/mlflow"),
-        "MLFLOW_WORKSPACE": p.get("mlflow_workspace", "parasol-secured"),
+        "MLFLOW_WORKSPACE": p.get("mlflow_workspace", "desk-secured"),
         "MLFLOW_EXPERIMENT": p.get("experiment", "parasol-agent-eval"),
         "MLFLOW_TRACKING_INSECURE_TLS": "true",
         "EVAL_ATTEMPTS": str(p.get("attempts", 3)),

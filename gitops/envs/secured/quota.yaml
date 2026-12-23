@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ResourceQuota
 metadata:
-  name: parasol-secured
+  name: desk-secured
 spec:
   hard:
     requests.cpu: "4"

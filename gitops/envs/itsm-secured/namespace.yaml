@@ -3,4 +3,4 @@ kind: Namespace
 metadata:
   name: itsm-secured
   labels:
-    parasol.example/environment: secured
+    desk.example/environment: secured

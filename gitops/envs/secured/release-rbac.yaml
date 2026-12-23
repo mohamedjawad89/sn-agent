@@ -1,4 +1,4 @@
-# The release's promote task (parasol-build/pipeline) pins the released prompt for the secured portal: it
+# The release's promote task (desk-build/pipeline) pins the released prompt for the secured portal: it
 # writes ConfigMap agent-prompt-release (the registered text the gate evaluated), which the portal mounts.
 # Create cannot be scoped by name; read and update are, to this one ConfigMap.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -17,4 +17,4 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: {name: parasol-release-prompt-pin}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: parasol-release-prompt-pin}
-subjects: [{kind: ServiceAccount, name: pipeline, namespace: parasol-build}]
+subjects: [{kind: ServiceAccount, name: pipeline, namespace: desk-build}]

@@ -6,8 +6,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "4"
 spec:
-  project: parasol
-  destination: {server: https://kubernetes.default.svc, namespace: parasol-secured}
+  project: desk
+  destination: {server: https://kubernetes.default.svc, namespace: desk-secured}
   source:
     repoURL: ${REPO_URL}
     targetRevision: ${REPO_REVISION}
@@ -41,7 +41,7 @@ spec:
                     cert_path: /etc/ssl/certs/ca-bundle.crt
                     client_ca_cert_path: /etc/ssl/certs/ca-bundle.crt
                 passthrough_headers: [authorization, content-type]
-  # Admission (policy-controller) resolves image tags to digests in parasol-secured; without this the
+  # Admission (policy-controller) resolves image tags to digests in desk-secured; without this the
   # Deployments would read OutOfSync after every sync (see env-secured.yaml).
   ignoreDifferences:
     - group: apps

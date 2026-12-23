@@ -2,7 +2,7 @@
 apiVersion: tempo.grafana.com/v1alpha1
 kind: TempoMonolithic
 metadata:
-  name: parasol
+  name: desk
   namespace: observability
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true

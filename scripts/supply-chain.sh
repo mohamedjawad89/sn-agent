@@ -5,10 +5,10 @@
 #   2 Trusted Artifact Signer (Fulcio trusts the SPIRE OIDC issuer, type spiffe, client ID sigstore) and the static
 #     SPIRE entry for the Chains controller (SPIRE skips openshift-* namespaces otherwise)
 #   3 Tekton Chains signs keyless: Fulcio certificate, Rekor entries, TUF trust root (TektonConfig spec.chain); the
-#     TAS addresses for verify-conforma (ConfigMap parasol-build/tas-trust)
+#     TAS addresses for verify-conforma (ConfigMap desk-build/tas-trust)
 #   4 policy-controller (admission webhook), no-match-policy=allow
 #   5 TrustRoot + ClusterImagePolicy rendered from THIS cluster's TUF root, Fulcio, Rekor and OIDC issuer
-#   6 parasol-secured enforced (label policy.rhtas.com/include=true)
+#   6 desk-secured enforced (label policy.rhtas.com/include=true)
 # Expected: SPIRE 2-5 min, Securesign 5-15 min. Re-run after a WARN; it resumes where it stopped.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -54,16 +54,16 @@ oc patch tektonconfig config --type merge -p "{\"spec\":{\"chain\":{
 wait_for 20 15 "Chains controller with the SPIFFE socket" sh -c \
   "oc get deploy tekton-chains-controller -n openshift-pipelines -o jsonpath='{.spec.template.spec.volumes[*].name}' | grep -q spiffe-workload-api"
 oc rollout status deploy/tekton-chains-controller -n openshift-pipelines --timeout=300s
-wait_for 40 15 "namespace parasol-build (Argo platform-builds)" oc get ns parasol-build
-oc -n parasol-build create configmap tas-trust --from-literal=TUF_URL="$TUF_URL" --from-literal=REKOR_URL="$REKOR_URL" \
+wait_for 40 15 "namespace desk-build (Argo platform-builds)" oc get ns desk-build
+oc -n desk-build create configmap tas-trust --from-literal=TUF_URL="$TUF_URL" --from-literal=REKOR_URL="$REKOR_URL" \
   --from-literal=OIDC_ISSUER="$OIDC_ISSUER" \
   --from-literal=SIGNER_IDENTITY=spiffe://parasol-demo/ns/openshift-pipelines/sa/tekton-chains-controller \
   --dry-run=client -o yaml | oc apply -f - >/dev/null
-echo "configmap parasol-build/tas-trust applied"
+echo "configmap desk-build/tas-trust applied"
 # Earlier installs: no key signs anything any more (Chains ignores signing-secrets once Fulcio is on).
-oc delete secret cosign-signing-key parasol-onboarding-key onboarding-keygen-password -n parasol-build --ignore-not-found >/dev/null
-oc delete configmap cosign-pub -n parasol-build --ignore-not-found >/dev/null
-oc delete clusterspiffeid parasol-build-signer --ignore-not-found >/dev/null
+oc delete secret cosign-signing-key parasol-onboarding-key onboarding-keygen-password -n desk-build --ignore-not-found >/dev/null
+oc delete configmap cosign-pub -n desk-build --ignore-not-found >/dev/null
+oc delete clusterspiffeid desk-build-signer --ignore-not-found >/dev/null
 
 echo "== 4 policy-controller (admission)"
 wait_for 40 15 "PolicyController CRD" oc get crd policycontrollers.rhtas.charts.redhat.com
@@ -78,7 +78,7 @@ TUF_ROOT_B64="$(curl -skf "$TUF_URL/root.json" | base64 | tr -d '\n')"
 export TUF_ROOT_B64
 envsubst '$TUF_URL $TUF_ROOT_B64 $FULCIO_URL $REKOR_URL $OIDC_ISSUER' < gitops/platform/tas/clusterimagepolicy-keyless.yaml | oc apply -f -
 
-echo "== 6 enforce on parasol-secured"
-wait_for 40 15 "namespace parasol-secured (Argo env-secured)" oc get ns parasol-secured
-oc label namespace parasol-secured policy.rhtas.com/include=true --overwrite
-echo "supply chain ready: Tekton Chains signs keyless (SPIFFE -> Fulcio -> Rekor); admission enforced on parasol-secured"
+echo "== 6 enforce on desk-secured"
+wait_for 40 15 "namespace desk-secured (Argo env-secured)" oc get ns desk-secured
+oc label namespace desk-secured policy.rhtas.com/include=true --overwrite
+echo "supply chain ready: Tekton Chains signs keyless (SPIFFE -> Fulcio -> Rekor); admission enforced on desk-secured"

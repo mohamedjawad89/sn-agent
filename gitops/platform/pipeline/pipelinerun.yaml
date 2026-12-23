@@ -1,6 +1,6 @@
 # Release run of the Parasol secure supply-chain pipeline (not synced by Argo CD; a run is an event).
 #   export REPO_URL=<https address of your repository> REPO_REVISION=<branch>
-#   envsubst '$REPO_URL $REPO_REVISION' < gitops/platform/pipeline/pipelinerun.yaml | oc create -n parasol-build -f -
+#   envsubst '$REPO_URL $REPO_REVISION' < gitops/platform/pipeline/pipelinerun.yaml | oc create -n desk-build -f -
 # Prefer scripts/pipeline-runs.sh or scripts/itsm-release.sh: they check first that the evaluation gate's image was built
 # from the same repository and branch. A run created by hand as above skips that check.
 # candidate production (the production prompt) passes the agent-eval gate and promotes; the named runs the
@@ -10,7 +10,7 @@ apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
   generateName: parasol-portal-release-
-  namespace: parasol-build
+  namespace: desk-build
 spec:
   pipelineRef: {name: parasol-portal-secure-build}
   params:

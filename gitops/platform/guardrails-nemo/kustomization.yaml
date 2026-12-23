@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: parasol-secured
+namespace: desk-secured
 # NeMo Guardrails (TrustyAI) with its configs. actions.py is the one rules file, put into every config ConfigMap.
 resources:
   - config-chat.yaml

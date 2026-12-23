@@ -7,7 +7,7 @@ import rego.v1
 
 digest := "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
-repository := "image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal"
+repository := "image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal"
 
 portal := concat("", [repository, digest])
 
@@ -50,12 +50,12 @@ test_a_second_digest_or_at_sign_is_refused if {
 test_the_same_name_elsewhere_is_refused if {
 	every r in [
 		"registry.example/another/parasol-portal",
-		"registry.example/parasol-build/parasol-portal",
+		"registry.example/desk-build/parasol-portal",
 		"image-registry.openshift-image-registry.svc:5000/another/parasol-portal",
-		"registry.example/image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal",
-		"image-registry-openshift-image-registry.svc:5000/parasol-build/parasol-portal",
-		"image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal-2",
-		"image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal:latest",
+		"registry.example/image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal",
+		"image-registry-openshift-image-registry.svc:5000/desk-build/parasol-portal",
+		"image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal-2",
+		"image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal:latest",
 	] {
 		built(concat("", [r, digest])) == {"parasol.image_is_the_portal"}
 	}
@@ -73,12 +73,12 @@ test_no_or_another_attestation_is_refused if {
 }
 
 test_the_retired_vendor_build_is_refused if {
-	vendor := concat("", ["registry.example/parasol-build/currency-converter", digest])
+	vendor := concat("", ["registry.example/desk-build/currency-converter", digest])
 	codes(image(vendor, "parasol-tool-onboarding", "build-onboarded-image")) == {"parasol.image_is_the_portal", "parasol.built_by_expected_pipeline"}
 }
 
 test_another_image_is_refused_whoever_built_it if {
-	other := concat("", ["registry.example/parasol-build/other", digest])
+	other := concat("", ["registry.example/desk-build/other", digest])
 	codes(image(other, "parasol-portal-secure-build", "build-container")) == {"parasol.image_is_the_portal"}
 	codes(image(other, "none", "none")) == {"parasol.image_is_the_portal", "parasol.built_by_expected_pipeline"}
 }

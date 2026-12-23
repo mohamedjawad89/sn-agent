@@ -1,4 +1,4 @@
-# Where the guardrail rules live (OpenShift console: project parasol-secured > ConfigMaps). Since v2 the content
+# Where the guardrail rules live (OpenShift console: project desk-secured > ConfigMaps). Since v2 the content
 # rules are NeMo Guardrails configs; this ConfigMap keeps only what the MCP tool scanner reads.
 apiVersion: v1
 kind: ConfigMap
@@ -18,9 +18,9 @@ data:
                     user input: injection phrases -> block; off-topic (essays, poems) -> block, 0 model tokens;
                                 personal data (email, Emirates ID, payment card) -> mask before the model sees it
                     answers:    the knowledge base's "confidential - claims managers only" marker to a caller outside
-                                claims-managers -> block; links and images outside parasol.example -> redact
+                                claims-managers -> block; links and images outside desk.example -> redact
 
-    After a rule change: oc rollout restart deploy/parasol-nemo -n parasol-secured
+    After a rule change: oc rollout restart deploy/parasol-nemo -n desk-secured
 
     Every model-path decision is one log line of deploy/guardrails-proxy:
       guardrail action=<block|mask|redact> detector=<id> score=<0..1> user=<user> agent=<agent> trace=<trace id> text=<match>

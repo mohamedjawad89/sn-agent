@@ -1,5 +1,5 @@
 {{- /* The app-of-apps: apps/*.yaml as they are, with ${VAR} replaced from .Values.env (only the appsEnv names) */}}
-{{- define "parasol.subst" -}}
+{{- define "desk.subst" -}}
 {{- /* Child app health does not hold up the root sync: steps that need a component wait for it themselves, and some
      apps only turn healthy after a PostSync step (the portals need the OIDC Secret from step identities). */}}
 {{- $s := replace "\n  annotations:\n" "\n  annotations:\n    argocd.argoproj.io/ignore-healthcheck: \"true\"\n" .s -}}
@@ -11,10 +11,10 @@
 {{- range $path, $_ := .Files.Glob "apps/*.yaml" }}
 {{- if ne (base $path) "kustomization.yaml" }}
 ---
-{{ include "parasol.subst" (dict "root" $ "s" ($.Files.Get $path)) }}
+{{ include "desk.subst" (dict "root" $ "s" ($.Files.Get $path)) }}
 {{- end }}
 {{- end }}
 {{- if .Values.keycloakInstance }}
 ---
-{{ include "parasol.subst" (dict "root" $ "s" (.Files.Get "optional/platform-keycloak-instance.yaml")) }}
+{{ include "desk.subst" (dict "root" $ "s" (.Files.Get "optional/platform-keycloak-instance.yaml")) }}
 {{- end }}

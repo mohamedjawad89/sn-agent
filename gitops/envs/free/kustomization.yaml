@@ -2,7 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # "It works, ship it." The same containers as on the laptop, copied to a namespace.
 # Nothing between the agent and its tools, nothing between the agent and the model but a key in a Secret.
-namespace: parasol-free
+namespace: desk-free
 resources:
   - namespace.yaml
   - portal.yaml

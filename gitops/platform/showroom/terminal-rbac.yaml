@@ -78,25 +78,25 @@ subjects:
 # Read access in every demo namespace. (A binding cannot be pointed at another role: rename it with its ClusterRole.)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: desk-guide-view, namespace: parasol-free}
+metadata: {name: desk-guide-view, namespace: desk-free}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: desk-guide-view, namespace: parasol-secured}
+metadata: {name: desk-guide-view, namespace: desk-secured}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: desk-guide-view, namespace: parasol-build}
+metadata: {name: desk-guide-view, namespace: desk-build}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: desk-guide-view, namespace: parasol-eval}
+metadata: {name: desk-guide-view, namespace: desk-eval}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: desk-guide-presenter}
 subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
 ---

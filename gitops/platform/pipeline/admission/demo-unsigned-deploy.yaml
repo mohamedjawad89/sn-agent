@@ -15,5 +15,5 @@ spec:
     spec:
       containers:
         - name: portal
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal:latest
           ports: [{containerPort: 8080}]

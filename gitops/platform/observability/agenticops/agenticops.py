@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AgenticOps checks on the agent turns in MLflow (workspace parasol-secured, experiment 1: chat traces).
+"""AgenticOps checks on the agent turns in MLflow (workspace desk-secured, experiment 1: chat traces).
 
 Every run (CronJob, every 10 min) takes the finished agent turns of the last LOOKBACK_MIN minutes that carry no
 `agenticops.checked` tag yet, and logs MLflow feedback on each:

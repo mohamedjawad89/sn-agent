@@ -21,7 +21,7 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
 **Before the push, with the old revision still in Git**
 
 1. Keep a checkout of the old revision (called `../old` below). Check that the desk is on `msg`: `ITSM_REALM` in ConfigMap
-   `parasol-secured/itsm-realm`, and the address in Secret `parasol-portal-oidc` in `parasol-free` and `parasol-secured`. If
+   `desk-secured/itsm-realm`, and the address in Secret `parasol-portal-oidc` in `desk-free` and `desk-secured`. If
    it is not, switch it with the old revision, as its README says ("Desk realm"); this one no longer can. Check that `lena`
    and `omar` can sign in on both portals.
 2. Look at the events of realm `parasol` for clients that others use. If someone may need the realm, export it, and keep the
@@ -41,8 +41,8 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
 4. Stop the old identity Jobs. They run the old scripts and would set up the old realm again:
 
    ```bash
-   oc delete job install-identities install-identities-rerun -n parasol-install --ignore-not-found --wait
-   oc get pods -n parasol-install -l parasol-install/step=identities      # must list nothing
+   oc delete job install-identities install-identities-rerun -n desk-install --ignore-not-found --wait
+   oc get pods -n desk-install -l desk-install/step=identities      # must list nothing
    ```
 
 5. In realm `parasol`, switch off client `parasol-fraud-agent`. Do this before its ServiceAccount goes, so that nobody can
@@ -74,7 +74,7 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
    and the realms of others alone. If step 8 still lists the import, do not delete the realm.
 10. Set up the new guide beside the old one: `sync_app platform-showroom false`. A namespace cannot be renamed, so this makes
     `desk-guide` and deletes nothing. Open `https://showroom-desk-guide.apps.<cluster domain>`, sign in, and check that its
-    Terminal opens and that `oc get pods -n parasol-secured` works there. The old guide stays reachable, with two limits:
+    Terminal opens and that `oc get pods -n desk-secured` works there. The old guide stays reachable, with two limits:
     - One binding has the same name in both and moves to the new Terminal at once. The old Terminal can then no longer read
       the Argo CD Applications. The new Terminal can only read. The old one keeps its other rights until step 11: it can
       restart the rate limiter and get the desk agent's token.

@@ -5,7 +5,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: install-image
-  namespace: parasol-install
+  namespace: desk-install
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -24,12 +24,12 @@ spec:
           args:
             - |
               for i in $(seq 1 80); do
-                oc get istag installer:latest -n parasol-install >/dev/null 2>&1 && { echo "installer image ready"; exit 0; }
-                active=$(oc get builds -n parasol-install -l buildconfig=installer -o jsonpath='{range .items[*]}{.status.phase}{"\n"}{end}' | grep -cE '^(New|Pending|Running)$')
-                [ "$active" = 0 ] && oc start-build installer -n parasol-install
+                oc get istag installer:latest -n desk-install >/dev/null 2>&1 && { echo "installer image ready"; exit 0; }
+                active=$(oc get builds -n desk-install -l buildconfig=installer -o jsonpath='{range .items[*]}{.status.phase}{"\n"}{end}' | grep -cE '^(New|Pending|Running)$')
+                [ "$active" = 0 ] && oc start-build installer -n desk-install
                 echo "$(date +%T) waiting for the installer image build ($i/80)"; sleep 20
               done
-              oc logs bc/installer -n parasol-install --tail=30; exit 1
+              oc logs bc/installer -n desk-install --tail=30; exit 1
           securityContext: {{ toJson $sc }}
 {{- range .Values.steps }}
 ---
@@ -37,7 +37,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: install-{{ .name }}
-  namespace: parasol-install
+  namespace: desk-install
   annotations:
     argocd.argoproj.io/hook: {{ .hook }}
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -47,13 +47,13 @@ spec:
   activeDeadlineSeconds: {{ .deadline }}
   template:
     metadata:
-      labels: {parasol-install/step: {{ .name }}}
+      labels: {desk-install/step: {{ .name }}}
     spec:
       serviceAccountName: installer
       restartPolicy: Never
       containers:
         - name: step
-          image: {{ $img }}/parasol-install/installer:latest
+          image: {{ $img }}/desk-install/installer:latest
           imagePullPolicy: Always
           command: [bash, -c]
           args:

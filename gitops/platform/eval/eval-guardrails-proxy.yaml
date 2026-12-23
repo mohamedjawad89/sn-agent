@@ -12,14 +12,14 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: parasol-eval
+  name: desk-eval
   labels: {purpose: evaluation, opendatahub.io/dashboard: "true"}   # same as gitops/platform/rhoai/playground.yaml
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: eval-guardrails-proxy
-  namespace: parasol-eval
+  namespace: desk-eval
 data:
   proxy.py: |
     import json, os, re, ssl, sys, urllib.request, urllib.error
@@ -122,7 +122,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: eval-guardrails-proxy
-  namespace: parasol-eval
+  namespace: desk-eval
   labels: {app: eval-guardrails-proxy}
 spec:
   replicas: 1
@@ -155,7 +155,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: eval-guardrails-proxy
-  namespace: parasol-eval
+  namespace: desk-eval
 spec:
   selector: {app: eval-guardrails-proxy}
   ports: [{name: http, port: 8080, targetPort: 8080}]

@@ -6,13 +6,13 @@
 # The operator creates Deployment, Service and Route "parasol-nemo". Without the auth annotation
 # (security.opendatahub.io/enable-auth) the Service is plain HTTP, port 80 -> 8000: the MCP gateway sends no
 # identity, so kube-rbac-proxy (the operator's HTTPS + token option) would refuse it. In-cluster URL:
-#   http://parasol-nemo.parasol-secured.svc.cluster.local
+#   http://parasol-nemo.desk-secured.svc.cluster.local
 # networkpolicy.yaml limits callers to the MCP gateway, the proxy and the release eval (the Route is unreachable from the router).
 # The CR has no resources field: the namespace LimitRange (gitops/platform/guardrails/limitrange.yaml) sizes
 # the pods (100m/640Mi requested, 500m/1Gi limit; about 500 MiB RSS per pod on the cluster).
 # Judge calls go to MaaS with the guard-tier key in Secret parasol-nemo-judge (key api-key), created
 # out-of-band by scripts/maas-tier-keys.sh, never in Git. After a rule change in the ConfigMaps:
-#   oc rollout restart deploy/parasol-nemo -n parasol-secured   (NeMo caches each config in memory)
+#   oc rollout restart deploy/parasol-nemo -n desk-secured   (NeMo caches each config in memory)
 apiVersion: trustyai.opendatahub.io/v1alpha1
 kind: NemoGuardrails
 metadata:

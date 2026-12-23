@@ -6,7 +6,7 @@
 # gate_ready <run>: the same as a yes or no, with the reason: no release run starts without it (pipeline-runs.sh,
 # itsm-release.sh). evalhub-gate.sh uses the proof to build or keep the image.
 gate_image_proof() {
-  local ns=parasol-eval name=parasol-agent-gate digest builds
+  local ns=desk-eval name=parasol-agent-gate digest builds
   digest="$(oc get istag "$name:latest" -n $ns --ignore-not-found -o jsonpath='{.image.metadata.name}')" || return 2
   [ -n "$digest" ] || return 1
   builds="$(oc get builds -n $ns -l "buildconfig=$name" -o json)" || return 2

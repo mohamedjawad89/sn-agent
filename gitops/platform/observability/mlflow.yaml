@@ -5,7 +5,7 @@ apiVersion: mlflow.opendatahub.io/v1
 kind: MLflow
 metadata:
   name: mlflow
-  namespace: parasol-secured
+  namespace: desk-secured
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:

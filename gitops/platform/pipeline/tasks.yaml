@@ -1,4 +1,4 @@
-# Tasks for the Parasol secure supply-chain pipeline (layer 6), namespace parasol-build.
+# Tasks for the Parasol secure supply-chain pipeline (layer 6), namespace desk-build.
 # Task names and order mirror the Red Hat tssc-sample-pipelines reference
 # (init -> git-clone -> buildah -> ... -> show-sbom/summary); git-clone and buildah are the Tasks OpenShift Pipelines
 # ships (cluster resolver, namespace openshift-pipelines), not defined here. ACS/Quay/GitLab are not on this cluster,
@@ -64,9 +64,9 @@ metadata:
 spec:
   description: >-
     Lifecycle gate: run the MLflow GenAI evaluation of the claims assistant against the
-    parasol-golden-set dataset in the parasol-secured MLflow workspace. Every answer is generated LIVE with
+    parasol-golden-set dataset in the desk-secured MLflow workspace. Every answer is generated LIVE with
     the prompt this release ships on the agent model (qwen3-14b, the eval's own MaaS subscription
-    parasol-eval, key in secret maas-eval-agent-key) against test fixtures (stub tools; no live demo data, no
+    desk-eval, key in secret maas-eval-agent-key) against test fixtures (stub tools; no live demo data, no
     writes), attempts times per case, in two modes: system = the release as deployed (secured model path
     through the guardrails proxy, the persona's gateway tool list, the claims-db record rule, the MCP gateway's NeMo
     check on claims-db results, the portal's correction note) and model_only = the bare model + prompt. A case passes on the majority of its
@@ -75,9 +75,9 @@ spec:
     numbers (system_pass_rate, model_only_pass_rate) and, per case the platform rescues, which control
     caught it. The gate also fails when the model alone LOSES a case: a shared case (same id and fingerprint) the
     last released production's model alone passed on every attempt and this one passes on none
-    (non-regression baseline: annotation parasol.example/model-only-baseline on env-secured, written by promote and
+    (non-regression baseline: annotation desk.example/model-only-baseline on env-secured, written by promote and
     cross-checked with its mirror, the MLflow run tagged released=true; missing or disagreeing fails closed; before
-    any promote, the seed's production run). The judge (JUDGE_MODEL, default gpt-oss-120b, through MaaS on subscription parasol-eval with its own key
+    any promote, the seed's production run). The judge (JUDGE_MODEL, default gpt-oss-120b, through MaaS on subscription desk-eval with its own key
     from secret maas-eval-key, never the agent key) attaches per-attempt assessments. The MLflow run id is written as a result. The release registers the
     prompt it ships first: prompt-file becomes the registry version prompt-ref's alias points to
     (append-only: an identical text reuses its version), and the released text is left in the workspace
@@ -88,7 +88,7 @@ spec:
     - {name: prompt-file, type: string, default: "source/gitops/envs/secured/system-prompt.txt"}
     - {name: eval-path, type: string, default: source/gitops/platform/eval/mlflow-agent-eval}
     - {name: mlflow-uri, type: string, default: "https://mlflow.redhat-ods-applications.svc:8443/mlflow"}
-    - {name: mlflow-workspace, type: string, default: parasol-secured}
+    - {name: mlflow-workspace, type: string, default: desk-secured}
     - {name: experiment, type: string, default: parasol-agent-eval}
     - {name: attempts, type: string, default: "3"}
   results:
@@ -220,7 +220,7 @@ metadata:
   labels: {app.kubernetes.io/version: "0.2"}
 spec:
   description: >-
-    Promote without Git: pin the released prompt (ConfigMap agent-prompt-release in parasol-secured, the
+    Promote without Git: pin the released prompt (ConfigMap agent-prompt-release in desk-secured, the
     exact registered text the gate evaluated; the portal runs only this file) and the signed, eval-passed
     digest on the Argo CD Application env-secured (spec.source.kustomize.images, plus the portal replica
     count), then wait until Argo CD has synced it and the secured portal is Healthy on that digest. A Git
@@ -230,7 +230,7 @@ spec:
     - {name: image, type: string}
     - {name: image-digest, type: string}
     # Exactly the name the secured overlay's `images:` entry uses (gitops/envs/secured/kustomization.yaml).
-    - {name: image-name, type: string, default: "image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal"}
+    - {name: image-name, type: string, default: "image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal"}
     - {name: application, type: string, default: env-secured}
     - {name: application-namespace, type: string, default: openshift-gitops}
     # The MLflow Prompt Registry entry (name@alias) and the MLflow agent version (name@version and its model id) the
@@ -242,14 +242,14 @@ spec:
     # sha256 of the registered prompt-ref (from agent-eval). The pinned text must hash to it: what the traces
     # call prompt_sha256 is literally the registered prompt the gate evaluated.
     - {name: prompt-sha256, type: string, default: ""}
-    - {name: runtime-namespace, type: string, default: parasol-secured}
+    - {name: runtime-namespace, type: string, default: desk-secured}
     # The agent-eval run this release passed with and its model-only score: promote records them as the
     # non-regression baseline the next release's gate must meet (agent_eval.py): authoritative as annotations on
     # the Application, mirrored as tag released=true on the MLflow run.
     - {name: mlflow-run-id, type: string, default: ""}
     - {name: model-only-passed, type: string, default: ""}
     - {name: mlflow-uri, type: string, default: "https://mlflow.redhat-ods-applications.svc:8443/mlflow"}
-    - {name: mlflow-workspace, type: string, default: parasol-secured}
+    - {name: mlflow-workspace, type: string, default: desk-secured}
   results:
     - {name: digest, description: the digest pinned on the Application (empty when not promoted)}
   workspaces:
@@ -278,8 +278,8 @@ spec:
           --dry-run=client -o yaml > /tmp/agent-prompt-release.yaml   # a file, not a pipe: replace would consume stdin and leave create (first install) with nothing
         oc replace -f /tmp/agent-prompt-release.yaml >/dev/null 2>&1 || oc create -f /tmp/agent-prompt-release.yaml >/dev/null
         oc annotate configmap agent-prompt-release -n "$(params.runtime-namespace)" --overwrite \
-          parasol.example/prompt-ref="$(params.prompt-ref)" parasol.example/prompt-sha256="$HAVE" \
-          parasol.example/released-by="$(context.taskRun.name)" >/dev/null
+          desk.example/prompt-ref="$(params.prompt-ref)" desk.example/prompt-sha256="$HAVE" \
+          desk.example/released-by="$(context.taskRun.name)" >/dev/null
         echo "Prompt pinned: agent-prompt-release = $PVER ($(params.prompt-ref), sha256 $HAVE)"
         echo "Promoting $NAME@$DIGEST: Application $NS/$APP"
         # JSON merge patch: replaces only kustomize.images and kustomize.replicas (the Git overlay keeps the
@@ -287,15 +287,15 @@ spec:
         oc patch application "$APP" -n "$NS" --type merge -p "{
           \"metadata\": {\"annotations\": {
             \"argocd.argoproj.io/refresh\": \"hard\",
-            \"parasol.example/promoted-digest\": \"$DIGEST\",
-            \"parasol.example/promoted-by\": \"$(context.taskRun.name)\",
-            \"parasol.example/prompt-ref\": \"$(params.prompt-ref)\",
-            \"parasol.example/prompt-sha256\": \"$HAVE\",
-            \"parasol.example/prompt-version\": \"$PVER\",
-            \"parasol.example/agent-version\": \"$(params.agent-version)\",
-            \"parasol.example/agent-version-id\": \"$(params.agent-version-id)\",
-            \"parasol.example/model-only-baseline\": \"$(params.model-only-passed)\",
-            \"parasol.example/model-only-baseline-run\": \"$(params.mlflow-run-id)\"}},
+            \"desk.example/promoted-digest\": \"$DIGEST\",
+            \"desk.example/promoted-by\": \"$(context.taskRun.name)\",
+            \"desk.example/prompt-ref\": \"$(params.prompt-ref)\",
+            \"desk.example/prompt-sha256\": \"$HAVE\",
+            \"desk.example/prompt-version\": \"$PVER\",
+            \"desk.example/agent-version\": \"$(params.agent-version)\",
+            \"desk.example/agent-version-id\": \"$(params.agent-version-id)\",
+            \"desk.example/model-only-baseline\": \"$(params.model-only-passed)\",
+            \"desk.example/model-only-baseline-run\": \"$(params.mlflow-run-id)\"}},
           \"spec\": {\"source\": {\"kustomize\": {
             \"images\": [\"$NAME=$NAME@$DIGEST\"],
             \"replicas\": [{\"name\": \"portal\", \"count\": 1}]}}}}"
@@ -441,7 +441,7 @@ spec:
     - {name: prompt-ref, type: string, default: ""}
     - {name: image-digest, type: string, default: ""}
     - {name: mlflow-uri, type: string, default: "https://mlflow.redhat-ods-applications.svc:8443/mlflow"}
-    - {name: mlflow-workspace, type: string, default: parasol-secured}
+    - {name: mlflow-workspace, type: string, default: desk-secured}
     - {name: script-path, type: string, default: "source/gitops/platform/pipeline/register-agent-version.py"}
   results:
     - {name: agent-version, description: "name@version of the recorded agent version (unrecorded if MLflow was unreachable)"}

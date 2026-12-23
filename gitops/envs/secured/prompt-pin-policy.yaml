@@ -1,5 +1,5 @@
 # Only the release may change the released prompt. ConfigMap agent-prompt-release (the registered text the
-# release gate evaluated) is written by the promote task as parasol-build/pipeline; every other identity,
+# release gate evaluated) is written by the promote task as desk-build/pipeline; every other identity,
 # cluster admins included, is refused. The namespace controller may delete it with the namespace.
 # Alert on refused attempts: ParasolReleasedPromptChangeRefused (gitops/platform/observability/prometheusrule.yaml).
 apiVersion: admissionregistration.k8s.io/v1
@@ -20,10 +20,10 @@ spec:
   validations:
     - expression: >-
         request.userInfo.username in [
-          "system:serviceaccount:parasol-build:pipeline",
+          "system:serviceaccount:desk-build:pipeline",
           "system:serviceaccount:kube-system:namespace-controller"]
       messageExpression: >-
-        "agent-prompt-release is written only by the release pipeline (parasol-build/pipeline); refused for "
+        "agent-prompt-release is written only by the release pipeline (desk-build/pipeline); refused for "
         + request.userInfo.username
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -36,4 +36,4 @@ spec:
   matchResources:
     namespaceSelector:
       matchLabels:
-        kubernetes.io/metadata.name: parasol-secured
+        kubernetes.io/metadata.name: desk-secured

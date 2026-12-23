@@ -19,7 +19,7 @@ cat > "$W/bin/oc" <<'EOF'
 echo "oc $*" >> "$STATE/oc.log"
 case "$*" in
   "get dns cluster "*) echo example.test ;;
-  "create token claims-agent -n parasol-secured --audience=https://sso.apps.example.test/realms/msg "*) echo Sx-assertion ;;
+  "create token claims-agent -n desk-secured --audience=https://sso.apps.example.test/realms/msg "*) echo Sx-assertion ;;
   "create token "*) echo "stub oc: wrong service account or audience: $*" >&2; exit 1 ;;
   "get envoyfilter -A -o json") echo '{"items":[]}' ;;
   *'"enabled":true'*) touch "$STATE/tls" ;;

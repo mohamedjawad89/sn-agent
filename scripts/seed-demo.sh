@@ -43,7 +43,7 @@ if wait_for 40 "EvalHub CRD" oc get crd evalhubs.trustyai.opendatahub.io; then
   scripts/evalhub-run.sh || warn "EvalHub run" scripts/evalhub-run.sh
   scripts/evalhub-gate.sh || warn "EvalHub release-gate provider" scripts/evalhub-gate.sh
 else warn "EvalHub CRD missing (DSC trustyai)" scripts/evalhub-run.sh; fi
-if oc get lmevaljob parasol-agent-model-eval -n parasol-eval >/dev/null 2>&1; then echo "LMEvalJob already present"
+if oc get lmevaljob parasol-agent-model-eval -n desk-eval >/dev/null 2>&1; then echo "LMEvalJob already present"
 else envsubst '$AGENT_ENDPOINT $AGENT_MODEL' < gitops/platform/eval/lmevaljob-agent-model.yaml | oc apply -f - \
   || warn "LMEvalJob" "envsubst '\$AGENT_ENDPOINT \$AGENT_MODEL' < gitops/platform/eval/lmevaljob-agent-model.yaml | oc apply -f -"; fi
 

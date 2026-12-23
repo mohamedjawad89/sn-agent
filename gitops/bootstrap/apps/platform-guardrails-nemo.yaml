@@ -1,4 +1,4 @@
-# NeMo Guardrails with the Parasol configs (parasol-chat, parasol-tool-results), in parasol-secured.
+# NeMo Guardrails with the Parasol configs (parasol-chat, parasol-tool-results), in desk-secured.
 # After platform-guardrails (wave 4: the namespace LimitRange that sizes the NeMo pods). The judge key
 # Secret parasol-nemo-judge is created by scripts/maas-tier-keys.sh (bootstrap step 9), never in Git;
 # until it exists the NeMo pods wait in CreateContainerConfigError and the MCP gateway fails closed.
@@ -10,8 +10,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "5"
 spec:
-  project: parasol
-  destination: {server: https://kubernetes.default.svc, namespace: parasol-secured}
+  project: desk
+  destination: {server: https://kubernetes.default.svc, namespace: desk-secured}
   source:
     repoURL: ${REPO_URL}
     targetRevision: ${REPO_REVISION}
@@ -26,7 +26,7 @@ spec:
               value: https://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/models-as-a-service/${AGENT_MODEL_NAME}/v1
             - {op: test, path: /spec/env/2/name, value: JUDGE_MODEL}
             - {op: replace, path: /spec/env/2/value, value: "${AGENT_MODEL}"}
-  # Admission (policy-controller) resolves image tags to digests in parasol-secured (see platform-guardrails.yaml).
+  # Admission (policy-controller) resolves image tags to digests in desk-secured (see platform-guardrails.yaml).
   ignoreDifferences:
     - group: batch
       kind: CronJob

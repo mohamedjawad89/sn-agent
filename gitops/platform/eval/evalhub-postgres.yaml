@@ -7,7 +7,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: evalhub-postgres
-  namespace: parasol-eval
+  namespace: desk-eval
   labels: {app: evalhub-postgres}
 spec:
   accessModes: [ReadWriteOnce]
@@ -18,7 +18,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: evalhub-postgres
-  namespace: parasol-eval
+  namespace: desk-eval
   labels: {app: evalhub-postgres}
 spec:
   replicas: 1
@@ -55,7 +55,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: evalhub-postgres
-  namespace: parasol-eval
+  namespace: desk-eval
   labels: {app: evalhub-postgres}
 spec:
   selector: {app: evalhub-postgres}

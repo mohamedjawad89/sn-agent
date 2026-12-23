@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Scenario 4 step 1: one EvalHub run of the agent model, listed on the OpenShift AI dashboard
-# (Develop & train -> Evaluations, project parasol-eval). Idempotent: applies the EvalHub CR, waits
+# (Develop & train -> Evaluations, project desk-eval). Idempotent: applies the EvalHub CR, waits
 # for it, and submits the run only if no completed run of that name exists. EvalHub keeps its jobs in
 # PostgreSQL (evalhub-postgres.yaml); the credentials are generated here on first run, never stored in Git.
 # ~3 min, 5 IFEval prompts on the agent key.
-# Needs: AGENT_ENDPOINT (+ AGENT_MODEL), Secret parasol-eval/maas-key-agent with data key api-key
+# Needs: AGENT_ENDPOINT (+ AGENT_MODEL), Secret desk-eval/maas-key-agent with data key api-key
 # (scripts/maas-model-keys.sh), OdhDashboardConfig disableLMEval=false (scripts/rhoai-enable.sh).
-# Revert: oc delete evalhub parasol-evalhub -n parasol-eval; oc delete -f gitops/platform/eval/evalhub-postgres.yaml
+# Revert: oc delete evalhub parasol-evalhub -n desk-eval; oc delete -f gitops/platform/eval/evalhub-postgres.yaml
 set -euo pipefail
 : "${AGENT_ENDPOINT:?source scripts/load-credentials.sh or export the install contract}"
-MODEL="${AGENT_MODEL:-qwen3-14b}" NAME="parasol-agent-model-ifeval" NS=parasol-eval
+MODEL="${AGENT_MODEL:-qwen3-14b}" NAME="parasol-agent-model-ifeval" NS=desk-eval
 cd "$(dirname "$0")/.."
 
 # PostgreSQL store: generate the credentials once (Secret evalhub-postgres + the db-url Secret evalhub-db).

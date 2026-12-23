@@ -1,13 +1,13 @@
-# Let the OTel collector write chat traces into the MLflow "parasol-secured" workspace.
+# Let the OTel collector write chat traces into the MLflow "desk-secured" workspace.
 # MLflow's kubernetes-auth authorizes OTLP /v1/traces with a SubjectAccessReview on
 # mlflow.kubeflow.org resources (experiments, ...) in the workspace namespace. The collector
 # authenticates with its own ServiceAccount token (bearertokenauth in otel-collector.yaml),
-# so that SA needs the mlflow edit rights in parasol-secured.
+# so that SA needs the mlflow edit rights in desk-secured.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: otel-collector-mlflow-writer
-  namespace: parasol-secured
+  namespace: desk-secured
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 roleRef:

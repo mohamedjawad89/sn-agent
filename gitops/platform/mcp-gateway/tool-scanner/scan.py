@@ -3,16 +3,16 @@
 The model reads every tool description as instructions, so a description is code that runs in the
 agent's head. Every SCAN_INTERVAL seconds this scanner lists the tools of
   * every server federated by the MCP gateway (MCPServerRegistration -> HTTPRoute -> Service), and
-  * every candidate server (Service labelled parasol.example/mcp-server=candidate), before anyone
+  * every candidate server (Service labelled desk.example/mcp-server=candidate), before anyone
     registers it,
 and checks each tool definition for
-  * instructions addressed to the assistant: the guardrails policy (ConfigMap parasol-secured/
+  * instructions addressed to the assistant: the guardrails policy (ConfigMap desk-secured/
     guardrails-rules): the prompt-injection patterns of detectors.json plus tool-descriptions.json;
   * cross-tool references: a description that names another server's tool (asks the model to call it);
   * vendor servers only (NEMO_SERVERS, server-name prefixes): each description through NeMo Guardrails
     (config parasol-tool-descriptions, the check onboarding runs), once per description text;
   * drift: the sha256 of the tool definitions (name, description, input schema) against the pin
-    reviewed in Git (annotation parasol.example/tools-sha256 on the registration or the Service).
+    reviewed in Git (annotation desk.example/tools-sha256 on the registration or the Service).
     Same name, same version, new description = a rug pull.
 Findings are logged as one attributed line each and exported on /metrics; the PrometheusRule
 mcp-tool-scanner raises MCPToolDescriptionInjection and MCPToolDefinitionDrift.
@@ -27,9 +27,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 API = "https://kubernetes.default.svc"
 SA = "/var/run/secrets/kubernetes.io/serviceaccount"
-PIN = "parasol.example/tools-sha256"
+PIN = "desk.example/tools-sha256"
 INTERVAL = int(os.environ.get("SCAN_INTERVAL", "60"))
-RULES_CM = os.environ.get("RULES_CONFIGMAP", "parasol-secured/guardrails-rules")
+RULES_CM = os.environ.get("RULES_CONFIGMAP", "desk-secured/guardrails-rules")
 NEMO_URL = os.environ.get("NEMO_URL", "").rstrip("/")
 NEMO_SERVERS = tuple(p for p in os.environ.get("NEMO_SERVERS", "").split(",") if p)
 NEMO_CONFIG = "parasol-tool-descriptions"
@@ -86,10 +86,10 @@ def targets():
         b = route["spec"]["rules"][0]["backendRefs"][0]
         url = f"http://{b['name']}.{b.get('namespace', ns)}.svc.cluster.local:{b['port']}{s.get('path') or '/mcp'}"
         out.append((f"{m['namespace']}/{m['name']}", "true", url, (m.get("annotations") or {}).get(PIN)))
-    sel = urllib.parse.quote("parasol.example/mcp-server=candidate")
+    sel = urllib.parse.quote("desk.example/mcp-server=candidate")
     for svc in kget(f"/api/v1/services?labelSelector={sel}")["items"]:
         m, ann = svc["metadata"], svc["metadata"].get("annotations") or {}
-        url = f"http://{m['name']}.{m['namespace']}.svc.cluster.local:{svc['spec']['ports'][0]['port']}{ann.get('parasol.example/mcp-path', '/mcp')}"
+        url = f"http://{m['name']}.{m['namespace']}.svc.cluster.local:{svc['spec']['ports'][0]['port']}{ann.get('desk.example/mcp-path', '/mcp')}"
         out.append((f"{m['namespace']}/{m['name']}", "false", url, ann.get(PIN)))
     return out
 

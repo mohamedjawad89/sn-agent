@@ -28,9 +28,9 @@ replacements:
         fieldPaths: [metadata.name]
       - select: {kind: MaaSModelRef, name: gpt-oss-120b}
         fieldPaths: [metadata.name, spec.modelRef.name]
-      - select: {kind: MaaSAuthPolicy, name: parasol-eval-access}
+      - select: {kind: MaaSAuthPolicy, name: desk-eval-access}
         fieldPaths: ["spec.modelRefs.[name=gpt-oss-120b].name"]
-      - select: {kind: MaaSSubscription, name: parasol-eval}
+      - select: {kind: MaaSSubscription, name: desk-eval}
         fieldPaths: ["spec.modelRefs.[name=gpt-oss-120b].name"]
       - select: {kind: MaaSAuthPolicy, name: parasol-playground-access}
         fieldPaths: ["spec.modelRefs.[name=gpt-oss-120b].name"]

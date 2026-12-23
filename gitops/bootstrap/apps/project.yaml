@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: parasol
+  name: desk
   namespace: openshift-gitops
 spec:
   description: AI Agents from localhost to production (Parasol Insurance demo)

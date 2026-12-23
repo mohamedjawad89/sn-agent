@@ -2,24 +2,24 @@
 # OpenShift AI MaaS (maas-default-gateway): MaaS checks the agent's MaaS API key, picks its subscription
 # (parasol-stage) and meters tokens (429 when the allowance is spent). The agent never holds the upstream
 # key; only MaaS does (Secret maas-upstream-api-key).
-# Path: agent -> guardrails-proxy (parasol-secured) -> MaaS -> upstream. An operator who switches models
+# Path: agent -> guardrails-proxy (desk-secured) -> MaaS -> upstream. An operator who switches models
 # off does it on MaaS itself, so there is no separate model gateway hop.
 # Identity the agent's MaaS API key is minted for (scripts/maas-key.sh). Its token carries the group
-# system:serviceaccounts:parasol-secured, which MaaSAuthPolicy parasol-access and MaaSSubscription
+# system:serviceaccounts:desk-secured, which MaaSAuthPolicy parasol-access and MaaSSubscription
 # parasol-stage admit.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: parasol-model-client
-  namespace: parasol-secured
+  namespace: desk-secured
 ---
 # Additive to the env's `guardrails` policy (ingress from monitoring only): the proxy is the model endpoint
-# of the portal, and of the release evaluation's "system" mode (parasol-build). Port 8080 only.
+# of the portal, and of the release evaluation's "system" mode (desk-build). Port 8080 only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: guardrails-proxy-clients
-  namespace: parasol-secured
+  namespace: desk-secured
 spec:
   podSelector:
     matchLabels: {component: guardrails-proxy}
@@ -30,9 +30,9 @@ spec:
             matchExpressions:
               - {key: app, operator: In, values: [portal]}
         - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: parasol-build}
+            matchLabels: {kubernetes.io/metadata.name: desk-build}
         - namespaceSelector:   # the release gate as an EvalHub job (provider parasol-agent-gate)
-            matchLabels: {kubernetes.io/metadata.name: parasol-eval}
+            matchLabels: {kubernetes.io/metadata.name: desk-eval}
           podSelector:
             matchLabels: {component: evaluation-job}
       ports:

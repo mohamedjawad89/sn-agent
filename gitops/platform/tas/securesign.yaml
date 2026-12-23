@@ -30,8 +30,8 @@ spec:
     signer:
       certificateChain:
         organizationName: Parasol
-        organizationEmail: security@parasol.example
-        commonName: fulcio.parasol.example
+        organizationEmail: security@desk.example
+        commonName: fulcio.desk.example
   rekor:
     ingress:
       enabled: true

@@ -11,7 +11,7 @@
 # One run takes about 20-30 min (unverified on this cluster). Every run gets its own name; nothing is deleted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NS=parasol-build
+NS=desk-build
 GIT_URL="$(git remote get-url origin 2>/dev/null || true)" REV=development WAIT=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -35,7 +35,7 @@ kind: PipelineRun
 metadata:
   name: $NAME
   namespace: $NS
-  labels: {parasol.example/release-path: bypass}
+  labels: {desk.example/release-path: bypass}
 spec:
   pipelineRef: {name: parasol-portal-secure-build}
   params:

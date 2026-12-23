@@ -4,11 +4,11 @@
 # (image build, the gate's ServiceAccount, the pipeline's access), builds the adapter image from
 # REPO_URL at REPO_REVISION (scripts/repo-source.sh) unless a completed build of exactly these made the image that
 # is there (scripts/gate-image.sh; BUILD=1 rebuilds anyway), and registers or updates the provider in the tenant
-# parasol-eval (REST, idempotent by name). The Tekton task agent-eval-evalhub submits jobs to it.
+# desk-eval (REST, idempotent by name). The Tekton task agent-eval-evalhub submits jobs to it.
 # Needs: EvalHub parasol-evalhub Ready (scripts/evalhub-run.sh). ~6 min with a build, seconds without.
 # Revert: delete the provider (DELETE /api/v1/evaluations/providers/<id>), oc delete -f gitops/platform/eval/evalhub-gate.yaml
 set -euo pipefail
-NS=parasol-eval NAME=parasol-agent-gate
+NS=desk-eval NAME=parasol-agent-gate
 cd "$(dirname "$0")/.."
 
 . scripts/repo-source.sh; repo_source || exit 1
@@ -40,7 +40,7 @@ api() { curl -skf -H "Authorization: Bearer $(oc whoami -t)" -H "X-Tenant: $NS" 
 URL=https://localhost:18444/api/v1/evaluations/providers
 BODY=$(cat <<EOF
 {"name": "$NAME", "title": "Parasol release gate",
- "description": "The claims assistant's release gate: every golden-set case is generated live with the prompt the release ships, through the secured model path (guardrails proxy, MCP gateway tool list and NeMo check, claims-db record rule, portal correction notes) and on the bare model; deterministic scorers decide, an LLM judge adds assessments, the run is logged to MLflow (workspace parasol-secured, experiment parasol-agent-eval). Passes iff the system pass rate meets the golden set's threshold and the model alone loses no case of the last released production.",
+ "description": "The claims assistant's release gate: every golden-set case is generated live with the prompt the release ships, through the secured model path (guardrails proxy, MCP gateway tool list and NeMo check, claims-db record rule, portal correction notes) and on the bare model; deterministic scorers decide, an LLM judge adds assessments, the run is logged to MLflow (workspace desk-secured, experiment parasol-agent-eval). Passes iff the system pass rate meets the golden set's threshold and the model alone loses no case of the last released production.",
  "tags": ["parasol", "release-gate", "agent"],
  "runtime": {"k8s": {"image": "image-registry.openshift-image-registry.svc:5000/$NS/$NAME:latest",
    "entrypoint": ["python", "evalhub_adapter.py"], "image_pull_policy": "always",

@@ -19,7 +19,7 @@ metadata:
 type: guardrails/external/nemo
 stringData:
   config.yaml: |
-    url: http://parasol-nemo.parasol-secured.svc.cluster.local
+    url: http://parasol-nemo.desk-secured.svc.cluster.local
     model: qwen3-14b
     configIDs: []
     failMode: deny

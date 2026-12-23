@@ -1,7 +1,7 @@
 # Additive to the env's default-deny (gitops/envs/secured/networkpolicy.yaml). NeMo takes calls only from the
 # MCP gateway's broker-router (mcp-system, label app.kubernetes.io/name=mcp-gateway, set by the MCP gateway
 # controller) and from the guardrails proxy (its own `guardrails` policy already allows egress to pods in this
-# namespace), and from the release eval (parasol-build: the agent-eval task and the seed Job; parasol-eval: the same
+# namespace), and from the release eval (desk-build: the agent-eval task and the seed Job; desk-eval: the same
 # gate as an EvalHub job), which checks the tool results in its fixtures. Not from the router: the operator's Route
 # stays unreachable. Egress: the in-cluster MaaS gateway (judge calls) and the OTel collector; DNS comes from
 # allow-dns. No internet.
@@ -24,16 +24,16 @@ spec:
         - podSelector:
             matchLabels: {component: nemo-warmup}
         - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: parasol-build}
+            matchLabels: {kubernetes.io/metadata.name: desk-build}
           podSelector:
             matchExpressions:
               - {key: tekton.dev/task, operator: In, values: [agent-eval]}
         - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: parasol-build}
+            matchLabels: {kubernetes.io/metadata.name: desk-build}
           podSelector:
-            matchLabels: {job-name: parasol-eval-seed}
+            matchLabels: {job-name: desk-eval-seed}
         - namespaceSelector:   # the release gate as an EvalHub job (provider parasol-agent-gate)
-            matchLabels: {kubernetes.io/metadata.name: parasol-eval}
+            matchLabels: {kubernetes.io/metadata.name: desk-eval}
           podSelector:
             matchLabels: {component: evaluation-job}
       ports:

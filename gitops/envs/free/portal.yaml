@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: portal
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal:latest
           imagePullPolicy: Always
           env:
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics"}   # RHSB-2026-018 (java4shell): until fixed OpenJDK images ship
@@ -42,7 +42,7 @@ spec:
             - name: AGENT_ENV
               valueFrom: {configMapKeyRef: {name: agent-config, key: env}}
             # the laptop prompt (ConfigMap agent-prompt), read on every turn
-            - {name: AGENT_SYSTEM_PROMPT_FILE, value: /etc/parasol/prompt/systemPrompt}
+            - {name: AGENT_SYSTEM_PROMPT_FILE, value: /etc/desk/prompt/systemPrompt}
             # login still happens (beat 1), but the free app does nothing with the identity
             - name: QUARKUS_OIDC_AUTH_SERVER_URL
               valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: auth-server-url}}
@@ -66,7 +66,7 @@ spec:
             requests: {cpu: 50m, memory: 384Mi}
             limits: {cpu: "1", memory: 1Gi}
           volumeMounts:
-            - {name: system-prompt, mountPath: /etc/parasol/prompt, readOnly: true}
+            - {name: system-prompt, mountPath: /etc/desk/prompt, readOnly: true}
       volumes:
         - name: system-prompt
           configMap: {name: agent-prompt}
@@ -88,7 +88,7 @@ metadata:
     haproxy.router.openshift.io/timeout: 120s   # long answers take 30-60 s; the router default (30 s) answers 504
 spec:
   # Explicit host so it matches the Keycloak redirect URI registered for the portal client
-  # (OpenShift would otherwise generate portal-free-parasol-free.apps.<domain>, which would not match).
+  # (OpenShift would otherwise generate portal-free-desk-free.apps.<domain>, which would not match).
   host: portal-free.apps.CLUSTER_DOMAIN   # set by the env-free Argo Application
   to: {kind: Service, name: portal}
   port: {targetPort: http}

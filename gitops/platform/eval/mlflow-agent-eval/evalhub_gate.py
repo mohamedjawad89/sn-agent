@@ -4,19 +4,19 @@ it, and write the same results directory agent_eval.py --results-dir writes (gat
 gate-reason, model-only-passed, prompt-sha256, released-prompt/), so the Tekton task agent-eval-evalhub hands
 the pipeline the same results as agent-eval. Standard library only (runs in ubi9/python-311 and on a laptop).
 
-Per job it creates a credentials Secret in parasol-eval (the job's model.auth.secret_ref): api-key = the eval's
-agent MaaS key, hf-token = JSON with the agent and judge endpoints/models/keys (parasol-build/maas-eval-agent-key
-and maas-eval-key) and a token of ServiceAccount parasol-eval/parasol-agent-gate valid for the job's deadline.
+Per job it creates a credentials Secret in desk-eval (the job's model.auth.secret_ref): api-key = the eval's
+agent MaaS key, hf-token = JSON with the agent and judge endpoints/models/keys (desk-build/maas-eval-agent-key
+and maas-eval-key) and a token of ServiceAccount desk-eval/parasol-agent-gate valid for the job's deadline.
 The Secret is deleted when the job ends. See evalhub_adapter.py for why the credentials travel this way.
 
-In-cluster defaults: EvalHub https://parasol-evalhub.parasol-eval.svc:8443, Kubernetes API from the pod, the
+In-cluster defaults: EvalHub https://parasol-evalhub.desk-eval.svc:8443, Kubernetes API from the pod, the
 pod's ServiceAccount token. From a laptop: EVALHUB_URL=https://localhost:18443 (oc port-forward), KUBE_API from
 `oc whoami --show-server`, TOKEN=$(oc whoami -t), INSECURE=1.
 Exit 0 when the job completed (gate passed or failed: read <results-dir>/gate), 1 when it failed or timed out.
 """
 import argparse, base64, hashlib, json, os, pathlib, ssl, sys, time, urllib.error, urllib.request
 
-NS, PROVIDER, BENCHMARK, SA = "parasol-eval", "parasol-agent-gate", "golden-set", "parasol-agent-gate"
+NS, PROVIDER, BENCHMARK, SA = "desk-eval", "parasol-agent-gate", "golden-set", "parasol-agent-gate"
 SA_DIR = pathlib.Path("/var/run/secrets/kubernetes.io/serviceaccount")
 
 
@@ -67,7 +67,7 @@ def main():
     ap.add_argument("--release-run", default="")
     ap.add_argument("--cases", default="", help="comma-separated case ids (subset run); default all")
     ap.add_argument("--mlflow-uri", default="https://mlflow.redhat-ods-applications.svc:8443/mlflow")
-    ap.add_argument("--mlflow-workspace", default="parasol-secured")
+    ap.add_argument("--mlflow-workspace", default="desk-secured")
     ap.add_argument("--experiment", default="parasol-agent-eval")
     ap.add_argument("--baseline-experiment", default="")
     ap.add_argument("--eval-kind", default="")
@@ -90,9 +90,9 @@ def main():
         if v:
             params[k] = v
 
-    agent = secret(api, "parasol-build", "maas-eval-agent-key")
+    agent = secret(api, "desk-build", "maas-eval-agent-key")
     try:
-        judge = secret(api, "parasol-build", "maas-eval-key")
+        judge = secret(api, "desk-build", "maas-eval-key")
     except RuntimeError:
         judge = {}
         print("maas-eval-key not readable: the job runs the deterministic-only gate (no judge calls)")

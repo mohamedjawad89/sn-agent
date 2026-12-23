@@ -4,14 +4,14 @@
 # ignores spec.image). Idempotent:
 #  1. base = the RHBK operator's RELATED_IMAGE_KEYCLOAK; build options = the Keycloak CR's (db vendor, health,
 #     metrics, features + spiffe, XA), so the operator's "start --optimized" fits the image
-#  2. in-cluster build (BuildConfig keycloak-agent in parasol-build, 4 to 10 min), tagged keycloak-agent:<key>, where
+#  2. in-cluster build (BuildConfig keycloak-agent in desk-build, 4 to 10 min), tagged keycloak-agent:<key>, where
 #     key = hash of base, options and mapper source: an unchanged input is never rebuilt
 #  3. the CR gets spec.image = the built image BY DIGEST and feature spiffe (SPIFFE client authentication, preview in
 #     RHBK 26.6). A changed image restarts Keycloak once: OpenShift login through Keycloak is down about a minute.
 # Re-run after an RHBK operator update (new base image) or a mapper change.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-NS=keycloak BNS=parasol-build SRC=apps/keycloak-agent-mapper
+NS=keycloak BNS=desk-build SRC=apps/keycloak-agent-mapper
 
 CR_NAME="$(oc get keycloaks.k8s.keycloak.org -n $NS -o name | head -1)"
 [ -n "$CR_NAME" ] || { echo "no Keycloak CR in namespace $NS"; exit 1; }

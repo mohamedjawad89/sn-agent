@@ -6,8 +6,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "1"
 spec:
-  project: parasol
-  destination: {server: https://kubernetes.default.svc, namespace: parasol-build}
+  project: desk
+  destination: {server: https://kubernetes.default.svc, namespace: desk-build}
   source:
     repoURL: ${REPO_URL}
     targetRevision: ${REPO_REVISION}

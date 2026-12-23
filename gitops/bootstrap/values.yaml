@@ -1,4 +1,4 @@
-# Set by install.sh (spec.source.helm.valuesObject of the root Application parasol); nothing here is a secret.
+# Set by install.sh (spec.source.helm.valuesObject of the root Application desk); nothing here is a secret.
 env:                     # install-values: settings and derived names (CLUSTER_DOMAIN, REPO_URL, AGENT_MODEL, ...)
   ITSM_BACKEND: servicenow   # the data of the secured desk's four ServiceNow servers; install.sh passes the setting
 keycloakInstance: false  # true: no lab Keycloak in namespace keycloak, deploy this demo's own (optional/)

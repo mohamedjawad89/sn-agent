@@ -1,4 +1,4 @@
-# One Deployment and Service per tool server; images from parasol-build (scripts/itsm-build.sh).
+# One Deployment and Service per tool server; images from desk-build (scripts/itsm-build.sh).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: sn-incident
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-incident:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-incident:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: free}
@@ -59,7 +59,7 @@ spec:
     spec:
       containers:
         - name: sn-change
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-change:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-change:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: free}
@@ -104,7 +104,7 @@ spec:
     spec:
       containers:
         - name: sn-knowledge
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-knowledge:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-knowledge:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: free}
@@ -149,7 +149,7 @@ spec:
     spec:
       containers:
         - name: sn-cmdb
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/sn-cmdb:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/sn-cmdb:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: free}
@@ -194,7 +194,7 @@ spec:
     spec:
       containers:
         - name: service-health
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/service-health:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/service-health:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: free}
@@ -239,7 +239,7 @@ spec:
     spec:
       containers:
         - name: package-ops
-          image: image-registry.openshift-image-registry.svc:5000/parasol-build/package-ops:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/package-ops:latest
           imagePullPolicy: Always
           env:
             - {name: ITSM_MODE, value: free}

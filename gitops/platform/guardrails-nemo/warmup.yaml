@@ -32,7 +32,7 @@ spec:
               args:
                 - |
                   import json, time, urllib.request
-                  url = "http://parasol-nemo.parasol-secured.svc.cluster.local/v1/checks"
+                  url = "http://parasol-nemo.desk-secured.svc.cluster.local/v1/checks"
                   checks = {"parasol-chat": {"role": "user", "content": "What is the status of my claim?"},
                             "parasol-tool-results": {"role": "assistant", "name": "get_claim", "content": "Claim status: UnderReview."},
                             "itsm-ticket-results": {"role": "assistant", "name": "get_incident", "content": "Incident INC0010001: tracking page shows old status."}}

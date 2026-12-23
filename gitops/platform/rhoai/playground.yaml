@@ -1,8 +1,8 @@
 # Gen AI studio playground on the dashboard's own OGX server. Nothing here runs a server: in the dashboard, project
-# parasol-eval (the evaluation project, also the playground's), Gen AI studio > Playground > Create playground makes
+# desk-eval (the evaluation project, also the playground's), Gen AI studio > Playground > Create playground makes
 # the dashboard create OGXServer lsd-genai-playground (label opendatahub.io/dashboard=true) with the MaaS models the
 # signed-in user is subscribed to. What we declare is what that click needs:
-#   - a dashboard project without the parasol-secured LimitRange/quota/NetworkPolicies (the OGX pod and its calls
+#   - a dashboard project without the desk-secured LimitRange/quota/NetworkPolicies (the OGX pod and its calls
 #     to MaaS and the MCP gateway are the developer's, not the sandboxed agent's);
 #   - a MaaS subscription for the OpenShift group parasol-playground-users (the models the playground lists come from
 #     the user's subscriptions), small, and switched off on MaaS with the others. Nobody is in the group at first, and
@@ -13,7 +13,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: parasol-eval
+  name: desk-eval
   labels:
     purpose: evaluation
     opendatahub.io/dashboard: "true"
