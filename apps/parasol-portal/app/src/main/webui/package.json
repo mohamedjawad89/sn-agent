@@ -1,15 +1,7 @@
 {
-  "name": "parasol-insurance",
+  "name": "service-desk-portal",
   "version": "1.0.0",
-  "description": "Backend for the RAG Chatbot Patternfly.",
-  "repository": {
-    "type": "git",
-    "url": "git+https://https://github.com/rh-aiservices-bu/parasol-insurance.git"
-  },
-  "homepage": "https://github.com/rh-aiservices-bu/parasol-insurance/README.md",
-  "bugs": {
-    "url": "https://github.com/rh-aiservices-bu/parasol-insurance/issues"
-  },
+  "description": "Web interface of the MSG Service Desk portal.",
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -91,7 +83,6 @@
     "axios": "^1.6.0",
     "react": "^18",
     "react-dom": "^18",
-    "react-image-gallery": "^1.3.0",
     "sirv-cli": "^2.0.2"
   }
 }
