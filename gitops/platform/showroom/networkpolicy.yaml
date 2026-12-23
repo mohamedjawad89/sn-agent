@@ -1,0 +1,18 @@
+# Only the router reaches the guide's pod, and only the oauth-proxy (:4180), which asks for the sign-in. Without this rule
+# any pod of the cluster could open nginx (:8081) or the Terminal (:7681) directly, with no sign-in.
+# Ingress only: the pod itself fetches the guide's repository and calls the cluster API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: showroom
+  namespace: desk-guide
+spec:
+  podSelector:
+    matchLabels: {app: showroom}
+  policyTypes: [Ingress]
+  ingress:
+    - from:   # people, through the router
+        - namespaceSelector:
+            matchLabels: {network.openshift.io/policy-group: ingress}
+      ports:
+        - {protocol: TCP, port: 4180}
