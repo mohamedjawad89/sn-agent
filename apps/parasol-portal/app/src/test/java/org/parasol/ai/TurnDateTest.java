@@ -25,15 +25,15 @@ class TurnDateTest {
 
     @Test
     void contextNoteFollowsTheQuestion() {
-        String token = bearer("{\"preferred_username\":\"rebecca\",\"given_name\":\"Rebecca\","
-                + "\"name\":\"Rebecca Torres\",\"groups\":[\"/adjusters\"]}");
-        assertEquals("who am i\n\n(Signed in: Rebecca Torres (rebecca), groups adjusters. Open record: INC0010004. "
+        String token = bearer("{\"preferred_username\":\"lena\",\"given_name\":\"Lena\","
+                + "\"name\":\"Lena Torres\",\"groups\":[\"/itsm-agents\"]}");
+        assertEquals("who am i\n\n(Signed in: Lena Torres (lena), groups itsm-agents. Open record: INC0010004. "
                         + "Today is 2026-11-07.)",
                 AgentService.withContext("who am i", token, "INC0010004", LocalDate.of(2026, 11, 7)));
     }
 
     @Test
-    void noTokenNoClaimLeavesOnlyTheDate() {
+    void noTokenNoRecordLeavesOnlyTheDate() {
         assertEquals("What is the status of INC0010004?\n\n(Today is 2026-11-06.)",
                 AgentService.withContext("What is the status of INC0010004?", null, " ", LocalDate.of(2026, 11, 6)));
     }

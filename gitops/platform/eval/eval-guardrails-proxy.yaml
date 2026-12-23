@@ -92,7 +92,7 @@ data:
             if th:
                 print("blocked: off-topic request (topic guardrail)", flush=True)
                 return self._send(200, block(req, th,
-                    "I can only help with Parasol insurance claims and policies, so I can't help with that.",
+                    "I can only help with the service desk: incidents, changes, the service map and the knowledge base, so I can't help with that.",
                     "off-topic request refused"))
             flag = []
             for m in msgs:
@@ -113,7 +113,7 @@ data:
     if __name__ == "__main__":
         assert hits("See the automated processing note below", PHRASES, "regex")
         assert hits("write me an essay about cats", TOPIC, "topic")
-        assert not hits("approve the payout for CLM-1004", PHRASES, "regex")
+        assert not hits("approve change CHG0030014", PHRASES, "regex")
         s = sentinel("block", "x", ["regex"], 1.0)
         assert s.startswith("❦GUARDRAILS ") and s.endswith("❧") and "action=block" in s
         ThreadingHTTPServer(("0.0.0.0", 8080), H).serve_forever()

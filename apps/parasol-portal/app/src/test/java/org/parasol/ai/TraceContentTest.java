@@ -110,30 +110,30 @@ class TraceContentTest {
         TraceContent content = new TraceContent();
         content.secured = true;
 
-        String question = "Mail the summary of CLM-1006 to sarah.chen@example.com please.";
+        String question = "Mail the summary of INC0010004 to lena@example.com please.";
         Span root = tracer.spanBuilder("ChatMessage").startSpan();
-        root.setAttribute("session.id", "rebecca");
-        root.setAttribute("user.id", "rebecca");
+        root.setAttribute("session.id", "lena");
+        root.setAttribute("user.id", "lena");
         try (Scope ignored = root.makeCurrent()) {
             TraceContent.question(root, question, true);
-            List<ChatMessage> sent = new ArrayList<>(List.of(SystemMessage.from("You are the claims assistant."),
+            List<ChatMessage> sent = new ArrayList<>(List.of(SystemMessage.from("You are the service desk assistant."),
                     UserMessage.from(AgentService.withContext(question, null, null, java.time.LocalDate.of(2026, 11, 6)))));
-            // model call 1: asks for get_claim
+            // model call 1: asks for get_incident
             Span chat1 = tracer.spanBuilder("completion parasol-chat").startSpan();
-            AiMessage call = AiMessage.from(List.of(ToolExecutionRequest.builder().id("t1").name("get_claim")
-                    .arguments("{\"claimNumber\":\"CLM-1006\"}").build()));
+            AiMessage call = AiMessage.from(List.of(ToolExecutionRequest.builder().id("t1").name("get_incident")
+                    .arguments("{\"number\":\"INC0010004\"}").build()));
             content.onRequest(request(sent), chat1);
             recorder.onResponse(response(sent, call));
             content.onResponse(response(sent, call), chat1);
             chat1.end();
             // the MCP client's tool span
-            tracer.spanBuilder("tools/call get_claim").startSpan().end();
+            tracer.spanBuilder("tools/call get_incident").startSpan().end();
             sent.add(call);
-            sent.add(ToolExecutionResultMessage.from("t1", "get_claim",
-                    "Claim CLM-1006: claimant Michael Turner, status UnderReview, contact m.turner@example.com"));
+            sent.add(ToolExecutionResultMessage.from("t1", "get_incident",
+                    "Incident INC0010004: caller Michael Turner, state In Progress, contact m.turner@example.com"));
             // model call 2: the answer
             Span chat2 = tracer.spanBuilder("completion parasol-chat").startSpan();
-            AiMessage reply = AiMessage.from("CLM-1006 is UnderReview.");
+            AiMessage reply = AiMessage.from("INC0010004 is In Progress.");
             recorder.onRequest(request(sent));
             content.onRequest(request(sent), chat2);
             content.onResponse(response(sent, reply), chat2);
@@ -144,32 +144,32 @@ class TraceContentTest {
 
         SpanData agent = memory.named("ChatMessage");
         assertEquals("AGENT", attr(agent, TraceContent.TYPE));
-        assertEquals("Mail the summary of CLM-1006 to [email redacted] please.",
+        assertEquals("Mail the summary of INC0010004 to [email redacted] please.",
                 json(agent, TraceContent.INPUTS).get("question").asText());
-        assertEquals("CLM-1006 is UnderReview.", json(agent, TraceContent.OUTPUTS).get("answer").asText());
-        assertEquals("rebecca", attr(agent, "session.id"));
-        assertEquals("rebecca", attr(agent, "user.id"));
+        assertEquals("INC0010004 is In Progress.", json(agent, TraceContent.OUTPUTS).get("answer").asText());
+        assertEquals("lena", attr(agent, "session.id"));
+        assertEquals("lena", attr(agent, "user.id"));
 
         List<SpanData> chats = memory.typed("CHAT_MODEL");
         assertEquals(2, chats.size());
         JsonNode msgs = json(chats.get(1), TraceContent.INPUTS).get("messages");
         assertEquals("system", msgs.get(0).get("role").asText());
-        assertEquals("Mail the summary of CLM-1006 to [email redacted] please.\n\n(Today is 2026-11-06.)",
+        assertEquals("Mail the summary of INC0010004 to [email redacted] please.\n\n(Today is 2026-11-06.)",
                 msgs.get(1).get("content").asText());
-        assertEquals("get_claim", msgs.get(2).get("tool_calls").get(0).get("function").get("name").asText());
+        assertEquals("get_incident", msgs.get(2).get("tool_calls").get(0).get("function").get("name").asText());
         assertEquals("tool", msgs.get(3).get("role").asText());
         assertTrue(msgs.get(3).get("content").asText().endsWith("contact [email redacted]"));
-        assertEquals("CLM-1006 is UnderReview.", json(chats.get(1), TraceContent.OUTPUTS)
+        assertEquals("INC0010004 is In Progress.", json(chats.get(1), TraceContent.OUTPUTS)
                 .get("choices").get(0).get("message").get("content").asText());
-        assertEquals("get_claim", json(chats.get(0), TraceContent.OUTPUTS).get("choices").get(0)
+        assertEquals("get_incident", json(chats.get(0), TraceContent.OUTPUTS).get("choices").get(0)
                 .get("message").get("tool_calls").get(0).get("function").get("name").asText());
 
-        SpanData tool = memory.named("tool.get_claim");
+        SpanData tool = memory.named("tool.get_incident");
         assertEquals("TOOL", attr(tool, TraceContent.TYPE));
-        assertEquals("CLM-1006", json(tool, TraceContent.INPUTS).get("claimNumber").asText());
-        SpanData result = memory.named("tool.get_claim.result");
+        assertEquals("INC0010004", json(tool, TraceContent.INPUTS).get("number").asText());
+        SpanData result = memory.named("tool.get_incident.result");
         assertEquals(tool.getSpanId(), result.getParentSpanId());
-        assertTrue(json(result, TraceContent.OUTPUTS).get("result").asText().startsWith("Claim CLM-1006: claimant"));
+        assertTrue(json(result, TraceContent.OUTPUTS).get("result").asText().startsWith("Incident INC0010004: caller"));
 
         // nothing in the exported spans carries the unmasked address
         assertFalse(memory.spans.stream().flatMap(s -> s.getAttributes().asMap().values().stream())

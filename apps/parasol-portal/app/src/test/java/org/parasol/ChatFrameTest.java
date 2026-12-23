@@ -13,10 +13,10 @@ class ChatFrameTest {
 
     @Test
     void factoriesSetTypeAndFields() {
-        ChatFrame tool = ChatFrame.tool("approve_payout", "{\"claimNumber\":\"CLM-1004\"}");
+        ChatFrame tool = ChatFrame.tool("approve_change", "{\"number\":\"CHG0030014\"}");
         assertEquals("tool", tool.type());
-        assertEquals("approve_payout", tool.text());
-        assertEquals("{\"claimNumber\":\"CLM-1004\"}", tool.data());
+        assertEquals("approve_change", tool.text());
+        assertEquals("{\"number\":\"CHG0030014\"}", tool.data());
 
         assertEquals("answer", ChatFrame.answer("ok").type());
         assertEquals("error", ChatFrame.error("nope").type());
