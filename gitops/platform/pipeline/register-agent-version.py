@@ -4,7 +4,7 @@
 The agent is not a model: a version is the agent CONFIG the gate evaluated (system prompt version + sha256, tool
 policy sha256, model id, portal image digest) plus its evaluation (gate, score, the eval run it came from). Every
 release records one, passed or not, so the history shows what was refused too. Versions are semantic and count up per
-release: parasol-claims-agent 1.0.0, 1.1.0, 1.2.0, ... A re-run of the same release (same eval run id) reuses its
+release: desk-assistant 1.0.0, 1.1.0, 1.2.0, ... A re-run of the same release (same eval run id) reuses its
 version. Best-effort: the gate alone decides promotion; this step only records provenance.
 
 Stdlib only. Env: MLFLOW_TRACKING_URI, MLFLOW_WORKSPACE, MLFLOW_EXPERIMENT (default parasol-agent-eval),
@@ -13,7 +13,7 @@ TOKEN_FILE (the pipeline SA token). The model id is the eval run's param agent_m
 """
 import argparse, hashlib, json, os, pathlib, ssl, sys, urllib.error, urllib.request
 
-NAME = "parasol-claims-agent"
+NAME = "desk-assistant"
 CTX = ssl.create_default_context()
 CTX.check_hostname, CTX.verify_mode = False, ssl.CERT_NONE   # in-cluster service CA; the SA token is what authenticates
 

@@ -10,7 +10,7 @@
 # cover a turn that never reached the model. OpenClaw's other traces (one per Control UI RPC, diagnostic phases) stay
 # in Tempo only.
 # The assistant's owner: OpenClaw puts only service.name in its resource, so it sends its owner as the OTLP header
-# x-parasol-owner (openclaw.json, rendered per sandbox by scripts/assistant-provision.sh) and the collector copies it
+# x-desk-owner (openclaw.json, rendered per sandbox by scripts/assistant-provision.sh) and the collector copies it
 # onto that service's spans as enduser.id and user.id (MLflow shows user.id as the trace's user). The sandbox can
 # change that header; the connection comes from the OpenShell supervisor pod (os-supervisor-<sandbox id>), which
 # carries no owner label, so the collector cannot check it. The identity-checked record is the MCP gateway log.
@@ -62,8 +62,8 @@ spec:
           match_type: strict
           services: [parasol-personal-assistant]
         actions:
-          - {key: enduser.id, from_context: metadata.x-parasol-owner, action: upsert}
-          - {key: user.id, from_context: metadata.x-parasol-owner, action: upsert}
+          - {key: enduser.id, from_context: metadata.x-desk-owner, action: upsert}
+          - {key: user.id, from_context: metadata.x-desk-owner, action: upsert}
       transform/assistant-turn-root:
         error_mode: ignore
         trace_statements:

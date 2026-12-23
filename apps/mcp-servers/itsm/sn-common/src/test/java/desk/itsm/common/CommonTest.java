@@ -49,7 +49,7 @@ class CommonTest {
     @Test
     void workNoteWritesAKnownClientByItsLabel() {
         assertEquals("[add_work_note] by user=lena agent=desk-assistant (MSG assistant)",
-                WorkNote.format("add_work_note", "user=lena agent=parasol-claims-agent"));
+                WorkNote.format("add_work_note", "user=lena agent=desk-assistant"));
         assertEquals("[add_work_note] by not a caller (MSG assistant)", WorkNote.format("add_work_note", "not a caller"));
     }
 

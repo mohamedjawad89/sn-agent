@@ -35,7 +35,7 @@ spec:
             severity: warning
           annotations:
             summary: "Assistant token spend high for user {{ $labels.user }} via agent {{ $labels.agent }} in {{ $labels.namespace }}"
-            # One workload in desk-secured reports these metrics, with agent="parasol-claims-agent": the service
+            # One workload in desk-secured reports these metrics, with agent="desk-assistant": the service
             # desk's portal (Deployment portal, realm = ITSM_REALM in ConfigMap itsm-realm).
             description: >-
               Agent {{ $labels.agent }} on behalf of user {{ $labels.user }} is spending {{ $value | humanize }} tokens/min,

@@ -105,9 +105,9 @@ spec:
             # Agent identity: the desk agent acts ON BEHALF OF the logged-in user. Each MCP call carries a token
             # exchanged at Keycloak (sub = the user, azp = msg-desk-agent, roles = user's AND the agent's ceiling),
             # authenticated by this pod's ServiceAccount token (no client secret). MCP_AUTH_AGENT_ID is only the
-            # label on metrics and traces and stays parasol-claims-agent (the gateway decision log shows the azp).
+            # label on metrics and traces, desk-assistant (the gateway decision log shows the azp).
             - {name: MCP_AUTH_TOKEN_URL, value: "$(KC_INTERNAL_URL)/realms/$(ITSM_REALM)/protocol/openid-connect/token"}
-            - {name: MCP_AUTH_AGENT_ID, value: parasol-claims-agent}
+            - {name: MCP_AUTH_AGENT_ID, value: desk-assistant}
             # the ServiceAccount token whose audience is realm msg (volume agent-token)
             - {name: MCP_AUTH_ASSERTION_FILE, value: /var/run/secrets/desk/msg/token}
             # the whole system prompt, read on every turn from the RELEASED prompt (ConfigMap agent-prompt-release,

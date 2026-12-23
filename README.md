@@ -417,8 +417,8 @@ A cluster installed before realm `parasol` was removed keeps that realm: taking 
 from Keycloak. The steps are in [UPDATE-FROM-PARASOL.md](UPDATE-FROM-PARASOL.md).
 
 Names: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
-`desk-assistant`. The portal's metrics and traces keep the label `parasol-claims-agent`
-(`MCP_AUTH_AGENT_ID` in `gitops/envs/secured/portal.yaml`), so the dashboards need no change.
+`desk-assistant`. The portal's metrics and traces carry the same label
+(`MCP_AUTH_AGENT_ID` in `gitops/envs/secured/portal.yaml`).
 
 ### Names that still say parasol
 

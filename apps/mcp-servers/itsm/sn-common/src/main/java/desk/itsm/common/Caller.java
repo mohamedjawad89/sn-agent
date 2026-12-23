@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  */
 public record Caller(String user, String agent) {
 
-    public static final String HEADER = "x-parasol-caller";
+    public static final String HEADER = "x-desk-caller";
 
     /** Free mode: the tools never learn who is asking. */
     public static final Caller FREE = new Caller("unknown", "shared-assistant");
@@ -39,11 +39,9 @@ public record Caller(String user, String agent) {
     /**
      * Readable names for known agent clients, written in work notes in place of the client id. The client itself
      * keeps its id in Keycloak, the gateway and the header; only the note people read changes. The desk's agent is
-     * msg-desk-agent; parasol-claims-agent is its earlier id. Both read desk-assistant.
+     * msg-desk-agent and reads desk-assistant.
      */
-    static final Map<String, String> AGENT_LABELS = Map.of(
-            "parasol-claims-agent", "desk-assistant",
-            "msg-desk-agent", "desk-assistant");
+    static final Map<String, String> AGENT_LABELS = Map.of("msg-desk-agent", "desk-assistant");
 
     /** The exact caller: {@code user=<person> agent=<client>}. */
     @Override

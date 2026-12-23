@@ -2,7 +2,7 @@
 # Conforma's built-in checks come first: the image signature and the attestation signatures verify against Tekton
 # Chains' keyless identity (Trusted Artifact Signer certificate + Rekor), and the attestations are well formed.
 # These rules add the release requirements. Conforma evaluates rules in single-name packages only.
-package parasol
+package desk
 
 import rego.v1
 
@@ -15,7 +15,7 @@ import rego.v1
 deny contains result if {
 	not regex.match(`@sha256:[0-9a-f]{64}$`, input.image.ref)
 	result := {
-		"code": "parasol.image_pinned_by_digest",
+		"code": "desk.image_pinned_by_digest",
 		"msg": "Image reference is not pinned by digest",
 	}
 }
@@ -31,7 +31,7 @@ deny contains result if {
 deny contains result if {
 	not regex.match(portal_reference, input.image.ref)
 	result := {
-		"code": "parasol.image_is_the_portal",
+		"code": "desk.image_is_the_portal",
 		"msg": "This policy covers the portal image only",
 	}
 }
@@ -50,7 +50,7 @@ portal_reference := `^image-registry\.openshift-image-registry\.svc:5000/desk-bu
 deny contains result if {
 	not built_by_expected_pipeline
 	result := {
-		"code": "parasol.built_by_expected_pipeline",
+		"code": "desk.built_by_expected_pipeline",
 		"msg": "No Tekton Chains provenance from desk-portal-secure-build (task build-container)",
 	}
 }

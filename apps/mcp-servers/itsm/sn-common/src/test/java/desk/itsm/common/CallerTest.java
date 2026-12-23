@@ -14,17 +14,17 @@ class CallerTest {
 
     @Test
     void aValidHeaderNamesPersonAndAgent() {
-        Caller c = Caller.parse("user=lena agent=parasol-claims-agent").orElseThrow();
+        Caller c = Caller.parse("user=lena agent=desk-assistant").orElseThrow();
         assertEquals("lena", c.user());
-        assertEquals("parasol-claims-agent", c.agent());
-        assertEquals("user=lena agent=parasol-claims-agent", c.toString());
+        assertEquals("desk-assistant", c.agent());
+        assertEquals("user=lena agent=desk-assistant", c.toString());
         assertEquals(Optional.of(new Caller("omar.h", "a-1.b")), Caller.parse("user=omar.h agent=a-1.b"));
     }
 
     @Test
     void aKnownClientIsWrittenByItsLabelInNotes() {
         assertEquals("user=lena agent=desk-assistant",
-                Caller.parse("user=lena agent=parasol-claims-agent").orElseThrow().forNote());
+                Caller.parse("user=lena agent=msg-desk-agent").orElseThrow().forNote());
         assertEquals("user=lena agent=agent-lena", new Caller("lena", "agent-lena").forNote());   // unknown: as is
         assertEquals("user=unknown agent=shared-assistant", Caller.FREE.forNote());
     }
@@ -67,7 +67,7 @@ class CallerTest {
     @Test
     void securedModeRefusesAMissingOrInvalidHeader() {
         CallerPolicy secured = new CallerPolicy("secured");
-        assertEquals(new Caller("lena", "parasol-claims-agent"), secured.resolve(() -> "user=lena agent=parasol-claims-agent"));
+        assertEquals(new Caller("lena", "desk-assistant"), secured.resolve(() -> "user=lena agent=desk-assistant"));
         for (String bad : new String[] {null, "", "user=Lena agent=x", "user=lena agent=x extra=1"}) {
             ToolError e = assertThrows(ToolError.class, () -> secured.resolve(() -> bad));
             assertTrue(e.getMessage().contains("\"code\":\"CALLER_MISSING\""), e.getMessage());
@@ -82,12 +82,12 @@ class CallerTest {
 
     @Test
     void theSecuredCallerIsWrittenInTheWorkNote() {
-        Caller c = new CallerPolicy("secured").resolve(() -> "user=omar agent=parasol-claims-agent");
+        Caller c = new CallerPolicy("secured").resolve(() -> "user=omar agent=desk-assistant");
         assertEquals("[approve_change] by user=omar agent=desk-assistant (MSG assistant)\nlooks fine",
                 WorkNote.format("approve_change", c.toString(), "looks fine"));
     }
 
-    /** Realm msg (ITSM_REALM=msg): the desk's agent is msg-desk-agent; the note reads desk-assistant, as with parasol. */
+    /** Realm msg (ITSM_REALM=msg): the desk's agent is msg-desk-agent; the note reads desk-assistant. */
     @Test
     void theMsgRealmDeskAgentIsWrittenByTheSameLabel() {
         Caller c = Caller.parse("user=lena agent=msg-desk-agent").orElseThrow();

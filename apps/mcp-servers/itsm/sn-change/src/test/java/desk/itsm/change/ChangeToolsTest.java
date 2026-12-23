@@ -140,7 +140,7 @@ class ChangeToolsTest {
 
     @Test
     void approverIsTheUserPartOfTheCaller() {
-        assertEquals("omar", ChangeTools.approver("user=omar agent=parasol-claims-agent"));
+        assertEquals("omar", ChangeTools.approver("user=omar agent=desk-assistant"));
         assertEquals("unknown", ChangeTools.approver("agent=x"));
     }
 }

@@ -49,14 +49,14 @@ class SecuredChangeMcpTest {
         JsonNode r = McpWire.call(session, 3, "tools/call", "{\"name\":\"get_change\",\"arguments\":{\"number\":\"CHG0030014\"}}");
         assertTrue(r.path("isError").asBoolean());
         assertEquals("CALLER_MISSING", text(r).path("code").asText());
-        McpWire.caller = "user=Omar agent=parasol-claims-agent";
+        McpWire.caller = "user=Omar agent=desk-assistant";
         r = McpWire.call(session, 4, "tools/call", "{\"name\":\"get_change\",\"arguments\":{\"number\":\"CHG0030014\"}}");
         assertEquals("CALLER_MISSING", text(r).path("code").asText());
     }
 
     @Test
     void theGatewaysCallerApprovesAndIsWrittenInTheWorkNote() {
-        McpWire.caller = "user=omar agent=parasol-claims-agent";
+        McpWire.caller = "user=omar agent=desk-assistant";
         String session = McpWire.initialize();
         JsonNode r = McpWire.call(session, 3, "tools/call",
                 "{\"name\":\"approve_change\",\"arguments\":{\"number\":\"CHG0030014\",\"comment\":\"ok\"}}");

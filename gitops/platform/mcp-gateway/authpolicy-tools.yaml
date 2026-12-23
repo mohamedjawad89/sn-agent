@@ -48,10 +48,10 @@ spec:
                 ('tool:' + request.headers['x-mcp-toolname']) in (has(auth.identity.resource_access) && auth.identity.resource_access.exists(p, p == request.headers['x-mcp-servername']) ? auth.identity.resource_access[request.headers['x-mcp-servername']].roles : [])
     response:
       # Attribution for the gateway decision log (decision-log-envoyfilter.yaml): the allowed request carries
-      # x-parasol-caller to the upstream (Authorino overwrites any client value), the refusal carries it back.
+      # x-desk-caller to the upstream (Authorino overwrites any client value), the refusal carries it back.
       success:
         headers:
-          x-parasol-caller:
+          x-desk-caller:
             plain:
               expression: "'user=' + (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-') + ' agent=' + (has(auth.identity.azp) ? auth.identity.azp : '-')"
       unauthenticated:
@@ -66,7 +66,7 @@ spec:
           expression: |
             ((has(auth.identity.azp) && auth.identity.azp == 'msg-desk-agent' && has(auth.identity.iss) && auth.identity.iss == 'https://sso.apps.CLUSTER_DOMAIN/realms/msg') ? 'tool ' + request.headers['x-mcp-toolname'] + ' denied for ' : 'not via an approved agent: ') + (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-') + ' azp=' + (has(auth.identity.azp) ? auth.identity.azp : '-')
         headers:
-          x-parasol-caller:
+          x-desk-caller:
             expression: "'user=' + (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-') + ' agent=' + (has(auth.identity.azp) ? auth.identity.azp : '-')"
         body:
           expression: |

@@ -1,8 +1,8 @@
 # Tests of ec-policy.rego, without a cluster: opa test gitops/platform/pipeline/eval
 # Made-up references and attestations. What Conforma checks itself (signatures, Rekor) is not tested here.
-package parasol_test
+package desk_test
 
-import data.parasol
+import data.desk
 import rego.v1
 
 digest := "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -23,7 +23,7 @@ image(ref, pipeline, task) := {
 	}}],
 }
 
-codes(x) := {r.code | some r in parasol.deny with input as x}
+codes(x) := {r.code | some r in desk.deny with input as x}
 
 good := image(portal, "desk-portal-secure-build", "build-container")
 
@@ -36,14 +36,14 @@ test_the_portal_is_accepted if codes(good) == set()
 test_the_portal_with_the_tag_of_the_release_is_accepted if built(concat("", [repository, ":signed", digest])) == set()
 
 test_a_tag_alone_or_a_broken_digest_is_refused if {
-	built(concat("", [repository, ":signed"])) == {"parasol.image_pinned_by_digest"}
-	built(repository) == {"parasol.image_pinned_by_digest"}
-	built(concat("", [repository, "@sha256:0000"])) == {"parasol.image_pinned_by_digest"}
+	built(concat("", [repository, ":signed"])) == {"desk.image_pinned_by_digest"}
+	built(repository) == {"desk.image_pinned_by_digest"}
+	built(concat("", [repository, "@sha256:0000"])) == {"desk.image_pinned_by_digest"}
 }
 
 test_a_second_digest_or_at_sign_is_refused if {
 	every middle in ["@", "@x", "@sha256:0000", digest, ":signed@", ":signed@x"] {
-		built(concat("", [repository, middle, digest])) == {"parasol.image_is_the_portal"}
+		built(concat("", [repository, middle, digest])) == {"desk.image_is_the_portal"}
 	}
 }
 
@@ -57,28 +57,30 @@ test_the_same_name_elsewhere_is_refused if {
 		"image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal-2",
 		"image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal:latest",
 	] {
-		built(concat("", [r, digest])) == {"parasol.image_is_the_portal"}
+		built(concat("", [r, digest])) == {"desk.image_is_the_portal"}
 	}
 }
 
 test_another_task_or_pipeline_is_refused if {
-	codes(image(portal, "desk-portal-secure-build", "unit-tests")) == {"parasol.built_by_expected_pipeline"}
-	codes(image(portal, "another-pipeline", "build-container")) == {"parasol.built_by_expected_pipeline"}
+	codes(image(portal, "desk-portal-secure-build", "unit-tests")) == {"desk.built_by_expected_pipeline"}
+	every pipeline in ["another-pipeline", "portal-secure-build", "desk-portal-secure-build-2", "Desk-Portal-Secure-Build", ""] {
+		codes(image(portal, pipeline, "build-container")) == {"desk.built_by_expected_pipeline"}
+	}
 }
 
 test_no_or_another_attestation_is_refused if {
-	codes({"image": {"ref": portal}, "attestations": []}) == {"parasol.built_by_expected_pipeline"}
-	codes({"image": {"ref": portal}}) == {"parasol.built_by_expected_pipeline"}
-	codes(json.patch(good, [{"op": "replace", "path": "/attestations/0/statement/predicate/builder/id", "value": "x"}])) == {"parasol.built_by_expected_pipeline"}
+	codes({"image": {"ref": portal}, "attestations": []}) == {"desk.built_by_expected_pipeline"}
+	codes({"image": {"ref": portal}}) == {"desk.built_by_expected_pipeline"}
+	codes(json.patch(good, [{"op": "replace", "path": "/attestations/0/statement/predicate/builder/id", "value": "x"}])) == {"desk.built_by_expected_pipeline"}
 }
 
 test_the_retired_vendor_build_is_refused if {
 	vendor := concat("", ["registry.example/desk-build/currency-converter", digest])
-	codes(image(vendor, "parasol-tool-onboarding", "build-onboarded-image")) == {"parasol.image_is_the_portal", "parasol.built_by_expected_pipeline"}
+	codes(image(vendor, "parasol-tool-onboarding", "build-onboarded-image")) == {"desk.image_is_the_portal", "desk.built_by_expected_pipeline"}
 }
 
 test_another_image_is_refused_whoever_built_it if {
 	other := concat("", ["registry.example/desk-build/other", digest])
-	codes(image(other, "desk-portal-secure-build", "build-container")) == {"parasol.image_is_the_portal"}
-	codes(image(other, "none", "none")) == {"parasol.image_is_the_portal", "parasol.built_by_expected_pipeline"}
+	codes(image(other, "desk-portal-secure-build", "build-container")) == {"desk.image_is_the_portal"}
+	codes(image(other, "none", "none")) == {"desk.image_is_the_portal", "desk.built_by_expected_pipeline"}
 }

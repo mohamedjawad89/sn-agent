@@ -220,7 +220,7 @@ CD.statusLabel = {
       src: [{ path: K + "platform/mcp-gateway/authpolicy-mcp.yaml", lines: "23-71" }, { path: K + "platform/mcp-gateway/authpolicy-tools.yaml", lines: "22-75" },
             { path: K + "envs/itsm-secured/mcp-registrations.yaml", lines: "183-249" }] },
     { id: "k-caller", status: "code",
-      text: "On an allowed call the gateway sets x-parasol-caller to the person and the agent, overwriting any value the client sent.",
+      text: "On an allowed call the gateway sets x-desk-caller to the person and the agent, overwriting any value the client sent.",
       src: [{ path: K + "platform/mcp-gateway/authpolicy-tools.yaml", lines: "50-56" }] },
     { id: "k-model", status: "code",
       text: "The secured model path is portal, then guardrails proxy, then the model service, with a staff or a contractor key chosen per person.",

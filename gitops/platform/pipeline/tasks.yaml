@@ -208,7 +208,7 @@ spec:
         done
         echo "===== Conforma: ec validate image ====="
         ec validate image --image "$IMG" "${KEYLESS[@]}" \
-          --policy '{"sources":[{"name":"parasol","policy":["/tmp/pol"]}]}' --output text --show-successes \
+          --policy '{"sources":[{"name":"desk","policy":["/tmp/pol"]}]}' --output text --show-successes \
           || { echo "CONTRACT FAILED for $IMG: not promoted"; exit 1; }
         echo "CONFORMA POLICY SATISFIED for $IMG"
         printf "true" > "$(results.verified.path)"
@@ -428,7 +428,7 @@ metadata:
   labels: {app.kubernetes.io/version: "0.2"}
 spec:
   description: >-
-    Governance: record this release's claims agent as an MLflow agent version (parasol-claims-agent 1.0.0, 1.1.0, ...)
+    Governance: record this release's claims agent as an MLflow agent version (desk-assistant 1.0.0, 1.1.0, ...)
     in the release experiment: the agent config the gate evaluated (prompt version and sha256, tool policy sha256,
     model id, portal image digest) and its evaluation (gate, score, eval run). Every release gets one, passed or not.
     The agent is not a model, so it is not in the Model Registry (that holds the three models). Best-effort: it never

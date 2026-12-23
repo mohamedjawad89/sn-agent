@@ -51,7 +51,7 @@ class SecuredNoticeMcpTest {
 
     @Test
     void omarSendsToTheAffectedAndAllIsRefused() {
-        McpWire.caller = "user=omar agent=parasol-claims-agent";
+        McpWire.caller = "user=omar agent=desk-assistant";
         String session = McpWire.initialize();
         JsonNode all = send(session, 3, "all");
         assertTrue(all.path("isError").asBoolean());

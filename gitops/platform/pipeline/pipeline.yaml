@@ -95,7 +95,7 @@ spec:
         - {name: prompt-file, value: "$(params.prompt-file)"}
       workspaces:
         - {name: source, workspace: workspace}
-    # Governance: record the evaluated agent config as an MLflow agent version (parasol-claims-agent x.y.0) with the
+    # Governance: record the evaluated agent config as an MLflow agent version (desk-assistant x.y.0) with the
     # agent-eval result. Every release, passed or not; never blocks promotion.
     - name: register-agent-version
       runAfter: [agent-eval]

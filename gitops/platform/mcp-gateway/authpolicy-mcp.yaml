@@ -81,7 +81,7 @@ spec:
       unauthorized:
         code: 403
         headers:   # who was refused, for the gateway decision log (decision-log-envoyfilter.yaml)
-          x-parasol-caller:
+          x-desk-caller:
             expression: "'user=' + (has(auth.identity.preferred_username) ? auth.identity.preferred_username : '-') + ' agent=' + (has(auth.identity.azp) ? auth.identity.azp : '-')"
         message:
           expression: |

@@ -32,7 +32,7 @@ D = sys.argv[2]
 PARASOL, MSG = f"https://sso.apps.{D}/realms/parasol", f"https://sso.apps.{D}/realms/msg"
 GW_AUD = f"https://mcp.apps.{D}/mcp"
 # The rule while the gateway served both realms, verbatim (f"" only for the issuer).
-OLD = ("((has(auth.identity.azp) && (auth.identity.azp in ['parasol-claims-agent', 'parasol-fraud-agent'] || "
+OLD = ("((has(auth.identity.azp) && (auth.identity.azp in ['desk-assistant', 'desk-fraud-agent'] || "
        "(auth.identity.azp.startsWith('agent-') && has(auth.identity.owner_enabled) && auth.identity.owner_enabled == true "
        "&& has(auth.identity.aud) && (type(auth.identity.aud) == string ? [auth.identity.aud] : auth.identity.aud)"
        ".exists(a, a == auth.identity.iss.replace('https://sso.', 'https://mcp.').replace('/realms/parasol', '/mcp'))))) || "
@@ -94,7 +94,7 @@ table = [
         (MSG + "2", "msg2"), (MSG + "/", "with a slash"), (MSG.upper(), "in capitals"), (MSG.replace("https", "http"), "over http"),
         (MSG.replace(D, D + ".evil.test"), "on another host"), ("https://evil.test/?" + MSG, "inside another address"), ("", "empty"))),
     *((tok(iss, azp), False, f"{where} + {azp}: refused") for iss, where in ((PARASOL, "old realm"), (MSG, "realm msg"))
-      for azp in ("parasol-claims-agent", "parasol-fraud-agent", "desk-portal", "msg-desk-portal", "msg-desk-cli", "msg-desk-agent2", "MSG-DESK-AGENT", "")),
+      for azp in ("desk-assistant", "desk-fraud-agent", "desk-portal", "msg-desk-portal", "msg-desk-cli", "msg-desk-agent2", "MSG-DESK-AGENT", "")),
     *((tok(iss, "agent-lena", **own), False, f"{where} + agent-lena, enabled, gateway aud: refused") for iss, where in ((PARASOL, "old realm"), (MSG, "realm msg"))),
 ]
 for t, want, what in table:

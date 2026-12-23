@@ -82,13 +82,13 @@ final class McpWire {
         return names;
     }
 
-    /** The x-parasol-caller header to send (as the gateway would), or null for none. */
+    /** The x-desk-caller header to send (as the gateway would), or null for none. */
     static String caller;
 
     private static Response post(String session, String body) {
         var spec = given().contentType("application/json").accept("application/json, text/event-stream").body(body);
         if (caller != null) {
-            spec = spec.header("x-parasol-caller", caller);
+            spec = spec.header("x-desk-caller", caller);
         }
         if (session != null) {
             spec = spec.header("Mcp-Session-Id", session);

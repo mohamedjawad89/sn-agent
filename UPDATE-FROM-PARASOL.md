@@ -45,7 +45,7 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
    oc get pods -n desk-install -l desk-install/step=identities      # must list nothing
    ```
 
-5. In realm `parasol`, switch off client `parasol-fraud-agent`. Do this before its ServiceAccount goes, so that nobody can
+5. In realm `parasol`, switch off client `desk-fraud-agent`. Do this before its ServiceAccount goes, so that nobody can
    take over its name.
 
 **Push this revision, then**
