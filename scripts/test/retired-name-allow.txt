@@ -1,0 +1,3 @@
+# Lines that keep the retired name: the credits in README.md. "<sha256 of the line> <path>", see retired-name-test.sh.
+1e259b659c5d0327314926ccbbff2b589f17b0646c0faeacb2a6332e5a60db76 README.md
+3cf71fe29b9b70bde6a195dcb7ebd2353ce00b290ca5317423b9ee6dfe23d34d README.md
