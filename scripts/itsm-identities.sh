@@ -25,7 +25,7 @@ MODE="${1:-}"
 case "$MODE" in users|roles|all) ;; *) echo "usage: $0 users|roles|all" >&2; exit 2;; esac
 
 # shellcheck source=keycloak-admin.sh
-. "$(dirname "$0")/keycloak-admin.sh"   # KC_USER / KC_PASS
+. "$(dirname "$0")/keycloak-admin.sh"   # KC_USER / KC_PASS, KC_TLS, kc_admin_token
 # shellcheck source=itsm-realm.sh
 . "$(dirname "$0")/itsm-realm.sh"       # ITSM_REALM: msg
 
@@ -59,9 +59,7 @@ echo "desk realm: $ITSM_REALM ($API)"
 # The master realm's admin token lives 60 s; on a slow network a run takes longer, so fresh_auth (called at the top
 # of every loop step) fetches a new one when the current one is older than 40 s.
 admin_auth() {
-  TOKEN="$(curl -sk "$KC/realms/master/protocol/openid-connect/token" \
-    -d grant_type=password -d client_id=admin-cli \
-    --data-urlencode "username=$KC_USER" --data-urlencode "password=$KC_PASS" | jq -r .access_token)"
+  TOKEN="$(kc_admin_token "$KC")"
   [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "failed to get admin token"; exit 1; }
   AUTH=(-H "Authorization: Bearer $TOKEN"); TOKEN_AT=$SECONDS
 }
@@ -72,15 +70,15 @@ admin_auth
 # the run. Prints only the step and the code, never a request or response body (password bodies included).
 call() {  # call "<step>" "<codes>" curl-args...
   local step="$1" ok="$2" code; shift 2
-  code="$(curl -sk -o /dev/null -w '%{http_code}' "${AUTH[@]}" "$@")" || code=000
+  code="$(curl "${KC_TLS[@]}" -o /dev/null -w '%{http_code}' "${AUTH[@]}" "$@")" || code=000
   case " $ok " in
     *" $code "*) echo "$step http=$code" ;;
     *) echo "$step FAILED http=$code" >&2; exit 1 ;;
   esac
 }
 
-group_id() { curl -sk "${AUTH[@]}" -G "$API/groups" --data-urlencode "search=$1" | jq -r ".[] | select(.name==\"$1\") | .id" | head -1; }
-user_id()  { curl -sk "${AUTH[@]}" "$API/users?username=$1&exact=true" | jq -r 'if type == "array" then .[0].id // empty else empty end'; }
+group_id() { curl "${KC_TLS[@]}" "${AUTH[@]}" -G "$API/groups" --data-urlencode "search=$1" | jq -r ".[] | select(.name==\"$1\") | .id" | head -1; }
+user_id()  { curl "${KC_TLS[@]}" "${AUTH[@]}" "$API/users?username=$1&exact=true" | jq -r 'if type == "array" then .[0].id // empty else empty end'; }
 
 # --- roles (R2): the permission table, per server: group -> tools ---
 PERMS='
@@ -97,7 +95,7 @@ package-ops     itsm-readers         get_shipment_impact get_shipment list_custo
 package-ops     itsm-change-managers send_customer_notice
 '
 # an error answer (an expired token: {"error": ...}) gives empty, so the caller says what is missing, not a jq error
-client_uuid() { curl -sk "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r 'if type == "array" then .[0].id // empty else empty end'; }
+client_uuid() { curl "${KC_TLS[@]}" "${AUTH[@]}" -G "$API/clients" --data-urlencode "clientId=$1" | jq -r 'if type == "array" then .[0].id // empty else empty end'; }
 SERVERS="sn-incident sn-change sn-knowledge sn-cmdb service-health package-ops"
 
 roles() {
@@ -127,7 +125,7 @@ roles() {
     cuuid="$(client_uuid "itsm-secured/$server")"
     gid="$(group_id "$group")"
     [ -n "$cuuid" ] && [ -n "$gid" ] || { echo "missing client or group for $server/$group" >&2; exit 1; }
-    body="$(for t in $tools; do curl -sk "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn --arg r "tool:$t" '$r|@uri')"; done | jq -s -c .)"
+    body="$(for t in $tools; do curl "${KC_TLS[@]}" "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn --arg r "tool:$t" '$r|@uri')"; done | jq -s -c .)"
     [ "$(echo "$body" | jq 'map(select(.id != null)) | length')" = "$(echo $tools | wc -w | tr -d ' ')" ] \
       || { echo "roles for $server/$group not all found" >&2; exit 1; }
     printf '%s' "$body" | call "grant $group itsm-secured/$server: $tools" "204" \
@@ -142,7 +140,7 @@ roles() {
     fresh_auth
     cuuid="$(client_uuid "itsm-secured/$server")"
     tools="$(echo "$PERMS" | awk -v s="$server" '$1==s {for (i=3;i<=NF;i++) print $i}')"
-    body="$(for t in $tools; do curl -sk "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn --arg r "tool:$t" '$r|@uri')"; done | jq -s -c .)"
+    body="$(for t in $tools; do curl "${KC_TLS[@]}" "${AUTH[@]}" "$API/clients/$cuuid/roles/$(jq -rn --arg r "tool:$t" '$r|@uri')"; done | jq -s -c .)"
     [ "$(echo "$body" | jq 'map(select(.id != null)) | length')" = "$(echo $tools | wc -w | tr -d ' ')" ] \
       || { echo "roles for the ceiling on $server not all found" >&2; exit 1; }
     printf '%s' "$body" | call "ceiling $ITSM_AGENT_CLIENT itsm-secured/$server: $(echo $tools)" "204" \
@@ -196,7 +194,7 @@ if [ "$MODE" != roles ]; then
   fresh_auth
   rm_uuid="$(client_uuid realm-management)"; admin_id="$(user_id msg-admin)"
   [ -n "$rm_uuid" ] && [ -n "$admin_id" ] || { echo "client realm-management or user msg-admin missing" >&2; exit 1; }
-  body="$(curl -sk "${AUTH[@]}" "$API/clients/$rm_uuid/roles/realm-admin" | jq -s -c 'map(select(.name == "realm-admin"))')"
+  body="$(curl "${KC_TLS[@]}" "${AUTH[@]}" "$API/clients/$rm_uuid/roles/realm-admin" | jq -s -c 'map(select(.name == "realm-admin"))')"
   [ "$(jq length <<<"$body")" = 1 ] || { echo "role realm-management realm-admin missing in realm $ITSM_REALM" >&2; exit 1; }
   printf '%s' "$body" | call "grant msg-admin realm-management realm-admin (realm $ITSM_REALM only)" "204" \
     -X POST "$API/users/$admin_id/role-mappings/clients/$rm_uuid" -H 'Content-Type: application/json' -d @-
