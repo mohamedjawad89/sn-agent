@@ -356,8 +356,9 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
 10. Set up the new guide beside the old one: `sync_app platform-showroom false`. A namespace cannot be renamed, so this makes
     `desk-guide` and deletes nothing. Open `https://showroom-desk-guide.apps.<cluster domain>`, sign in, and check that its
     Terminal opens and that `oc get pods -n parasol-secured` works there. The old guide stays reachable, with two limits:
-    - Three bindings have the same name in both and move to the new Terminal at once. The old Terminal can then no longer
-      restart the rate limiter, read the Argo CD Applications or get the desk agent's token.
+    - Two bindings have the same name in both and move to the new Terminal at once. The old Terminal can then no longer
+      restart the rate limiter or read the Argo CD Applications. The new Terminal cannot get the desk agent's token; the old
+      one keeps that right until step 11.
     - The consoles allow one guide address. `scripts/showroom-framing.sh` moves them to the new one, and the console tabs of
       the old guide go blank. Run it when the checks above pass, then check the console tabs of the new guide.
 
