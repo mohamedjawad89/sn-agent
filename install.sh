@@ -89,10 +89,11 @@ if [ "${1:-}" = --apps ]; then
     || { echo "Application env-itsm-secured is not among the root's Applications: ITSM_BACKEND has nothing to change" >&2; exit 1; }
   data_set() {   # with ITSM_BACKEND: the Application of the secured tool servers must hold the setting, or it was not applied
     [ -n "${ITSM_BACKEND:-}" ] || return 0
-    case "$(oc get application env-itsm-secured -n $GNS -o jsonpath='{.spec.source.kustomize.patches}')" in
-      *"/data/ITSM_BACKEND"*"value: $ITSM_BACKEND"*) ;;
-      *) echo "ITSM_BACKEND=$ITSM_BACKEND did not reach Application env-itsm-secured: run ./install.sh --apps again" >&2; exit 1;;
-    esac
+    local got want   # every patch of that ConfigMap, as text: exactly the one of gitops/bootstrap/apps/env-itsm-secured.yaml
+    want="$(printf 'ConfigMap\n- op: replace\n  path: /data/ITSM_BACKEND\n  value: %s\n---' "$ITSM_BACKEND")"
+    got="$(oc get application env-itsm-secured -n $GNS -o jsonpath='{range .spec.source.kustomize.patches[?(@.target.name=="itsm-backend")]}{.target.kind}{"\n"}{.patch}{"\n---\n"}{end}')" \
+      || { echo "could not read Application env-itsm-secured: check with scripts/itsm-backend.sh $ITSM_BACKEND" >&2; exit 1; }
+    [ "$got" = "$want" ] || { echo "ITSM_BACKEND=$ITSM_BACKEND did not reach Application env-itsm-secured: run ./install.sh --apps again" >&2; exit 1; }
   }
   list="$(echo "$rows" | awk '$2=="OutOfSync" {print $1}')"
   [ -n "$list" ] || data_set

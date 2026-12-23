@@ -65,7 +65,7 @@ case "$*" in
   "get application parasol"*valuesObject.env.ITSM_BACKEND*) [ -z "${READ_LIVE_FAILS:-}" ] || exit 1; echo -n "${LIVE:-}";;
   "get application parasol"*metadata.name*) echo parasol;;
   "get application parasol"*status.resources*) printf '%b' "${ROWS:-env-itsm-secured OutOfSync\\nenv-secured Synced\\n}";;
-  "get application env-itsm-secured"*patches*) [ -z "${PATCHES_FAIL:-}" ] || exit 1; printf '[{"patch":"- op: replace\\n  path: /data/ITSM_BACKEND\\n  value: %s","target":{}}]' "${APPLIED:-}";;
+  "get application env-itsm-secured"*patches*) [ -z "${PATCHES_FAIL:-}" ] || exit 1; cat "${APPLIED:-/dev/null}";;
 esac
 STUB
 chmod +x "$W/bin/oc"; printf '#!/bin/sh\nexit 0\n' > "$W/bin/sleep"; chmod +x "$W/bin/sleep"
@@ -191,12 +191,19 @@ run be-unread install.sh - "${keys[@]}" READ_LIVE_FAILS=1
 run be-stored install.sh - "${keys[@]}" LIVE=mock
 [ "$rc" = 1 ] && grep -q 'neither memory nor servicenow' <<<"$out" && ! grep -q 'mock' <<<"$out" && ! grep -q 'name: parasol, ' "$CALLS.yaml" && ok || bad "a stored value that the servers refuse is not kept ($rc): $out"
 env_patch() { grep -c '^patch application parasol .*valuesObject' "$CALLS" || true; }
-run be-apps install.sh --apps ITSM_BACKEND=memory APPLIED=memory
+# applied <values file>: the patches of ConfigMap itsm-backend in the rendered Application, as the question to oc prints them
+applied() { helm template parasol gitops/bootstrap -f "$1" | "$PY" -c 'import sys, yaml
+for d in yaml.safe_load_all(sys.stdin):
+    if d and d["kind"] == "Application" and d["metadata"]["name"] == "env-itsm-secured":
+        for p in d["spec"]["source"]["kustomize"]["patches"]:
+            if p["target"]["name"] == "itsm-backend": print("%s\n%s\n---" % (p["target"]["kind"], p["patch"]))'; }
+applied "$W/be-memory.values" > "$W/has-memory"; applied "$W/be-servicenow.values" > "$W/has-servicenow"
+run be-apps install.sh --apps ITSM_BACKEND=memory APPLIED="$W/has-memory"
 [ "$rc" = 0 ] && [ "$(env_patch)" = 1 ] && grep -q '"env":{"ITSM_BACKEND":"memory"}' "$CALLS" && grep -q '"name":"env-itsm-secured"' "$CALLS" \
   && [ "$(grep -n 'valuesObject' "$CALLS" | cut -d: -f1)" -lt "$(grep -n 'refresh=normal' "$CALLS" | cut -d: -f1)" ] && ok || bad "--apps applies the setting, then syncs ($rc): $out"
 run be-apps-unset install.sh --apps
 [ "$rc" = 0 ] && [ "$(env_patch)" = 0 ] && ok || bad "--apps without the setting leaves the cluster's value ($rc): $out"
-run be-apps-same install.sh --apps ITSM_BACKEND=memory APPLIED=memory ROWS='env-itsm-secured Synced\nenv-secured Synced\n'
+run be-apps-same install.sh --apps ITSM_BACKEND=memory APPLIED="$W/has-memory" ROWS='env-itsm-secured Synced\nenv-secured Synced\n'
 [ "$rc" = 0 ] && grep -q 'in sync with Git' <<<"$out" && ok || bad "--apps with the value already there ($rc): $out"
 no_success() {   # no_success <name> <words> <NAME=value ...>: --apps ends with 1 and never says that all is well
   local n="$1" words="$2"; shift 2; run "$n" install.sh --apps "$@"
@@ -205,11 +212,16 @@ no_success() {   # no_success <name> <words> <NAME=value ...>: --apps ends with 
 for b in memory servicenow; do
   no_success "unknown-$b" 'does not know the state of: env-itsm-secured' ITSM_BACKEND=$b ROWS='env-itsm-secured Unknown\nenv-secured Synced\n'
   no_success "no-status-$b" 'does not know the state of: env-itsm-secured' ITSM_BACKEND=$b ROWS='env-itsm-secured \nenv-secured Synced\n'
-  no_success "no-row-$b" 'is not among' ITSM_BACKEND=$b APPLIED=$b ROWS='env-secured Synced\n'
-  no_success "stale-$b" 'did not reach' ITSM_BACKEND=$b APPLIED=old ROWS='env-itsm-secured Synced\n'
-  no_success "not-applied-$b" 'did not reach' ITSM_BACKEND=$b APPLIED=old
+  no_success "no-row-$b" 'is not among' ITSM_BACKEND=$b APPLIED="$W/has-$b" ROWS='env-secured Synced\n'
+  other=memory; [ $b = servicenow ] || other=servicenow; cp "$W/has-$other" "$W/not-other"
+  sed "s/value: $b/&-invalid/" "$W/has-$b" > "$W/not-longer"; sed "s/value: $b/value: old-$b/" "$W/has-$b" > "$W/not-prefix"
+  cat "$W/has-$b" "$W/has-$other" > "$W/not-two"; sed "s/ITSM_BACKEND/OTHER/" "$W/has-$b" > "$W/not-key"; : > "$W/not-there"
+  for n in other longer prefix two key there; do
+    no_success "synced-$n-$b" 'did not reach' ITSM_BACKEND=$b APPLIED="$W/not-$n" ROWS='env-itsm-secured Synced\n'
+    no_success "after-sync-$n-$b" 'did not reach' ITSM_BACKEND=$b APPLIED="$W/not-$n"
+  done
 done
-no_success unread 'did not reach' ITSM_BACKEND=memory APPLIED=memory PATCHES_FAIL=1
+no_success unread 'could not read' ITSM_BACKEND=memory APPLIED="$W/has-memory" PATCHES_FAIL=1
 no_success unknown-other 'does not know the state of: env-secured' ROWS='env-itsm-secured Synced\nenv-secured Unknown\n'
 
 if [ "$fail" = 0 ]; then echo "OK: $pass checks"; else echo "$fail of $((pass + fail)) checks failed" >&2; exit 1; fi
