@@ -1,6 +1,6 @@
-= AI Agents in Production: Taking control of your agents (demo Showroom)
+= AI agents at the MSG service desk (demo Showroom)
 
-A Red Hat Showroom guide for the Parasol claims assistant demo. It is built with
+A Red Hat Showroom guide for the MSG service desk demo. It is built with
 https://antora.org[Antora] and served as a split-screen cockpit: the lab guide on the
 left, the live consoles and portals on the right.
 
@@ -45,7 +45,7 @@ Deployed to the `desk-guide` namespace from `gitops/platform/showroom` and wired
 the `platform-showroom` Argo CD Application. An Antora init container clones this
 repository and builds `showroom/site.yml` at pod start (restart the deployment to pick up
 new content); the `quay.io/rhpds/nookbag` cockpit serves it; the RHDP showroom terminal
-image (ttyd, bash, `oc`) backs the terminal at `/wetty/` (no tab in the MSG guide), running as the
+image (ttyd, bash, `oc`) backs the *Terminal* tab at `/wetty/`, running as the
 `showroom-terminal` ServiceAccount with RBAC scoped to the demo namespaces
 (`gitops/platform/showroom/terminal-rbac.yaml`); an nginx front joins them behind one Route
 and marks HTML as `no-store`.

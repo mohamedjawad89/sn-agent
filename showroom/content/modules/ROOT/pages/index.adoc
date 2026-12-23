@@ -71,11 +71,13 @@ Scenes A, B and C run in the demo. Scene D is described on the outlook page only
 
 *Service desk secured:* the incident, change, knowledge and service-map tools read and write a ServiceNow developer instance, seeded with the demo's synthetic records. Service health and the package operations tools (shipment impact, customer notices) use built-in data.
 
+This is the default. An install can use built-in data on the secured side too; `scripts/itsm-backend.sh` shows which one is in use. Without an instance and without that choice, these four tool servers do not start.
+
 *Service desk unsecured:* every tool uses built-in data with ServiceNow's record shapes.
 
 A customer notice is recorded, never delivered, on both sides.
 
-The line to use if the audience asks: "The secured desk works on a real ServiceNow instance through the same tool contracts; the unsecured desk runs on built-in copies of the same records."
+The line to use if the audience asks, only when the secured side runs on an instance: "The secured desk works on a real ServiceNow instance through the same tool contracts; the unsecured desk runs on built-in copies of the same records."
 
 == How to use this guide
 

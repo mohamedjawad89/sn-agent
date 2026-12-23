@@ -16,6 +16,20 @@ The demo is designed to play the same requests twice (the next section says what
 
 Two people appear throughout: **Lena Brandt**, a service-desk agent, and **Omar Haddad**, a change manager.
 
+## Read this first
+
+- **The secured side needs a ServiceNow instance, unless you choose the built-in data.** ServiceNow is the default. Without
+  an instance, four of the six tool servers on the secured side (`sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`) do
+  not start. The unsecured side always uses built-in data.
+- **Do not connect a real ServiceNow instance yet.** One test of the gateway, which decides who may use which tool, has not
+  been run on a cluster. Until it has passed, use the built-in data: see
+  [Choose the data of the secured side](#choose-the-data-of-the-secured-side).
+- **This version has never been installed on a cluster.** Earlier versions of the desk ran on a test cluster and with a
+  ServiceNow developer instance. What changed since then was tested only without a cluster: the removal of the upstream
+  insurance demo, the install step that builds the tool servers, and the security changes.
+- **It is a demo, not a product.** Read [what it does not protect](#before-you-install-what-this-demo-does-not-protect)
+  before you install it.
+
 ## Architecture
 
 ### Components
@@ -51,9 +65,9 @@ flowchart LR
   end
 
   subgraph systems["Systems of record"]
-    sn[("ServiceNow<br/>incidents · changes · knowledge · service map<br/>from release R4; demo data in memory until then")]
+    sn[("ServiceNow<br/>incidents · changes · knowledge · service map<br/>secured side only; the unsecured side uses built-in data")]
     hapi[("MSG service-health API<br/>in-memory stand-in")]
-    ops[("MSG package operations<br/>shipments · customer notices<br/>in-memory stand-in, also in R4")]
+    ops[("MSG package operations<br/>shipments · customer notices<br/>in-memory stand-in")]
   end
 
   people -->|sign in| idp
@@ -67,7 +81,7 @@ flowchart LR
   gw -->|checks person and agent| idp
   gw --> inc & chg & kb & cmdb & health & pkg
   broker -.->|tool lists only: the one direct path in secured| tools
-  inc & chg & kb & cmdb --> sn
+  inc & chg & kb & cmdb -->|secured| sn
   health --> hapi
   pkg --> ops
   agent -.-> traces
@@ -99,7 +113,7 @@ flowchart TB
     s2["Assistant acting for lena<br/>her token exchanged for the agent's"]
     s3["Guardrails"]
     s4["Model service"]
-    s5["MCP gateway<br/>approved agent? tool allowed for lena?<br/>ticket content flagged? (release R3, not wired yet)"]
+    s5["MCP gateway<br/>approved agent? tool allowed for lena?<br/>ticket content flagged?"]
     s6["Tool servers"]
     s7["Intended: triage and work note only<br/>no close, no notice, no approval for lena<br/>refusals shown on screen"]
     s8["omar: notice recorded for the 1,240 affected<br/>omar presses Approve"]
@@ -164,33 +178,39 @@ flowchart LR
   bc --> ft
   bc --> st
   repo --> pipe --> promote --> sp
-  ft -.->|real data from release R4| sn
-  st -.->|real data from release R4| sn
+  st -.->|four of the six, unless built-in data is chosen| sn
 ```
 
-Until the evaluation gate is wired (after 17 Dec), the secured portal is promoted by a labelled bypass that still checks the signature. Before release R4 the tool servers answer from demo data in memory.
+The evaluation gate of the pipeline still asks the insurance questions of the upstream demo, so it cannot judge the desk assistant. Until it can, a person promotes the secured portal with a labelled bypass that still checks the signature: see [Release the secured portal](#release-the-secured-portal).
 
 ## What is in the repository
 
 | Folder | What it is |
 |---|---|
-| `apps/parasol-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant built in; the release pipeline builds this portal, and the platform's agent evaluator models this assistant |
-| `apps/mcp-servers/itsm` | The six tool servers: `sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`, `service-health`, `package-ops`, and their shared code `sn-common` |
+| `apps/parasol-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant built in |
+| `apps/mcp-servers/itsm` | The six tool servers: `sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`, `service-health`, `package-ops`, their shared code `sn-common`, and `sn-mock`, a stand-in for ServiceNow that the tests use |
+| `apps/keycloak-agent-mapper` | An add-on for Keycloak that the install builds in; the desk itself does not use it |
 | `gitops/` | Everything the cluster runs, declared for Argo CD: platform, the unsecured and secured environments, builds |
-| `scripts/` | Install steps, resets, release and evidence scripts |
+| `install.sh`, `install.env.example` | The installer and an example of its settings |
+| `scripts/` | Install steps, resets, release and evidence scripts; `scripts/test` holds the tests that need no cluster |
+| `showroom/` | The presenter's guide, which the install serves in namespace `desk-guide` |
+| `concept-demo/` | A page that explains the idea with recorded or expected steps; open its `index.html` in a browser |
+
+The upstream demo was about insurance claims. Its other agents, tool servers, claims database, pictures, policy documents and
+Keycloak realm `parasol` are gone. Still there: the questions of the release gate, a model tier for contractors, a few
+monitoring panels, and [names that say parasol](#names-that-still-say-parasol).
 
 ## What works today and what does not
 
 - **Runs on mock data today:** the portal on a laptop (below), with its screens (service desk, incident detail,
   change approvals, profile) and the assistant panel replaying canned answers, including the secured refusals.
   The six tool servers run on built-in, in-memory demo data; their automated tests pass (`mvn test` in `apps/mcp-servers/itsm`).
-- **Written, not yet run on a cluster:** the builds and deployments of the tool servers, the secured gateway
-  registrations, the people's tool rights in Keycloak, the release scripts and the evidence scripts. Guardrail
-  rules for poisoned tickets are written too, but not yet wired in or tested on a cluster, so blocking a poisoned
-  ticket is not yet shown to work.
-- **Not built yet:** the connection to a real ServiceNow instance, an evaluation gate for the desk assistant
-  (releases use a signed, clearly labelled bypass meanwhile), and the
-  operator controls scene.
+- **Tested without a cluster only:** the install, the builds and deployments of the six tool servers, the gateway rules, the
+  identity setup, and the release and evidence scripts of this version. The ServiceNow connection of the four tool servers
+  and the seed script are tested against `sn-mock`.
+- **Set up, not shown to work on a cluster in this version:** the gateway sends the results of `sn-incident` to the guardrails,
+  which should block a poisoned ticket.
+- **Not built:** an evaluation gate for the desk assistant, and the scene in which an operator switches the assistant off.
 
 ## Run the portal on your laptop (mock data)
 
@@ -219,28 +239,71 @@ after a code change (live reload is off in mock mode). Another port: `PORT=8010 
   tabs of their own, and sign in to the secured portal once in a browser tab. To undo it:
   `scripts/showroom-framing.sh --revert`, which removes all header actions of the default router. Taking the setting out
   later does not undo it.
-- **The portal does not check TLS certificates, on the unsecured and on the secured side.**
-- **Do not connect a real ServiceNow yet.** The gateway's check of who may use which tool has one open test on a cluster.
+- **Two checks on a cluster are still open:**
+  - Does the gateway refuse every tool call that a person has no right to, also one that does not come the normal way? Until
+    this is tested, do not connect a real ServiceNow instance.
+  - Can the portal check TLS certificates? Today it does not, on the unsecured and on the secured side.
+- **The setup scripts send the Keycloak admin password without checking Keycloak's certificate,** unless `KC_CA_FILE` names a
+  file with its certificate authority. The install does not set it.
 - **Everyone who can open the guide shares its Terminal,** and with it the sign-in of the presenter. Run `oc logout` in the
-  Terminal after each session.
+  Terminal after each session. Without that sign-in the Terminal can only read, and it cannot read Secrets.
 
 ## Install on OpenShift
 
-You need an OpenShift cluster with cluster-admin rights, the `oc` CLI logged in, and OpenAI-compatible model
-endpoints. The install sets up the whole platform; it takes about one to two hours on a bare cluster (the upstream figure).
+You need an OpenShift 4.22 cluster with cluster-admin rights, the `oc` CLI logged in, OpenAI-compatible model endpoints, and
+a decision about [the data of the secured side](#choose-the-data-of-the-secured-side). The cluster clones your fork without a
+sign-in, so the fork must be readable by anyone. The install sets up the whole platform. The upstream demo took one to two
+hours on a bare cluster; the builds of the six tool servers come on top and are stopped after 2 h 15 min.
 
 ```bash
 git clone <your fork of this repository>
 cd <its folder>
 cp install.env.example install.env      # git-ignored: it holds your model keys
-# edit install.env: the three required endpoint and key pairs; set REPO_URL to your fork and
-# REPO_REVISION to the branch the cluster should follow
+# edit install.env, see the table below
 ./install.sh
 ```
+
+| Setting in `install.env` | Needed? |
+|---|---|
+| `AGENT_ENDPOINT`, `AGENT_KEY` | Yes: the model of the assistant |
+| `GUARD_ENDPOINT`, `GUARD_KEY` | Yes: the guard model |
+| `JUDGE_ENDPOINT`, `JUDGE_KEY` | Yes: the model that judges answers |
+| `REPO_URL` | Your fork, an https address without a user or password. Not set: the `origin` of this checkout |
+| `REPO_REVISION` | The branch the cluster follows. Not set: `main`, so set it if your branch has another name, such as `development` |
+| `SN_URL`, `SN_CLIENT_ID`, `SN_CLIENT_SECRET`, `SN_KB_BASE` | Only for ServiceNow: all four or none |
+| `FRAME_CONSOLES` | No: see the warning above |
 
 `install.sh` stores the keys in a Secret (never in Git) and creates the Argo CD application that installs the
 rest. Re-running it is safe; `./install.sh --step <name>` re-runs one step. The settings are explained in
 `install.env.example`.
+
+### Choose the data of the secured side
+
+One line decides it: `ITSM_BACKEND` in `gitops/envs/itsm-secured/kustomization.yaml`. The cluster reads it from your branch.
+
+- **Built-in data:** change the line to `ITSM_BACKEND=memory`, commit it and push it to your fork before you install. All six
+  tool servers then start without ServiceNow, and `scripts/itsm-reset.sh secured` puts the data back to the start.
+- **ServiceNow (`ITSM_BACKEND=servicenow`, the default):** wait for the open gateway test first. Then you need an instance, the
+  four `SN_` settings above, and the demo's records on the instance. `scripts/itsm-seed.sh --check` tests the access without
+  writing, and `scripts/itsm-seed.sh` creates the records; the top of that file lists what must exist on the instance before.
+
+To change it later, change the line, push it, and Argo CD restarts the four servers. `scripts/itsm-backend.sh` shows which data
+they use. With ServiceNow as the setting and no instance, the install still finishes, with a warning that not every tool server
+is ready.
+
+### Release the secured portal
+
+The secured portal does not run until a signed image has been promoted. The install tries this in its step `release`, but expect
+a warning there: the gate asks insurance questions, so it should refuse the desk assistant. Then, from your checkout, signed in
+with `oc`:
+
+```bash
+scripts/itsm-release.sh --revision <your branch> --wait      # about 20 to 30 minutes; prints the name of the run
+scripts/itsm-promote-bypass.sh <name of the run>             # checks the signature, then starts the portal
+```
+
+The first command starts nothing if the gate's image was not built from the same repository and branch; it then prints the
+command that builds it.
 
 ### After the install
 
@@ -430,5 +493,5 @@ Built on the upstream project *AI Agents in Production: Taking control of your a
 (https://github.com/serhat-dirik/parasol-agent-prod), whose platform (gateway, identity, guardrails, release
 pipeline, observability) this demo reuses.
 
-Apache License 2.0, see [LICENSE](LICENSE). The claim photos and the claim page layout of the upstream demo come
-from the Red Hat *parasol-insurance* workshop application.
+Apache License 2.0, see [LICENSE](LICENSE). The portal began as the Red Hat *parasol-insurance* workshop application; its claim
+photos and claim pages are no longer here.

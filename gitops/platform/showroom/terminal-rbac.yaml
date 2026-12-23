@@ -1,4 +1,4 @@
-# Identity of the Showroom terminal (no tab in the MSG guide). The terminal runs `oc` with this ServiceAccount's in-cluster
+# Identity of the Showroom terminal (the guide's tab Terminal). The terminal runs `oc` with this ServiceAccount's in-cluster
 # token, read-only: status.sh and the `oc logs` checks. No Secret access, no exec into pods, no token of another account and
 # no change to anything: everyone who can open the guide shares this Terminal. A script that changes something
 # (scripts/reset.sh) needs `oc login` as a cluster administrator first.
