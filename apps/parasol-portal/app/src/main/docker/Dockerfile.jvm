@@ -7,18 +7,18 @@
 #
 # Then, build the image with:
 #
-# docker build -f src/main/docker/Dockerfile.jvm -t rhappsvcs/parasol-insurance .
+# docker build -f src/main/docker/Dockerfile.jvm -t service-desk-portal .
 #
 # Then run the container using:
 #
-# docker run -i --rm -p 8005:8005 rhappsvcs/parasol-insurance
+# docker run -i --rm -p 8005:8005 service-desk-portal
 #
 # If you want to include the debug port into your docker image
 # you will have to expose the debug port (default 5005) like this :  EXPOSE 8005 5005
 #
 # Then run the container using :
 #
-# docker run -i --rm -p 8005:8005 -p 5005:5005 -e JAVA_ENABLE_DEBUG="true" rhappsvcs/parasol-insurance
+# docker run -i --rm -p 8005:8005 -p 5005:5005 -e JAVA_ENABLE_DEBUG="true" service-desk-portal
 #
 # This image uses the `run-java.sh` script to run the application.
 # This scripts computes the command line to execute your Java application, and
