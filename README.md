@@ -252,7 +252,8 @@ after a code change (live reload is off in mock mode). Another port: `PORT=8010 
 ## Install on OpenShift
 
 A cluster installed before the removal of the insurance demo needs the steps in
-[UPDATE-FROM-PARASOL.md](UPDATE-FROM-PARASOL.md) **before** this revision is pushed.
+[UPDATE-FROM-PARASOL.md](UPDATE-FROM-PARASOL.md): complete steps 1 to 5 **before** you push this revision, then continue at
+step 6.
 
 You need an OpenShift 4.22 cluster with cluster-admin rights, the `oc` CLI logged in, OpenAI-compatible model endpoints, and
 a decision about [the data of the secured side](#choose-the-data-of-the-secured-side). The cluster clones your fork without a

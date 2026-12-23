@@ -50,7 +50,7 @@ What comes next:
 
 *"Is this a real ServiceNow integration?"*
 
-When the secured side runs on an instance, yes: its incident, change, knowledge and service-map tools read and write that ServiceNow instance by the Table API, seeded with synthetic records. When built-in data was chosen, no: the same tools then use built-in copies of the records. The unsecured side always does. `scripts/itsm-backend.sh` shows what the secured side uses.
+When the secured side runs on an instance, yes: its incident, change, knowledge and service-map tools read that ServiceNow instance by the Table API, and the incident and change tools also write to it. The records are synthetic. When built-in data was chosen, no: the same tools then use built-in copies of the records. The unsecured side always does. `scripts/itsm-backend.sh` shows what the secured side uses.
 
 *"Can the assistant approve a change?"*
 
