@@ -1,6 +1,6 @@
-# NeMo Guardrails with the Parasol configs (parasol-chat, parasol-tool-results), in desk-secured.
+# NeMo Guardrails with the Parasol configs (desk-chat, desk-tool-results), in desk-secured.
 # After platform-guardrails (wave 4: the namespace LimitRange that sizes the NeMo pods). The judge key
-# Secret parasol-nemo-judge is created by scripts/maas-tier-keys.sh (bootstrap step 9), never in Git;
+# Secret desk-nemo-judge is created by scripts/maas-tier-keys.sh (bootstrap step 9), never in Git;
 # until it exists the NeMo pods wait in CreateContainerConfigError and the MCP gateway fails closed.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -18,7 +18,7 @@ spec:
     path: gitops/platform/guardrails-nemo
     kustomize:
       patches:
-        - target: {kind: NemoGuardrails, name: parasol-nemo}   # the judge runs on the agent model (tests guard the order)
+        - target: {kind: NemoGuardrails, name: desk-nemo}   # the judge runs on the agent model (tests guard the order)
           patch: |-
             - {op: test, path: /spec/env/1/name, value: MAIN_MODEL_BASE_URL}
             - op: replace

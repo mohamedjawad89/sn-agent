@@ -5,7 +5,7 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: parasol-released-prompt-writer
+  name: desk-released-prompt-writer
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -29,9 +29,9 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: parasol-released-prompt-writer
+  name: desk-released-prompt-writer
 spec:
-  policyName: parasol-released-prompt-writer
+  policyName: desk-released-prompt-writer
   validationActions: [Deny]
   matchResources:
     namespaceSelector:

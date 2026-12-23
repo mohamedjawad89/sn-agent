@@ -56,25 +56,25 @@ spec:
             summary: "Repeated tool denials from the MCP gateway for the desk assistant"
 ---
 # Someone other than the release tried to change the released prompt (ConfigMap desk-secured/agent-prompt-release)
-# and admission policy parasol-released-prompt-writer refused it (gitops/envs/secured/prompt-pin-policy.yaml).
+# and admission policy desk-released-prompt-writer refused it (gitops/envs/secured/prompt-pin-policy.yaml).
 # The metric is the API server's (namespace "default"), so the platform Prometheus evaluates this rule.
 # Who tried: the API server audit log, or the refusal message the client received.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
-  name: parasol-released-prompt
+  name: desk-released-prompt
   namespace: openshift-monitoring
 spec:
   groups:
-    - name: parasol-released-prompt
+    - name: desk-released-prompt
       rules:
         - alert: DeskReleasedPromptChangeRefused
           # "unless ... offset 10m" catches a counter born in the last 10 min (its first refusal), which increase() misses.
           expr: |
-            sum(increase(apiserver_validating_admission_policy_check_total{policy="parasol-released-prompt-writer",enforcement_action="deny"}[10m])) > 0
+            sum(increase(apiserver_validating_admission_policy_check_total{policy="desk-released-prompt-writer",enforcement_action="deny"}[10m])) > 0
             or
-            sum(apiserver_validating_admission_policy_check_total{policy="parasol-released-prompt-writer",enforcement_action="deny"}
-              unless apiserver_validating_admission_policy_check_total{policy="parasol-released-prompt-writer",enforcement_action="deny"} offset 10m) > 0
+            sum(apiserver_validating_admission_policy_check_total{policy="desk-released-prompt-writer",enforcement_action="deny"}
+              unless apiserver_validating_admission_policy_check_total{policy="desk-released-prompt-writer",enforcement_action="deny"} offset 10m) > 0
           for: 0m
           keep_firing_for: 10m
           labels:

@@ -31,16 +31,16 @@ spec:
           env:
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics"}   # RHSB-2026-018 (java4shell): until fixed OpenJDK images ship
             # --- model path: the guardrails proxy, then MaaS; never the upstream model directly ---
-            - name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_BASE_URL
+            - name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_BASE_URL
               valueFrom: {configMapKeyRef: {name: agent-config, key: endpoint}}
-            - name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_CHAT_MODEL_MODEL_NAME
+            - name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_CHAT_MODEL_MODEL_NAME
               valueFrom: {configMapKeyRef: {name: agent-config, key: model}}
             # fallback key, used only when the per-tier keys below are not set
-            - name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_API_KEY
+            - name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_API_KEY
               valueFrom: {secretKeyRef: {name: maas-credentials, key: GENAI_API_KEY}}
             # per-tier keys (Secret maas-portal-keys, scripts/maas-portal-keys.sh): PortalModelAuth presents the
-            # contractor key (subscription parasol-contractor) for the contractors group and the staff key
-            # (parasol-stage) otherwise; the budget is per subscription, so the night-shift storm drains only its tier
+            # contractor key (subscription desk-contractor) for the contractors group and the staff key
+            # (desk-stage) otherwise; the budget is per subscription, so the night-shift storm drains only its tier
             - name: STAFF_MAAS_KEY
               valueFrom: {secretKeyRef: {name: maas-portal-keys, key: STAFF_MAAS_KEY}}
             - name: CONTRACTOR_MAAS_KEY
@@ -122,7 +122,7 @@ spec:
             # release gate, so the prompt is not an evaluated release: say so in the logs and traces.
             - {name: AGENT_PROMPT_VERSION, value: bypass-unreleased}
             # model client timeout under the router's 30 s, so the kill switch yields a fast 502
-            - {name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_TIMEOUT, value: "25s"}
+            - {name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_TIMEOUT, value: "25s"}
             # --- observability: traces to the OTel collector (gRPC 4317), mirroring parasol-agent exactly.
             # quarkus.otel.enabled is build-time (true in the image); sdk.disabled is the runtime toggle. ---
             - {name: QUARKUS_OTEL_SDK_DISABLED, value: "false"}

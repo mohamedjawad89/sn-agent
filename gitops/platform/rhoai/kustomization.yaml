@@ -8,11 +8,11 @@ resources:
   - maas.yaml
   - maas-db.yaml
   - model-governance.yaml
-  - playground.yaml        # Gen AI studio playground: dashboard project + MaaS subscription for group parasol-playground-users
-# MaaS object names follow the install settings (ConfigMap parasol-model-names in maas.yaml, patched by the
+  - playground.yaml        # Gen AI studio playground: dashboard project + MaaS subscription for group desk-playground-users
+# MaaS object names follow the install settings (ConfigMap desk-model-names in maas.yaml, patched by the
 # Argo Application). Patches run before replacements, so the Application's patches still select the defaults.
 replacements:
-  - source: {kind: ConfigMap, name: parasol-model-names, fieldPath: data.agent}
+  - source: {kind: ConfigMap, name: desk-model-names, fieldPath: data.agent}
     targets:
       - select: {kind: ExternalModel, name: qwen3-14b}
         fieldPaths: [metadata.name]
@@ -22,7 +22,7 @@ replacements:
         fieldPaths: ["spec.modelRefs.[name=qwen3-14b].name"]
       - select: {kind: MaaSSubscription}
         fieldPaths: ["spec.modelRefs.[name=qwen3-14b].name"]
-  - source: {kind: ConfigMap, name: parasol-model-names, fieldPath: data.judge}
+  - source: {kind: ConfigMap, name: desk-model-names, fieldPath: data.judge}
     targets:
       - select: {kind: ExternalModel, name: gpt-oss-120b}
         fieldPaths: [metadata.name]
@@ -32,7 +32,7 @@ replacements:
         fieldPaths: ["spec.modelRefs.[name=gpt-oss-120b].name"]
       - select: {kind: MaaSSubscription, name: desk-eval}
         fieldPaths: ["spec.modelRefs.[name=gpt-oss-120b].name"]
-      - select: {kind: MaaSAuthPolicy, name: parasol-playground-access}
+      - select: {kind: MaaSAuthPolicy, name: desk-playground-access}
         fieldPaths: ["spec.modelRefs.[name=gpt-oss-120b].name"]
-      - select: {kind: MaaSSubscription, name: parasol-playground}
+      - select: {kind: MaaSSubscription, name: desk-playground}
         fieldPaths: ["spec.modelRefs.[name=gpt-oss-120b].name"]

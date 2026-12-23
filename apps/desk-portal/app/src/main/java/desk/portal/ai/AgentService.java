@@ -81,11 +81,11 @@ public class AgentService {
     @ConfigProperty(name = "agent.env", defaultValue = "dev")
     String env;
 
-    /** The MLflow Prompt Registry version this deployment runs (e.g. parasol-claims-assistant-system-prompt@production). */
+    /** The MLflow Prompt Registry version this deployment runs (e.g. desk-assistant-system-prompt@production). */
     @ConfigProperty(name = "agent.prompt-version", defaultValue = "unset")
     String promptVersion;
 
-    @ConfigProperty(name = "quarkus.langchain4j.openai.parasol-chat.chat-model.model-name", defaultValue = "parasol-chat")
+    @ConfigProperty(name = "quarkus.langchain4j.openai.desk-chat.chat-model.model-name", defaultValue = "desk-chat")
     String modelName;
 
     String systemPrompt() {

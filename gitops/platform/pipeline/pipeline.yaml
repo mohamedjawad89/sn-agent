@@ -27,7 +27,7 @@ spec:
     # candidate-shortened (the shortened candidate prompt, blocked). Recorded as the agent version's variant.
     - {name: candidate, type: string, default: "production"}
     # MLflow Prompt Registry entry the gate evaluated; promote records it on the Application.
-    - {name: prompt-ref, type: string, default: "parasol-claims-assistant-system-prompt@production"}
+    - {name: prompt-ref, type: string, default: "desk-assistant-system-prompt@production"}
     # The prompt's authoring source in the cloned repo; the release registers it as prompt-ref and pins it.
     - {name: prompt-file, type: string, default: "source/gitops/envs/secured/system-prompt.txt"}
   results:

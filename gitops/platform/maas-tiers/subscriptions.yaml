@@ -1,6 +1,6 @@
 # MaaS tiers (demo item P1-MAAS-TIERS). Two named tiers, each a distinct external model + one API key:
-#   parasol-tier-prod   -> AGENT_MODEL_NAME         (prod; THE agent model both portals run; tested with qwen3-14b)
-#   parasol-tier-guard  -> GUARD_MODEL              (guard; detector for P1-GUARDIAN; tested with granite-guardian-3-1-8b)
+#   desk-tier-prod   -> AGENT_MODEL_NAME         (prod; THE agent model both portals run; tested with qwen3-14b)
+#   desk-tier-guard  -> GUARD_MODEL              (guard; detector for P1-GUARDIAN; tested with granite-guardian-3-1-8b)
 #                          + qwen3-14b              (the NeMo injection judge, guardrails-nemo)
 #
 # These are the only two models the demo actually exercises, so the "Models as a Service" dashboard lists
@@ -17,7 +17,7 @@
 #
 # Isolated + additive: own namespace desk-maas-tiers owns the subscriptions (owner group
 # system:serviceaccounts:desk-maas-tiers), so scripts/maas-tier-keys.sh mints both keys from one pod
-# WITHOUT touching the shared operational subscriptions (parasol-stage/contractor). Applied by the install
+# WITHOUT touching the shared operational subscriptions (desk-stage/contractor). Applied by the install
 # (envsubst GUARD_HOST GUARD_MODEL GUARD_MODEL_NAME AGENT_MODEL_NAME; not Argo-wired).
 # Priorities (111/71) differ from the operational 50/10.
 apiVersion: v1
@@ -60,7 +60,7 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSAuthPolicy
 metadata:
-  name: parasol-tier-access
+  name: desk-tier-access
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
@@ -75,7 +75,7 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSSubscription
 metadata:
-  name: parasol-tier-prod
+  name: desk-tier-prod
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
@@ -93,7 +93,7 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSSubscription
 metadata:
-  name: parasol-tier-guard
+  name: desk-tier-guard
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true

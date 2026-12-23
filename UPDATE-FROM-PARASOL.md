@@ -108,7 +108,7 @@ oc delete maasmodelref,externalmodel assistant-qwen38-27b -n models-as-a-service
 oc delete secret maas-upstream-assistant -n models-as-a-service --ignore-not-found
 ```
 
-Its entry in the model registry `parasol-model-registry` can be archived in the OpenShift AI dashboard.
+Its entry in the model registry `desk-model-registry` can be archived in the OpenShift AI dashboard.
 
 ## Applications that are left over
 

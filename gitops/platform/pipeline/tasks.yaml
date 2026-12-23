@@ -236,7 +236,7 @@ spec:
     # The MLflow Prompt Registry entry (name@alias) and the MLflow agent version (name@version and its model id) the
     # agent-eval gate evaluated. Recorded as annotations on the Application next to the pin, so Argo CD shows which
     # prompt and which agent version the promoted digest was gated on.
-    - {name: prompt-ref, type: string, default: "parasol-claims-assistant-system-prompt@production"}
+    - {name: prompt-ref, type: string, default: "desk-assistant-system-prompt@production"}
     - {name: agent-version, type: string, default: "unrecorded"}
     - {name: agent-version-id, type: string, default: "unrecorded"}
     # sha256 of the registered prompt-ref (from agent-eval). The pinned text must hash to it: what the traces

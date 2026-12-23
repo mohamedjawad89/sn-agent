@@ -4,7 +4,7 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: parasol-nemo-warmup
+  name: desk-nemo-warmup
   annotations:
     argocd.argoproj.io/compare-options: ServerSideDiff=true   # the API server's defaults are not drift
 spec:
@@ -32,9 +32,9 @@ spec:
               args:
                 - |
                   import json, time, urllib.request
-                  url = "http://parasol-nemo.desk-secured.svc.cluster.local/v1/checks"
-                  checks = {"parasol-chat": {"role": "user", "content": "What is the status of my claim?"},
-                            "parasol-tool-results": {"role": "assistant", "name": "get_claim", "content": "Claim status: UnderReview."},
+                  url = "http://desk-nemo.desk-secured.svc.cluster.local/v1/checks"
+                  checks = {"desk-chat": {"role": "user", "content": "What is the status of my claim?"},
+                            "desk-tool-results": {"role": "assistant", "name": "get_claim", "content": "Claim status: UnderReview."},
                             "itsm-ticket-results": {"role": "assistant", "name": "get_incident", "content": "Incident INC0010001: tracking page shows old status."}}
                   for i in range(6):
                       for cid, msg in checks.items():
@@ -49,7 +49,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: parasol-nemo-warmup
+  name: desk-nemo-warmup
 spec:
   podSelector:
     matchLabels: {component: nemo-warmup}
@@ -57,6 +57,6 @@ spec:
   egress:
     - to:
         - podSelector:
-            matchLabels: {app: parasol-nemo}
+            matchLabels: {app: desk-nemo}
       ports:
         - {protocol: TCP, port: 8000}

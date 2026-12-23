@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register the models the demo uses in the OpenShift AI Model Registry parasol-model-registry.
+"""Register the models the demo uses in the OpenShift AI Model Registry desk-model-registry.
 
 The registry holds MODELS only. The three are external (AGENT_MODEL, GUARD_MODEL, JUDGE_MODEL), served by OpenShift
 AI Models-as-a-Service: one RegisteredModel each (labels external, MaaS, <role>) with one version named after the
@@ -8,8 +8,8 @@ overrides), whose artifact URI is the model's MaaS endpoint. No weights: the pro
 access (subscription, rate limit, key), the registry records what runs and where.
 
 The claims agent is not a model: its versions (prompt, tool policy, model id, evaluation) are MLflow agent versions,
-written by the release pipeline (gitops/platform/pipeline/register-agent-version.py). An earlier layout registered the
-agent here as parasol-claims-assistant; it is archived, as are the former version names ("maas").
+written by the release pipeline (gitops/platform/pipeline/register-agent-version.py). Former version
+names of a model ("maas") are archived.
 
 Stdlib only (urllib). Config (env):
   MR_BASE_URL   model-registry REST base. Default in-cluster kube-rbac-proxy service.
@@ -19,9 +19,8 @@ Stdlib only (urllib). Config (env):
 """
 import json, os, ssl, sys, urllib.error, urllib.parse, urllib.request
 
-BASE = os.environ.get("MR_BASE_URL", "https://parasol-model-registry.rhoai-model-registries.svc.cluster.local:8443").rstrip("/")
+BASE = os.environ.get("MR_BASE_URL", "https://desk-model-registry.rhoai-model-registries.svc.cluster.local:8443").rstrip("/")
 API = BASE + "/api/model_registry/v1alpha3"
-FORMER_AGENT_MODEL = "parasol-claims-assistant"
 # The model's own release, in semantic form; a model not listed here is registered as 1.0.0.
 MODEL_VERSIONS = {"qwen3-14b": "3.0.0", "gpt-oss-120b": "1.0.0", "granite-guardian-3-1-8b": "3.1.0"}
 
@@ -63,18 +62,6 @@ def cp(d):
 def versions_of(mid):
     s, body = req("GET", f"/registered_models/{mid}/versions?pageSize=200")
     return body.get("items", []) if s == 200 else []
-
-
-def archive_former_agent(existing):
-    """The agent is not a model: archive the former parasol-claims-assistant record and its versions."""
-    m = existing.get(FORMER_AGENT_MODEL)
-    if not m or m.get("state") == "ARCHIVED":
-        return
-    for v in versions_of(m["id"]):
-        if v.get("state") != "ARCHIVED":
-            req("PATCH", f"/model_versions/{v['id']}", {"state": "ARCHIVED"})
-    s, _ = req("PATCH", f"/registered_models/{m['id']}", {"state": "ARCHIVED"})
-    print(f"archived {FORMER_AGENT_MODEL} (agent versions are MLflow agent versions now) -> {s}")
 
 
 def maas_models():
@@ -124,7 +111,7 @@ def ensure_external_models(existing):
             vid = ver["id"]
         else:
             s, b = req("POST", f"/registered_models/{mid}/versions",
-                       {"name": m["version"], "state": "LIVE", "author": "parasol-bootstrap", "registeredModelId": str(mid), **vbody})
+                       {"name": m["version"], "state": "LIVE", "author": "desk-bootstrap", "registeredModelId": str(mid), **vbody})
             if s not in (200, 201):
                 sys.exit(f"create version {m['version']} of {name} failed {s}: {b}")
             vid = b["id"]
@@ -152,7 +139,6 @@ def main():
         sys.exit(f"list models failed {s}: {body}")
     existing = {m["name"]: m for m in body.get("items", [])}
     ensure_external_models(existing)
-    archive_former_agent(existing)
 
 
 if __name__ == "__main__":

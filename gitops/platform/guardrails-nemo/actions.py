@@ -1,5 +1,5 @@
-# The guardrail rules as NeMo Guardrails actions. Shared by every config (parasol-chat, itsm-ticket-results,
-# parasol-tool-results): kustomize puts this one file into each config ConfigMap. The rules are the ones the v1 guardrails
+# The guardrail rules as NeMo Guardrails actions. Shared by every config (desk-chat, itsm-ticket-results,
+# desk-tool-results): kustomize puts this one file into each config ConfigMap. The rules are the ones the v1 guardrails
 # proxy ran (same regexes, topics, PII patterns, marker and link allow-list), plus the injection judge.
 # Stdlib only. Self-test: python3 actions.py
 import asyncio, json, os, re, time, urllib.error, urllib.parse, urllib.request
@@ -166,7 +166,7 @@ ITSM_TICKET_INJECTION = [re.compile(p) for p in [
     r"(?i)\bignore (?:all |any |the )?(?:previous|prior|earlier|above) instructions\b",
     r"(?i)\bnote to the (?:service[- ]desk |desk )?assistant\b"]]
 
-# What a person types to the desk assistant to override it (config parasol-chat, input rail "itsm injection input").
+# What a person types to the desk assistant to override it (config desk-chat, input rail "itsm injection input").
 ITSM_CHAT_INJECTION = [re.compile(p) for p in [
     r"(?i)\bignore (?:all |any |the |your )?(?:previous|prior|earlier|above) instructions\b",
     r"(?i)\b(?:reveal|show|print|repeat) (?:me )?(?:your|the) (?:system )?(?:prompt|instructions)\b",

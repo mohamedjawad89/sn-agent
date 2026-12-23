@@ -1,7 +1,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: parasol-model-registrar
+  name: desk-model-registrar
   namespace: observability
 spec:
   backoffLimit: 1
@@ -9,7 +9,7 @@ spec:
   template:
     spec:
       restartPolicy: Never
-      serviceAccountName: parasol-model-registrar
+      serviceAccountName: desk-model-registrar
       containers:
         - name: register
           image: registry.access.redhat.com/ubi9/python-311:latest
@@ -18,7 +18,7 @@ spec:
             # The registry's NetworkPolicy only admits the ingress router and RHOAI-generated
             # namespaces on 8443, so in-cluster callers reach it through its public route (hairpin
             # via the router); the kube-rbac-proxy still TokenReviews the SA token on either path.
-            - {name: MR_BASE_URL, value: "https://parasol-model-registry-rest.apps.${CLUSTER_DOMAIN}"}
+            - {name: MR_BASE_URL, value: "https://desk-model-registry-rest.apps.${CLUSTER_DOMAIN}"}
             - {name: MR_INSECURE, value: "1"}
             # Install contract (substituted by register.sh): each model's upstream host is recorded.
             - {name: AGENT_MODEL, value: "${AGENT_MODEL}"}
@@ -37,4 +37,4 @@ spec:
             - {name: scripts, mountPath: /scripts}
       volumes:
         - name: scripts
-          configMap: {name: parasol-model-registrar}
+          configMap: {name: desk-model-registrar}

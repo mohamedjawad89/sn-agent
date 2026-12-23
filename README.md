@@ -381,12 +381,12 @@ The step `desk-images` builds the six tool servers near the end of the install a
 server is not ready, the install still finishes and prints a warning with the command to run again. After a change to
 `apps/mcp-servers/itsm`, run `./install.sh --step desk-images`, or `scripts/itsm-build.sh <module>` for one server.
 
-The OpenShift AI playground can use the demo's models only for people in the OpenShift group `parasol-playground-users`.
+The OpenShift AI playground can use the demo's models only for people in the OpenShift group `desk-playground-users`.
 The install does not make this group, so at first nobody can. To add someone:
 
 ```bash
-oc get group parasol-playground-users >/dev/null 2>&1 || oc adm groups new parasol-playground-users
-oc adm groups add-users parasol-playground-users <user>
+oc get group desk-playground-users >/dev/null 2>&1 || oc adm groups new desk-playground-users
+oc adm groups add-users desk-playground-users <user>
 ```
 
 The guide runs in namespace `desk-guide`, at `https://showroom-desk-guide.apps.<cluster domain>`.

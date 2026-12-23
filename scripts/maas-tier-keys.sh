@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # maas-tier-keys.sh : mint one OpenShift AI MaaS API key for each demo tier and store them as Secrets.
-#   parasol-tier-prod   -> Secret maas-tier-keys  key PROD_MAAS_KEY   (backs qwen3-14b, the agent model)
-#   parasol-tier-guard  -> Secret maas-tier-keys  key GUARD_MAAS_KEY  (backs the guard model, GUARD_MODEL;
+#   desk-tier-prod   -> Secret maas-tier-keys  key PROD_MAAS_KEY   (backs qwen3-14b, the agent model)
+#   desk-tier-guard  -> Secret maas-tier-keys  key GUARD_MAAS_KEY  (backs the guard model, GUARD_MODEL;
 #                          + standalone Secret maas-guard-key for stream P1-GUARDIAN; data key GENAI_API_KEY;
-#                          + Secret parasol-nemo-judge in desk-secured, key api-key: the NeMo injection judge)
+#                          + Secret desk-nemo-judge in desk-secured, key api-key: the NeMo injection judge)
 # The two tiers back the two external models the demo exercises (see gitops/platform/maas-tiers).
 # Keys belong to ServiceAccount desk-maas-tiers/maas-tier-client, whose group each tier subscription
 # admits. The mint call runs from a throwaway pod in desk-maas-tiers (the MaaS gateway is ClusterIP);
@@ -35,9 +35,9 @@ out=$(oc -n "$NS" exec "$pod" -- env GW="$GW" TOK="$tok" python3 -c '
 import json, os, ssl, urllib.request as u
 ctx = ssl.create_default_context(cafile="/etc/service-ca/service-ca.crt")
 gw, tok = os.environ["GW"], os.environ["TOK"]
-tiers = {"PROD": "parasol-tier-prod", "GUARD": "parasol-tier-guard"}
+tiers = {"PROD": "desk-tier-prod", "GUARD": "desk-tier-guard"}
 for label, sub in tiers.items():
-    body = {"name": "parasol-"+sub, "description": "demo tier "+label.lower(),
+    body = {"name": "desk-"+sub, "description": "demo tier "+label.lower(),
             "expiresIn": "30d", "subscription": sub}
     req = u.Request(gw+"/maas-api/v1/api-keys", json.dumps(body).encode(),
                     {"Authorization": "Bearer "+tok, "content-type": "application/json"})
@@ -60,8 +60,8 @@ oc -n "$NS" create secret generic maas-guard-key \
   --from-literal=GENAI_API_KEY="$guard" \
   --dry-run=client -o yaml | oc apply -f - >/dev/null
 # NeMo Guardrails' tool-result judge (gitops/platform/guardrails-nemo) calls MaaS on the guard tier.
-oc -n desk-secured create secret generic parasol-nemo-judge \
+oc -n desk-secured create secret generic desk-nemo-judge \
   --from-literal=api-key="$guard" \
   --dry-run=client -o yaml | oc apply -f - >/dev/null
 unset prod guard
-echo "Secrets written in $NS: maas-tier-keys (PROD/GUARD_MAAS_KEY), maas-guard-key (GENAI_API_KEY); desk-secured: parasol-nemo-judge"
+echo "Secrets written in $NS: maas-tier-keys (PROD/GUARD_MAAS_KEY), maas-guard-key (GENAI_API_KEY); desk-secured: desk-nemo-judge"

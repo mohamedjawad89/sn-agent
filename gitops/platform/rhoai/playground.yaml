@@ -4,7 +4,7 @@
 # signed-in user is subscribed to. What we declare is what that click needs:
 #   - a dashboard project without the desk-secured LimitRange/quota/NetworkPolicies (the OGX pod and its calls
 #     to MaaS and the MCP gateway are the developer's, not the sandboxed agent's);
-#   - a MaaS subscription for the OpenShift group parasol-playground-users (the models the playground lists come from
+#   - a MaaS subscription for the OpenShift group desk-playground-users (the models the playground lists come from
 #     the user's subscriptions), small, and switched off on MaaS with the others. Nobody is in the group at first, and
 #     nothing here makes it: every call costs money at the model provider. README, "Install on OpenShift", adds people;
 #   - the MCP servers: ConfigMap gen-ai-aa-mcp-servers (gitops/platform/mcp-catalog/gen-ai-mcp-servers.yaml).
@@ -21,13 +21,13 @@ metadata:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSAuthPolicy
 metadata:
-  name: parasol-playground-access
+  name: desk-playground-access
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   subjects:
-    groups: [{name: parasol-playground-users}]   # not everyone who can sign in to OpenShift
+    groups: [{name: desk-playground-users}]   # not everyone who can sign in to OpenShift
   modelRefs:
     - {name: qwen3-14b, namespace: models-as-a-service}
     - {name: gpt-oss-120b, namespace: models-as-a-service}
@@ -35,13 +35,13 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSSubscription
 metadata:
-  name: parasol-playground
+  name: desk-playground
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   owner:
-    groups: [{name: parasol-playground-users}]
+    groups: [{name: desk-playground-users}]
   priority: 5                             # lowest: anyone in another Parasol subscription keeps that one
   modelRefs:
     - name: qwen3-14b                     # the agent model

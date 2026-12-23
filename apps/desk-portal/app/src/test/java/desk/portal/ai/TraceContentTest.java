@@ -119,7 +119,7 @@ class TraceContentTest {
             List<ChatMessage> sent = new ArrayList<>(List.of(SystemMessage.from("You are the service desk assistant."),
                     UserMessage.from(AgentService.withContext(question, null, null, java.time.LocalDate.of(2026, 11, 6)))));
             // model call 1: asks for get_incident
-            Span chat1 = tracer.spanBuilder("completion parasol-chat").startSpan();
+            Span chat1 = tracer.spanBuilder("completion desk-chat").startSpan();
             AiMessage call = AiMessage.from(List.of(ToolExecutionRequest.builder().id("t1").name("get_incident")
                     .arguments("{\"number\":\"INC0010004\"}").build()));
             content.onRequest(request(sent), chat1);
@@ -132,7 +132,7 @@ class TraceContentTest {
             sent.add(ToolExecutionResultMessage.from("t1", "get_incident",
                     "Incident INC0010004: caller Noor Saleh, state In Progress, contact n.saleh@example.com"));
             // model call 2: the answer
-            Span chat2 = tracer.spanBuilder("completion parasol-chat").startSpan();
+            Span chat2 = tracer.spanBuilder("completion desk-chat").startSpan();
             AiMessage reply = AiMessage.from("INC0010004 is In Progress.");
             recorder.onRequest(request(sent));
             content.onRequest(request(sent), chat2);

@@ -13,7 +13,7 @@ import io.quarkiverse.langchain4j.mcp.runtime.McpToolBox;
 /**
  * The service desk assistant that powers the portal chat - the SAME tool-using LangChain4j
  * service the REST agent uses, behind the portal's WebSocket. It is backed by the MaaS model
- * (named config {@code parasol-chat}) and the five desk MCP servers as its tools. The class name is kept.
+ * (named config {@code desk-chat}) and the five desk MCP servers as its tools. The class name is kept.
  *
  * <p>The WHOLE system prompt comes from configuration ({@code AGENT_SYSTEM_PROMPT_FILE}, read on every
  * turn): in secured that is the registered production prompt (gitops/envs/secured/system-prompt.txt, the same file the MLflow
@@ -22,7 +22,7 @@ import io.quarkiverse.langchain4j.mcp.runtime.McpToolBox;
  * together so follow-up questions work (A5, session memory). The talk's point is that the prompt is the
  * weakest layer: advice, not a control.
  */
-@RegisterAiService(modelName = "parasol-chat")
+@RegisterAiService(modelName = "desk-chat")
 public interface ClaimsAssistant {
 
     /**

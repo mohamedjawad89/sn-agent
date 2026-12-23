@@ -80,7 +80,7 @@ maas)
     || warn "MaaS tiers not applied (MaaS CRDs not ready?)" "./install.sh --step maas"
   scripts/maas-key.sh || warn "no MaaS key minted; desk-secured keeps the upstream key" "./install.sh --step maas"
   scripts/maas-portal-keys.sh || warn "secured portal per-group MaaS keys (STAFF/CONTRACTOR) missing; the secured portal cannot start" "./install.sh --step maas"
-  scripts/maas-tier-keys.sh || warn "tier keys missing; NeMo (parasol-nemo-judge) cannot start, sn-incident tool calls are refused" "./install.sh --step maas"
+  scripts/maas-tier-keys.sh || warn "tier keys missing; NeMo (desk-nemo-judge) cannot start, sn-incident tool calls are refused" "./install.sh --step maas"
   scripts/maas-model-keys.sh || warn "per-model Secrets not all created" "./install.sh --step maas"
   scripts/maas-eval-key.sh || warn "release-eval MaaS key not minted yet" "./install.sh --step maas"
   ;;

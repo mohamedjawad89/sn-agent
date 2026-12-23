@@ -1,16 +1,16 @@
 # Layer 5, model governance. The secured agent reaches the model only through the guardrails proxy, then
 # OpenShift AI MaaS (maas-default-gateway): MaaS checks the agent's MaaS API key, picks its subscription
-# (parasol-stage) and meters tokens (429 when the allowance is spent). The agent never holds the upstream
+# (desk-stage) and meters tokens (429 when the allowance is spent). The agent never holds the upstream
 # key; only MaaS does (Secret maas-upstream-api-key).
 # Path: agent -> guardrails-proxy (desk-secured) -> MaaS -> upstream. An operator who switches models
 # off does it on MaaS itself, so there is no separate model gateway hop.
 # Identity the agent's MaaS API key is minted for (scripts/maas-key.sh). Its token carries the group
-# system:serviceaccounts:desk-secured, which MaaSAuthPolicy parasol-access and MaaSSubscription
-# parasol-stage admit.
+# system:serviceaccounts:desk-secured, which MaaSAuthPolicy desk-access and MaaSSubscription
+# desk-stage admit.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: parasol-model-client
+  name: desk-model-client
   namespace: desk-secured
 ---
 # Additive to the env's `guardrails` policy (ingress from monitoring only): the proxy is the model endpoint

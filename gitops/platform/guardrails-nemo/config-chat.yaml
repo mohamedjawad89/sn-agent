@@ -1,4 +1,4 @@
-# NeMo config id `parasol-chat` (the server default): the content rules on the secured assistant's model path.
+# NeMo config id `desk-chat` (the server default): the content rules on the secured assistant's model path.
 # The guardrails proxy calls POST /v1/chat/completions "rails only" (no model call here):
 #   before the model: options.rails=["input"]  on the user's last message
 #   after the model:  options.rails=["output"] on the answer, guardrails.context.user_groups from the portal
@@ -8,7 +8,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nemo-parasol-chat
+  name: nemo-desk-chat
 data:
   config.yaml: |
     models:

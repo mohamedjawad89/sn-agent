@@ -14,7 +14,7 @@ from mlflow.tracking.request_header.abstract_request_header_provider import (
 )
 
 WORKSPACE = os.environ.get("MLFLOW_WORKSPACE", "desk-secured")
-PROMPT = os.environ.get("PROMPT_NAME", "parasol-claims-assistant-system-prompt")
+PROMPT = os.environ.get("PROMPT_NAME", "desk-assistant-system-prompt")
 HERE = pathlib.Path(__file__).parent
 
 
@@ -41,12 +41,12 @@ if os.path.exists(tok_path):
 os.environ.setdefault("MLFLOW_TRACKING_INSECURE_TLS", "true")
 
 common = {
-    "agent": "parasol-claims-assistant",
+    "agent": "desk-assistant",
     "source_file": "apps/desk-portal/app/src/main/java/desk/portal/ai/ClaimsAssistant.java",
     "tools_authpolicy_path": "gitops/platform/mcp-gateway/authpolicy-tools.yaml",
     "tools_authpolicy_sha256": "02619907984be688d238cb2510610458018e427c56066b4e8335bc2b33a1310e",
     "model_id": os.environ.get("AGENT_MODEL", "qwen3-14b"),
-    "model_config_name": "parasol-chat",
+    "model_config_name": "desk-chat",
 }
 versions = [
     {

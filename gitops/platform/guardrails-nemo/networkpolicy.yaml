@@ -8,10 +8,10 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: parasol-nemo
+  name: desk-nemo
 spec:
   podSelector:
-    matchLabels: {app: parasol-nemo}
+    matchLabels: {app: desk-nemo}
   policyTypes: [Ingress, Egress]
   ingress:
     - from:

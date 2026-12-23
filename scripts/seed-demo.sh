@@ -3,7 +3,7 @@
 # install step demo after the platform is up; idempotent, and each step can be re-run alone (printed on WARN).
 #   1 MLflow experiment desk-portal-chat (chat traces; must be experiment id 1, see otel-collector.yaml)
 #   2 MLflow Prompt Registry: system prompt, aliases production (version 1) and candidate (version 2)
-#   3 Model Registry parasol-model-registry: the three external models (agent, guard, judge) with their own versions
+#   3 Model Registry desk-model-registry: the three external models (agent, guard, judge) with their own versions
 #   4 EvalHub run parasol-agent-model-ifeval + LMEvalJob parasol-agent-model-eval (Evaluations pages), and the
 #     release gate's EvalHub provider parasol-agent-gate (adapter image build, Tekton task agent-eval-evalhub)
 #   5 release PipelineRuns candidate-shortened (blocked) and production (promoted; install step release waits for it)
@@ -33,9 +33,9 @@ echo "== 3 model registry"
 if wait_for 40 "Model Registry CRD + namespace" oc get crd modelregistries.modelregistry.opendatahub.io -o name \
    && wait_for 20 "namespace rhoai-model-registries" oc get ns rhoai-model-registries; then
   oc apply -f gitops/platform/model-registry/instance.yaml
-  if oc wait modelregistries.modelregistry.opendatahub.io/parasol-model-registry -n rhoai-model-registries --for=condition=Available --timeout=600s; then
+  if oc wait modelregistries.modelregistry.opendatahub.io/desk-model-registry -n rhoai-model-registries --for=condition=Available --timeout=600s; then
     gitops/platform/model-registry/register.sh || warn "model registration" gitops/platform/model-registry/register.sh
-  else warn "parasol-model-registry not Available" "oc get modelregistries.modelregistry.opendatahub.io -n rhoai-model-registries; gitops/platform/model-registry/register.sh"; fi
+  else warn "desk-model-registry not Available" "oc get modelregistries.modelregistry.opendatahub.io -n rhoai-model-registries; gitops/platform/model-registry/register.sh"; fi
 else warn "Model Registry component not installed (DSC modelregistry)" scripts/seed-demo.sh; fi
 
 echo "== 4 evaluations (EvalHub, LMEval)"

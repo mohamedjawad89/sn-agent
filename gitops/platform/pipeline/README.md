@@ -54,7 +54,7 @@ and the image is pinned by digest; a violation fails the task and promote is ski
 `generate-sbom` result (`SBOM_SHA256`), so it is part of the PipelineRun provenance Chains signs. `promote` pins the released prompt
 (ConfigMap `desk-secured/agent-prompt-release`: the registered text the gate evaluated and its registry
 version; the portal reads only this, so a Git edit of the prompt waits for a release; admission policy
-`parasol-released-prompt-writer` refuses any other writer, cluster admins included, and alert
+`desk-released-prompt-writer` refuses any other writer, cluster admins included, and alert
 `DeskReleasedPromptChangeRefused` fires on a refusal), then merge-patches the
 Application `openshift-gitops/env-secured` (`kustomize.images` = the signed digest, `kustomize.replicas`
 portal=1; its other kustomize patches are untouched), records the prompt and model version as

@@ -21,7 +21,7 @@ spec:
     - name: candidate
       value: production
     - name: prompt-ref
-      value: parasol-claims-assistant-system-prompt@production
+      value: desk-assistant-system-prompt@production
     - name: prompt-file
       value: source/gitops/envs/secured/system-prompt.txt
   timeouts: {pipeline: 1h30m0s}

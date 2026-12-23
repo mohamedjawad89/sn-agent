@@ -42,6 +42,6 @@ print(json.load(u.urlopen(req, context=ctx, timeout=30))["key"])' "$GW" "$tok" "
   echo "Secret $ns/$secret written (subscription desk-eval, model $model)"
 }
 
-mint $NS maas-eval-agent-key "$AGENT" parasol-release-eval "release evaluation (agent-eval gate)"
-mint $NS maas-eval-key "$JUDGE" parasol-release-judge "release evaluation judge"
-mint observability agenticops-judge-key "$JUDGE" parasol-agenticops-judge "AgenticOps sampled judge"
+mint $NS maas-eval-agent-key "$AGENT" desk-release-eval "release evaluation (agent-eval gate)"
+mint $NS maas-eval-key "$JUDGE" desk-release-judge "release evaluation judge"
+mint observability agenticops-judge-key "$JUDGE" desk-agenticops-judge "AgenticOps sampled judge"

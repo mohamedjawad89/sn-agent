@@ -10,7 +10,7 @@ and checks each tool definition for
     guardrails-rules): the prompt-injection patterns of detectors.json plus tool-descriptions.json;
   * cross-tool references: a description that names another server's tool (asks the model to call it);
   * vendor servers only (NEMO_SERVERS, server-name prefixes): each description through NeMo Guardrails
-    (config parasol-tool-descriptions, the check onboarding runs), once per description text;
+    (config desk-tool-descriptions, the check onboarding runs), once per description text;
   * drift: the sha256 of the tool definitions (name, description, input schema) against the pin
     reviewed in Git (annotation desk.example/tools-sha256 on the registration or the Service).
     Same name, same version, new description = a rug pull.
@@ -32,7 +32,7 @@ INTERVAL = int(os.environ.get("SCAN_INTERVAL", "60"))
 RULES_CM = os.environ.get("RULES_CONFIGMAP", "desk-secured/guardrails-rules")
 NEMO_URL = os.environ.get("NEMO_URL", "").rstrip("/")
 NEMO_SERVERS = tuple(p for p in os.environ.get("NEMO_SERVERS", "").split(",") if p)
-NEMO_CONFIG = "parasol-tool-descriptions"
+NEMO_CONFIG = "desk-tool-descriptions"
 NEMO_SEEN = {}  # sha256 of (tool name, description) -> blocked; a failed call is not cached (retried next scan)
 
 

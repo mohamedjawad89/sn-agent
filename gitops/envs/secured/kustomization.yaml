@@ -61,7 +61,7 @@ configMapGenerator:
       - serviceHealthMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp
       - packageOpsMcpUrl=http://mcp-gateway-openshift-default.gateway-system.svc.cluster.local:8080/mcp
       - env=secured   # environment label on metrics and traces (not a prompt version)
-      - promptVersion=parasol-claims-assistant-system-prompt@production   # fallback label; the release pins name/version next to the prompt
+      - promptVersion=desk-assistant-system-prompt@production   # fallback label; the release pins name/version next to the prompt
       # Keycloak without a realm, in-cluster (set by the env-secured Application from bootstrap's
       # KEYCLOAK_INTERNAL_URL) and public: the portal adds the desk's realm (ITSM_REALM, below). The issuer every
       # token carries is the public realm URL (realm frontendUrl).

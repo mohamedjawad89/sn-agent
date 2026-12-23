@@ -1,4 +1,4 @@
-# NeMo config id `parasol-tool-results`: the MCP gateway checks every claims-db tool result with it
+# NeMo config id `desk-tool-results`: the MCP gateway checks every claims-db tool result with it
 # (MCPServerRegistration annotation mcp.kuadrant.io/guardrails-config-ids). The gateway sends the result as
 # one assistant message to POST /v1/checks, so these are OUTPUT rails on $bot_message. A stop = "blocked":
 # the agent gets the tool result as an error "blocked by guardrails" and never sees the document.
@@ -7,7 +7,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: nemo-parasol-tool-results
+  name: nemo-desk-tool-results
 data:
   config.yaml: |
     models:

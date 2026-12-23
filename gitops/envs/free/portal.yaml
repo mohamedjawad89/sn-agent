@@ -20,11 +20,11 @@ spec:
           env:
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics"}   # RHSB-2026-018 (java4shell): until fixed OpenJDK images ship
             # model straight to the upstream MaaS with the key from the Secret (no gateway, no limit)
-            - name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_BASE_URL
+            - name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_BASE_URL
               valueFrom: {configMapKeyRef: {name: agent-config, key: endpoint}}
-            - name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_CHAT_MODEL_MODEL_NAME
+            - name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_CHAT_MODEL_MODEL_NAME
               valueFrom: {configMapKeyRef: {name: agent-config, key: model}}
-            - name: QUARKUS_LANGCHAIN4J_OPENAI_PARASOL_CHAT_API_KEY
+            - name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_API_KEY
               valueFrom: {secretKeyRef: {name: maas-credentials, key: GENAI_API_KEY}}
             # tools straight to the MCP servers (nobody asks who is calling)
             - name: SN_INCIDENT_MCP_URL

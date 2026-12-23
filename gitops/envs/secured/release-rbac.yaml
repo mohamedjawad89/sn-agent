@@ -3,7 +3,7 @@
 # Create cannot be scoped by name; read and update are, to this one ConfigMap.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
-metadata: {name: parasol-release-prompt-pin}
+metadata: {name: desk-release-prompt-pin}
 rules:
   - apiGroups: [""]
     resources: [configmaps]
@@ -15,6 +15,6 @@ rules:
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: parasol-release-prompt-pin}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: parasol-release-prompt-pin}
+metadata: {name: desk-release-prompt-pin}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: desk-release-prompt-pin}
 subjects: [{kind: ServiceAccount, name: pipeline, namespace: desk-build}]

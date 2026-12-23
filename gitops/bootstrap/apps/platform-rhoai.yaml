@@ -30,7 +30,7 @@ spec:
             - op: replace
               path: /spec/targetModel
               value: ${JUDGE_MODEL}
-        - target: {kind: ConfigMap, name: parasol-model-names}   # MaaS object names (DNS-1123 forms of the model ids)
+        - target: {kind: ConfigMap, name: desk-model-names}   # MaaS object names (DNS-1123 forms of the model ids)
           patch: |-
             - op: replace
               path: /data/agent

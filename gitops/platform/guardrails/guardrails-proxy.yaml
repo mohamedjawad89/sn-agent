@@ -1,5 +1,5 @@
 # Thin glue on the secured assistant's model path (v2 decision D4). The content RULES live in NeMo Guardrails
-# (gitops/platform/guardrails-nemo, config parasol-chat); this proxy only:
+# (gitops/platform/guardrails-nemo, config desk-chat); this proxy only:
 #   1. runs NeMo's input rails on the user's message (POST /v1/chat/completions, rails only, no model call):
 #      blocked (injection phrase, off-topic) -> a refusal, nothing reaches the model; masked personal data ->
 #      the masked text is what the model gets;
@@ -7,7 +7,7 @@
 #      (not through NeMo: tool-calling turns pass through as they are);
 #   3. runs NeMo's output rails on the answer, with the caller's groups as context: blocked (confidential
 #      marker for a non-manager) -> withheld; external links -> removed.
-# Tool RESULTS are checked by the MCP gateway (NeMo config parasol-tool-results), not here.
+# Tool RESULTS are checked by the MCP gateway (NeMo config desk-tool-results), not here.
 # NeMo unreachable or erroring -> fail closed: a refusal "guardrails unavailable", no model call.
 # Contract with the portal (unchanged): the guardrails signal rides on the FIRST LINE of the assistant message
 #   ❦GUARDRAILS action=<block|mask|redact>;detectors=<csv>;score=<n>;masked=<csv>;msg=<text>❧
@@ -27,8 +27,8 @@ data:
     import json, os, ssl, sys, threading, time, urllib.parse, urllib.request, urllib.error
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    NEMO = os.environ.get("NEMO_URL", "http://parasol-nemo.desk-secured.svc.cluster.local").rstrip("/")
-    NEMO_CONFIG = os.environ.get("NEMO_CONFIG", "parasol-chat")
+    NEMO = os.environ.get("NEMO_URL", "http://desk-nemo.desk-secured.svc.cluster.local").rstrip("/")
+    NEMO_CONFIG = os.environ.get("NEMO_CONFIG", "desk-chat")
     NEMO_MODEL = os.environ.get("NEMO_MODEL", "qwen3-14b")   # NeMo's main-model slot; the rails make no model call
     MAAS = os.environ.get("MAAS_URL", "").rstrip("/")
     CA = os.environ.get("MAAS_CA", "/etc/service-ca/service-ca.crt")
@@ -278,7 +278,7 @@ data:
         return code, r
 
     if __name__ == "__main__":
-        # Self-test with a fake NeMo (the same rail names and replies as config parasol-chat) and a fake MaaS.
+        # Self-test with a fake NeMo (the same rail names and replies as config desk-chat) and a fake MaaS.
         import re
         assert who({"baggage": "enduser.id=lena,gen_ai.agent.name=desk-assistant",
                     "traceparent": "00-abc-def-01"}) == ("lena", "desk-assistant", "abc")
@@ -380,8 +380,8 @@ spec:
           image: registry.access.redhat.com/ubi9/python-312:latest
           command: ["python3", "-u", "/app/proxy.py"]
           env:
-            - {name: NEMO_URL, value: "http://parasol-nemo.desk-secured.svc.cluster.local"}
-            - {name: NEMO_CONFIG, value: parasol-chat}
+            - {name: NEMO_URL, value: "http://desk-nemo.desk-secured.svc.cluster.local"}
+            - {name: NEMO_CONFIG, value: desk-chat}
             - {name: MAAS_URL, value: "https://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/models-as-a-service/qwen3-14b/v1"}
           ports:
             - {name: http, containerPort: 8080}

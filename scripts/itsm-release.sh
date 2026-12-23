@@ -42,7 +42,7 @@ spec:
     - {name: git-url, value: "$GIT_URL"}
     - {name: revision, value: "$REV"}
     - {name: candidate, value: production}
-    - {name: prompt-ref, value: parasol-claims-assistant-system-prompt@production}
+    - {name: prompt-ref, value: desk-assistant-system-prompt@production}
     - {name: prompt-file, value: source/gitops/envs/secured/system-prompt.txt}
   timeouts: {pipeline: 1h30m0s}
   taskRunTemplate:

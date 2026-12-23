@@ -20,7 +20,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: parasol-model-names
+  name: desk-model-names
   annotations:
     config.kubernetes.io/local-config: "true"
 data:
@@ -81,13 +81,13 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSAuthPolicy
 metadata:
-  name: parasol-access
+  name: desk-access
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   subjects:
-    groups: [{name: developers}, {name: parasol-stage}, {name: "system:serviceaccounts:desk-secured"}]
+    groups: [{name: developers}, {name: desk-stage}, {name: "system:serviceaccounts:desk-secured"}]
   modelRefs:
     - {name: qwen3-14b, namespace: models-as-a-service}
 ---
@@ -95,13 +95,13 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSSubscription
 metadata:
-  name: parasol-stage
+  name: desk-stage
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   owner:
-    groups: [{name: parasol-stage}, {name: developers}, {name: "system:serviceaccounts:desk-secured"}]
+    groups: [{name: desk-stage}, {name: developers}, {name: "system:serviceaccounts:desk-secured"}]
   priority: 50
   modelRefs:
     - name: qwen3-14b                     # the agent model; demo stage allowance
@@ -115,13 +115,13 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSSubscription
 metadata:
-  name: parasol-contractor
+  name: desk-contractor
   namespace: models-as-a-service
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   owner:
-    groups: [{name: parasol-contractor}, {name: "system:serviceaccounts:desk-secured"}]
+    groups: [{name: desk-contractor}, {name: "system:serviceaccounts:desk-secured"}]
   priority: 10
   modelRefs:
     - name: qwen3-14b

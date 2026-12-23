@@ -62,7 +62,7 @@ sys.exit(any(o.get("name")==n for p in json.load(sys.stdin)["items"] for o in p[
 d=yaml.safe_load(open("gitops/platform/pipeline/pipelinerun.yaml"))
 d["metadata"].pop("generateName"); d["metadata"]["name"]=sys.argv[1]
 d["spec"]["params"]=[{"name":"git-url","value":os.environ["REPO_URL"]},{"name":"revision","value":os.environ["REPO_REVISION"]},
-  {"name":"candidate","value":sys.argv[2]},{"name":"prompt-ref","value":"parasol-claims-assistant-system-prompt@"+sys.argv[3]},
+  {"name":"candidate","value":sys.argv[2]},{"name":"prompt-ref","value":"desk-assistant-system-prompt@"+sys.argv[3]},
   {"name":"prompt-file","value":"source/"+sys.argv[4]}]
 print(yaml.safe_dump(d))' "$name" "$1" "$2" "$3" | oc create -f - >/dev/null
   echo "$name started (candidate $1)"

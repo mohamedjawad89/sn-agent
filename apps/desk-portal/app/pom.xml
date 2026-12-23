@@ -22,7 +22,6 @@
     <quarkus.platform.version>3.33.2.1</quarkus.platform.version>
     <skipITs>true</skipITs>
     <surefire-plugin.version>3.5.2</surefire-plugin.version>
-    <jlama.version>0.8.4</jlama.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -132,13 +131,6 @@
     </dependency>
   </dependencies>
   <build>
-    <extensions>
-      <extension>
-        <groupId>kr.motd.maven</groupId>
-        <artifactId>os-maven-plugin</artifactId>
-        <version>1.7.1</version>
-      </extension>
-    </extensions>
     <plugins>
       <plugin>
         <groupId>${quarkus.platform.group-id}</groupId>
@@ -267,71 +259,6 @@
                 <quarkus.profile>ollama</quarkus.profile>
                 <quarkus.test.profile>ollama,test</quarkus.test.profile>
                 <quarkus.test.integration-test-profile>ollama,prod</quarkus.test.integration-test-profile>
-              </systemPropertyVariables>
-            </configuration>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-    <profile>
-      <id>jlama</id>
-      <activation>
-        <property>
-          <name>jlama</name>
-        </property>
-      </activation>
-      <dependencies>
-        <dependency>
-          <groupId>io.quarkiverse.langchain4j</groupId>
-          <artifactId>quarkus-langchain4j-jlama</artifactId>
-        </dependency>
-        <dependency>
-          <groupId>com.github.tjake</groupId>
-          <artifactId>jlama-core</artifactId>
-          <version>${jlama.version}</version>
-        </dependency>
-        <dependency>
-          <groupId>com.github.tjake</groupId>
-          <artifactId>jlama-native</artifactId>
-          <version>${jlama.version}</version>
-          <classifier>${os.detected.classifier}</classifier>
-        </dependency>
-      </dependencies>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>${quarkus.platform.group-id}</groupId>
-            <artifactId>quarkus-maven-plugin</artifactId>
-            <configuration>
-              <jvmArgs>--enable-preview --enable-native-access=ALL-UNNAMED</jvmArgs>
-              <modules>
-                <module>jdk.incubator.vector</module>
-              </modules>
-              <systemProperties>
-                <quarkus.profile>jlama,prod</quarkus.profile>
-              </systemProperties>
-            </configuration>
-          </plugin>
-          <plugin>
-            <artifactId>maven-surefire-plugin</artifactId>
-            <configuration>
-              <argLine>--enable-preview --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector</argLine>
-              <systemPropertyVariables>
-                <quarkus.profile>jlama</quarkus.profile>
-                <quarkus.test.profile>jlama,test</quarkus.test.profile>
-                <os.detected.classifier>${os.detected.classifier}</os.detected.classifier>
-              </systemPropertyVariables>
-            </configuration>
-          </plugin>
-          <plugin>
-            <artifactId>maven-failsafe-plugin</artifactId>
-            <configuration>
-              <argLine>--enable-preview --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector</argLine>
-              <systemPropertyVariables>
-                <quarkus.profile>ollama</quarkus.profile>
-                <quarkus.test.profile>ollama,test</quarkus.test.profile>
-                <quarkus.test.integration-test-profile>ollama,prod</quarkus.test.integration-test-profile>
-                <os.detected.classifier>${os.detected.classifier}</os.detected.classifier>
               </systemPropertyVariables>
             </configuration>
           </plugin>

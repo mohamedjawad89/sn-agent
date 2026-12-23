@@ -10,10 +10,10 @@ resources:
   - networkpolicy.yaml
   - warmup.yaml
 configMapGenerator:
-  - name: nemo-parasol-chat
+  - name: nemo-desk-chat
     behavior: merge
     files: [actions.py]
-  - name: nemo-parasol-tool-results
+  - name: nemo-desk-tool-results
     behavior: merge
     files: [actions.py]
   - name: nemo-itsm-ticket-results

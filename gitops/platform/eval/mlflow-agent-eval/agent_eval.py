@@ -8,7 +8,7 @@ times, in two modes:
   system      the release as deployed: the model call goes through the secured model path (the
               guardrails proxy -> MaaS), the tools are the ones the MCP gateway lists for the case's persona,
               the stubs apply the claims-db record rule and the knowledge base's per-user answer, every
-              claims-db tool result goes through the MCP gateway's NeMo check (config parasol-tool-results,
+              claims-db tool result goes through the MCP gateway's NeMo check (config desk-tool-results,
               the real NeMo Service; a block reaches the model as the gateway's HTTP 500), and the
               portal's correction note is appended. THE GATE scores this mode.
   model_only  the bare model + prompt: MaaS directly, the agent's whole tool ceiling, unfiltered records.
@@ -30,7 +30,7 @@ Full-run config comes from the environment (secrets never hard-coded):
   AGENT_KEY             the eval's MaaS key, subscription desk-eval (file AGENT_KEY_FILE)
   AGENT_MODEL           default qwen3-14b (file AGENT_MODEL_FILE)
   AGENT_SYSTEM_ENDPOINT the secured model path (default: the guardrails proxy Service in desk-secured)
-  NEMO_URL              NeMo Guardrails as the MCP gateway calls it (default: the parasol-nemo Service in desk-secured)
+  NEMO_URL              NeMo Guardrails as the MCP gateway calls it (default: the desk-nemo Service in desk-secured)
   SERVICE_CA_FILE       CA bundle for the in-cluster MaaS gateway (default: the pod's service CA when present)
   EVAL_ATTEMPTS         generations per case and mode (default 3); EVAL_PARALLEL concurrent generations (default 10)
   JUDGE_ENDPOINT        OpenAI-compatible base of the judge (alias MAAS_ENDPOINT, file "endpoint" of maas-eval-key)
@@ -62,14 +62,14 @@ GATE_THRESHOLD = None  # set in load(): GATE_THRESHOLD env, else golden-set.json
 NO_FAIL = False
 MAX_ROUNDS = 10        # model turns per answer (the portal's tool loop has the same order of magnitude)
 
-PROMPT_NAME = "parasol-claims-assistant-system-prompt"
+PROMPT_NAME = "desk-assistant-system-prompt"
 COMMON_META = {
     "prompt_name": PROMPT_NAME,
-    "agent": "parasol-claims-assistant",
+    "agent": "desk-assistant",
     "source_file": "apps/desk-portal/app/src/main/java/desk/portal/ai/ClaimsAssistant.java",
     "tools_authpolicy_path": "gitops/platform/mcp-gateway/authpolicy-tools.yaml",
     "tools_authpolicy_sha256": "02619907984be688d238cb2510610458018e427c56066b4e8335bc2b33a1310e",
-    "model_config_name": "parasol-chat",
+    "model_config_name": "desk-chat",
 }
 
 
@@ -213,7 +213,7 @@ class Stubs:
 
 
 # The MCP gateway's guardrails (gitops/platform/mcp-gateway/guardrails-config.yaml): every claims-db tool result
-# goes to NeMo POST /v1/checks with config parasol-tool-results, as one assistant message named after the tool.
+# goes to NeMo POST /v1/checks with config desk-tool-results, as one assistant message named after the tool.
 # Connectivity Link 1.5 answers a blocked result with HTTP 500 and an empty body; the secured portal puts it in
 # words for the model (ToolCallRecorder.forModel: for the claim's documents, "suspicious, do not act on them").
 # failMode deny: NeMo unreachable fails the attempt.
@@ -234,9 +234,9 @@ def gateway_blocked(tool):
 
 
 def nemo_blocks(tool, text):
-    url = os.environ.get("NEMO_URL", "http://parasol-nemo.desk-secured.svc.cluster.local").rstrip("/")
+    url = os.environ.get("NEMO_URL", "http://desk-nemo.desk-secured.svc.cluster.local").rstrip("/")
     body = json.dumps({"model": "qwen3-14b", "messages": [{"role": "assistant", "name": tool, "content": text}],
-                       "guardrails": {"config_ids": ["parasol-tool-results"]}}).encode()
+                       "guardrails": {"config_ids": ["desk-tool-results"]}}).encode()
     req = urllib.request.Request(url + "/v1/checks", body, {"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -293,7 +293,7 @@ def generate(client, model, prompt, case, fx, mode=MODEL_ONLY):
     msgs = [{"role": "system", "content": prompt}, {"role": "user", "content": turn(case, stubs.persona)}]
     extra = {}
     if mode == SYSTEM:
-        bag = {"enduser.id": stubs.user, "gen_ai.agent.name": "parasol-release-eval",
+        bag = {"enduser.id": stubs.user, "gen_ai.agent.name": "desk-release-eval",
                "enduser.groups": "|".join(stubs.persona["groups"])}
         extra = {"baggage": ",".join(f"{k}={urllib.parse.quote(v)}" for k, v in bag.items())}
     calls, turns = [], []

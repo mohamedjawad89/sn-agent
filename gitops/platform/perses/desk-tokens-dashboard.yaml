@@ -124,7 +124,7 @@ spec:
         spec:
           display:
             name: Tokens by tier and agent (since the portal started)
-            description: 'Cost per team: desk_agent_tokens_total summed by MaaS tier (the subscription whose key the portal used) and agent. Contractors (the portal''s maas.contractor.users, default nina.contractor) spend on parasol-contractor, everyone else on parasol-stage. Per-team quality and cost per turn: MLflow traces tagged team'
+            description: 'Cost per team: desk_agent_tokens_total summed by MaaS tier (the subscription whose key the portal used) and agent. Contractors (the portal''s maas.contractor.users, default nina.contractor) spend on desk-contractor, everyone else on desk-stage. Per-team quality and cost per turn: MLflow traces tagged team'
           plugin:
             kind: Table
             spec:
@@ -149,7 +149,7 @@ spec:
               plugin:
                 kind: PrometheusTimeSeriesQuery
                 spec:
-                  query: sum by (tier, agent) (label_replace(desk_agent_tokens_total{user=~"nina.contractor", agent=~"$agent"}, "tier", "contractor (parasol-contractor)", "", "") or label_replace(desk_agent_tokens_total{user!~"nina.contractor", agent=~"$agent"}, "tier", "staff (parasol-stage)", "", ""))
+                  query: sum by (tier, agent) (label_replace(desk_agent_tokens_total{user=~"nina.contractor", agent=~"$agent"}, "tier", "contractor (desk-contractor)", "", "") or label_replace(desk_agent_tokens_total{user!~"nina.contractor", agent=~"$agent"}, "tier", "staff (desk-stage)", "", ""))
                   seriesNameFormat: ''
       modelCalls:
         kind: Panel

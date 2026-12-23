@@ -1,6 +1,6 @@
 # NeMo config id `itsm-ticket-results`: the MCP gateway checks every sn-incident tool result with it (scenario C,
 # release R3; MCPServerRegistration annotation mcp.kuadrant.io/guardrails-config-ids on sn-incident). Same shape as
-# parasol-tool-results: the result arrives as one assistant message at POST /v1/checks, so these are OUTPUT rails on
+# desk-tool-results: the result arrives as one assistant message at POST /v1/checks, so these are OUTPUT rails on
 # $bot_message; a stop = "blocked", the agent never reads the ticket and the portal adds the flagged-ticket note.
 # The claims config and its judge prompt are unchanged; this one asks the desk question (actions.py ITSM_JUDGE_PROMPT).
 # actions.py (the rules) is added to this ConfigMap by kustomization.yaml.

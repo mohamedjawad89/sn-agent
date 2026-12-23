@@ -28,7 +28,7 @@ import jakarta.inject.Inject;
  * night-shift token is minted by a client whose token carries no groups claim.
  */
 @ApplicationScoped
-@ModelName("parasol-chat")
+@ModelName("desk-chat")
 public class PortalModelAuth implements ModelAuthProvider {
 
     private static final Logger LOG = Logger.getLogger(PortalModelAuth.class);
@@ -40,7 +40,7 @@ public class PortalModelAuth implements ModelAuthProvider {
     Optional<String> contractorKey;
 
     /** The single key used when no tiers are configured (free). */
-    @ConfigProperty(name = "quarkus.langchain4j.openai.parasol-chat.api-key")
+    @ConfigProperty(name = "quarkus.langchain4j.openai.desk-chat.api-key")
     Optional<String> staticKey;
 
     /** Usernames always treated as contractors (fallback when the token has no groups claim). */
