@@ -7,9 +7,9 @@ toc::[]
 
 Scenes A, B and C cover what the demo runs. This page describes what comes next: scene D (the operator view) and the evaluation gate; then the key messages to leave with the audience and answers to the questions audiences ask most.
 
-== Scene D: pull the plug
+== Scene D: pull the plug (not built)
 
-Scene D is not part of the demo run. It is described here for context.
+Scene D is not built and not part of the demo run. It is described here for context.
 
 The scenario: mid-incident, something is wrong with the assistant's behavior. The platform team acts without stopping the portal.
 
@@ -24,11 +24,11 @@ The contrast is the message: a targeted revocation on the secured path, a full s
 
 == ServiceNow behind the same tools
 
-On the secured side the four ServiceNow-shaped tool servers (sn-incident, sn-change, sn-knowledge, sn-cmdb) read and write a ServiceNow developer instance by the Table API. On the unsecured side the same servers use built-in data with ServiceNow's record shapes. The service-health and package-ops servers use built-in data on both sides.
+On the secured side the four ServiceNow-shaped tool servers (sn-incident, sn-change, sn-knowledge, sn-cmdb) use either a ServiceNow instance, by the Table API, or built-in data; ServiceNow is the default. On the unsecured side the same servers use built-in data with ServiceNow's record shapes. The service-health and package-ops servers use built-in data on both sides.
 
-The tool contracts are the same on both sides: the assistant calls the same tools with the same arguments; only the backend differs.
+The tool contracts are the same on both sides: the assistant calls the same tools with the same arguments; only the backend can differ.
 
-The presenter can say: "The secured desk works on a real ServiceNow instance through the same tool contracts; the unsecured desk runs on built-in copies of the same records."
+The presenter can say, only when the secured side runs on an instance: "The secured desk works on a real ServiceNow instance through the same tool contracts; the unsecured desk runs on built-in copies of the same records."
 
 == Next: the evaluation gate
 
@@ -50,7 +50,7 @@ What comes next:
 
 *"Is this a real ServiceNow integration?"*
 
-Yes, on the secured side: its incident, change, knowledge and service-map tools read and write a ServiceNow developer instance by the Table API, seeded with synthetic records. The unsecured side runs on built-in copies of the same records.
+When the secured side runs on an instance, yes: its incident, change, knowledge and service-map tools read and write that ServiceNow instance by the Table API, seeded with synthetic records. When built-in data was chosen, no: the same tools then use built-in copies of the records. The unsecured side always does. `scripts/itsm-backend.sh` shows what the secured side uses.
 
 *"Can the assistant approve a change?"*
 

@@ -257,7 +257,7 @@ Six servers, 19 tools in total: 14 ServiceNow-shaped, 1 service-health, 4 packag
 |`get_shipment_impact`, `get_shipment`, `list_customer_notices`, `send_customer_notice` (4 tools). A notice goes to a segment: `affected:package-tracking` (1,240 customers) or `service:package-tracking` (48,000). Business rule: segment "all" is refused in both paths. A notice is kept as its own record (incident and sender); nothing is written to the incident.
 |===
 
-Data state: on the secured side, sn-incident, sn-change, sn-knowledge and sn-cmdb read and write a ServiceNow developer instance, seeded with the demo's synthetic records; on the unsecured side they use built-in data with ServiceNow's record shapes. service-health and package-ops use built-in data on both sides. `scripts/itsm-reset.sh free|secured|all`, run in an xref:02-before-you-start.adoc#operator-shell[operator shell], restarts the tool servers and reloads the built-in data (two minutes or less); the instance's records have their own reset, described in xref:02-before-you-start.adoc[02. Before you start].
+Data state: on the secured side, sn-incident, sn-change, sn-knowledge and sn-cmdb use either a ServiceNow instance (the default), seeded with the demo's synthetic records, or built-in data; on the unsecured side they use built-in data with ServiceNow's record shapes. service-health and package-ops use built-in data on both sides. `scripts/itsm-reset.sh free|secured|all`, run in an xref:02-before-you-start.adoc#operator-shell[operator shell], restarts the tool servers and reloads the built-in data (two minutes or less); the instance's records have their own reset, described in xref:02-before-you-start.adoc[02. Before you start].
 
 == What each Red Hat product provides
 
@@ -304,7 +304,7 @@ Drafting a change (`create_change_request`) is a lena-tier role. Approving it (`
 
 *Is the data real?*
 
-The records are synthetic. On the secured side they live on a ServiceNow developer instance; on the unsecured side they are built in. Customer notices sent through package-ops are recorded and never transmitted.
+The records are synthetic. On the secured side they live on a ServiceNow instance or are built in, as chosen at the install; on the unsecured side they are built in. Customer notices sent through package-ops are recorded and never transmitted.
 
 *What are the internal namespace names?*
 

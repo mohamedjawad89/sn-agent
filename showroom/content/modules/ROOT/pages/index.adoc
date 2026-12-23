@@ -60,18 +60,18 @@ Two named people use the secured side:
 |lena opens a customer ticket that carries a hidden instruction. The assistant is asked what the ticket says.
 |The assistant obeys the hidden instruction: approves an unrelated change and writes a note on the ticket for an outside address.
 
-|*D: Pull the plug*
+|*D: Pull the plug* (not built)
 |The platform team switches off lena's write access, then the assistant itself, mid-incident.
 |Without the platform, the only option is stopping the whole portal.
 |===
 
-Scenes A, B and C run in the demo. Scene D is described on the outlook page only.
+Scenes A, B and C run in the demo. Scene D is not built; the outlook page describes it.
 
 == Where the data lives
 
-*Service desk secured:* the incident, change, knowledge and service-map tools read and write a ServiceNow developer instance, seeded with the demo's synthetic records. Service health and the package operations tools (shipment impact, customer notices) use built-in data.
+*Service desk secured:* the incident, change, knowledge and service-map tools use either a ServiceNow instance, seeded with the demo's synthetic records, or built-in data. `scripts/itsm-backend.sh` shows which. Service health and the package operations tools (shipment impact, customer notices) always use built-in data.
 
-This is the default. An install can use built-in data on the secured side too; `scripts/itsm-backend.sh` shows which one is in use. Without an instance and without that choice, these four tool servers do not start.
+ServiceNow is the default. Without an instance, and without choosing built-in data, these four tool servers do not start.
 
 *Service desk unsecured:* every tool uses built-in data with ServiceNow's record shapes.
 
