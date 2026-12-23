@@ -21,7 +21,19 @@ case "$*" in
   "get dns cluster "*) echo example.test ;;
   "create token claims-agent -n desk-secured --audience=https://sso.apps.example.test/realms/msg "*) echo Sx-assertion ;;
   "create token "*) echo "stub oc: wrong service account or audience: $*" >&2; exit 1 ;;
-  "get envoyfilter -A -o json") echo '{"items":[]}' ;;
+  "get envoyfilter -A -o json")   # the plaintext filters are always there, a TLS one per file $STATE/ef-<gateway>
+    printf '{"items":['
+    for g in openshift-ingress/maas-default-gateway gateway-system/mcp-gateway; do
+      printf '{"metadata":{"namespace":"%s","name":"kuadrant-auth-%s"},"spec":{"a":"authorino"}},' "${g%/*}" "${g#*/}"
+      [ ! -e "$STATE/ef-${g#*/}" ] || printf '{"metadata":{"namespace":"%s","name":"%s-authn-ssl"},"spec":{"a":"authorino","transport_socket":{}}},' "${g%/*}" "${g#*/}"
+    done
+    # TLS, same namespace, another gateway: must not count as ours
+    echo '{"metadata":{"namespace":"openshift-ingress","name":"other-gateway-authn-ssl"},"spec":{"a":"authorino","transport_socket":{}}}]}' ;;
+  # like the platform: a CHANGED annotation makes it look at the gateway; a filter only if Authorino has TLS at that moment
+  "annotate gateway "*"desk-demo/authorino-tls-nudge="*)
+    n=$(($(cat "$STATE/nudges-$3" 2>/dev/null || echo 0) + 1)); echo $n > "$STATE/nudges-$3"
+    [ ! -e "$STATE/tls" ] || [ -e "$STATE/no-filter-$3" ] || [ "$n" -lt "$(cat "$STATE/filter-after" 2>/dev/null || echo 1)" ] || touch "$STATE/ef-$3" ;;
+  "delete envoyfilter "*) f=${3%-authn-ssl}; rm -f "$STATE/ef-$f"; echo "$3" >> "$STATE/deleted" ;;
   *'"enabled":true'*) touch "$STATE/tls" ;;
   *'"enabled":false'*) rm -f "$STATE/tls"; touch "$STATE/reverted" ;;
 esac
@@ -97,4 +109,18 @@ done
 for m in error200 denied timeout open; do
   fresh; check "passes before, fails after TLS ($m): switched off again, exit 1" eq "$(run "after-$m")" "1 plain reverted yes"
 done
+said() { grep -qF "$1" "$W/out"; }
+filters() { (cd "$STATE" && ls ef-* 2>/dev/null | tr '\n' ' '); }
+fresh; run json > /dev/null; check "both gateways are nudged after TLS is on, and both get a filter" eq "$(filters)" "ef-maas-default-gateway ef-mcp-gateway "
+check "no nudge before TLS is on" bash -c "awk '/\"enabled\":true/{on=1} /tls-nudge/&&!on{bad=1} END{exit bad}' '$STATE/oc.log'"
+fresh; echo 3 > "$STATE/filter-after"; check "a filter that comes late: tried again, exit 0" eq "$(run json) $(cat "$STATE/nudges-maas-default-gateway")" "0 tls kept yes 3"
+check "every nudge changes the annotation" eq "$(grep -o 'maas-default-gateway .*tls-nudge=[^ ]*' "$STATE/oc.log" | sort -u | wc -l | tr -d ' ')" 3
+fresh; touch "$STATE/no-filter-maas-default-gateway"
+check "no filter for the MaaS gateway: exit 1, TLS stays on for the MCP gateway" eq "$(run json)" "1 tls kept yes"
+check "that message names HTTP 500 and the MaaS gateway" said "no TLS filter for the MaaS gateway: MaaS answers HTTP 500"
+fresh; touch "$STATE/tls" "$STATE/ef-mcp-gateway"   # the first cluster after its second run
+check "a second run on a cluster where only the MCP gateway has its filter" eq "$(run json) $(filters)" "0 tls kept yes ef-maas-default-gateway ef-mcp-gateway "
+check "a gateway that has its filter is left alone" bash -c "! [ -e '$STATE/nudges-mcp-gateway' ]"
+fresh; run after-denied > /dev/null; check "switched off again: our two TLS filters are deleted, no other" eq "$(sort "$STATE/deleted" | tr '\n' ' ')$(filters)" "maas-default-gateway-authn-ssl mcp-gateway-authn-ssl "
+check "they are deleted after TLS is off" bash -c "awk '/\"enabled\":false/{off=1} /delete envoyfilter/&&!off{bad=1} END{exit bad}' '$STATE/oc.log'"
 echo "authorino-tls-test: $pass checks passed"

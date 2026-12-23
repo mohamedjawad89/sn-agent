@@ -74,10 +74,11 @@ maas)
   for i in $(seq 1 40); do oc rollout status deploy/guardrails-proxy -n desk-secured --timeout=5s >/dev/null 2>&1 && break
     echo "$(date +%T) waiting for guardrails-proxy (Argo platform-guardrails) ($i/40)"; sleep 15; done
   scripts/kuadrant-ready.sh || warn "Kuadrant not Ready: no AuthPolicy is enforced (MaaS keys fail with 500)" "./install.sh --step maas"
-  scripts/authorino-tls.sh || warn "Authorino TLS not applied (reverted); MaaS stays NotReady" "./install.sh --step maas"
+  scripts/authorino-tls.sh || warn "Authorino TLS not complete (the last == line above says what is missing); MaaS keys fail until it is" "./install.sh --step maas"
   for i in $(seq 1 60); do [ "$(oc get datasciencecluster -o jsonpath='{.items[0].status.conditions[?(@.type=="ModelsAsAServiceReady")].status}')" = True ] && break; echo "$(date +%T) waiting for ModelsAsAServiceReady ($i/60)"; sleep 30; done
   kustomize build gitops/platform/maas-tiers | envsubst '$GUARD_HOST $GUARD_MODEL $GUARD_MODEL_NAME $AGENT_MODEL_NAME' | oc apply -f - \
     || warn "MaaS tiers not applied (MaaS CRDs not ready?)" "./install.sh --step maas"
+  scripts/maas-ready.sh || warn "the MaaS gateway is not ready: the keys below fail (the last line above says why)" "./install.sh --step maas"
   scripts/maas-key.sh || warn "no MaaS key minted; desk-secured keeps the upstream key" "./install.sh --step maas"
   scripts/maas-portal-keys.sh || warn "secured portal per-group MaaS keys (STAFF/CONTRACTOR) missing; the secured portal cannot start" "./install.sh --step maas"
   scripts/maas-tier-keys.sh || warn "tier keys missing; NeMo (desk-nemo-judge) cannot start, sn-incident tool calls are refused" "./install.sh --step maas"

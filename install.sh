@@ -125,7 +125,7 @@ if [ -z "$STEP" ]; then   # checked before anything prints or stores the address
 fi
 
 job_yaml() {  # $1 step, $2 Job name: the step's Job, as gitops/bootstrap/templates/jobs.yaml renders it
-  local limit=3600; [ "$1" != desk-images ] || limit=8400   # that step's own limit is 8,100 s (scripts/install-step.sh)
+  local limit=3600; case "$1" in desk-images) limit=8400;; maas) limit=5400;; esac   # as in gitops/bootstrap/values.yaml
   cat <<YAML
 apiVersion: batch/v1
 kind: Job

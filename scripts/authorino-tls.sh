@@ -3,8 +3,12 @@
 # TLS on Authorino alone breaks every gateway that calls it in plaintext; each Gateway needs the
 # security.opendatahub.io/authorino-tls-bootstrap annotation so the platform creates a TLS EnvoyFilter
 # for it (interim until Connectivity Link supports this natively, CONNLINK-528).
-# apply: annotate both gateways, enable TLS, wait for TLS EnvoyFilters, then test the MCP gateway.
-#        If the MCP gateway does not pass within the deadline, it reverts on its own.
+# The platform looks at a Gateway only when that Gateway changes, and creates the filter only if Authorino has TLS at that
+# moment; it does not watch Authorino. So both Gateways get a changed annotation (a nudge) AFTER TLS is on: without it a
+# quiet gateway keeps calling Authorino in plaintext and answers every request with HTTP 500.
+# apply: annotate both gateways, enable TLS, nudge, wait for the MaaS gateway's TLS EnvoyFilter and a working MCP gateway.
+#        If the MCP gateway does not pass within the deadline, it reverts on its own. If only the MaaS filter is missing,
+#        TLS stays on (the MCP gateway works) and the exit code is 1. scripts/maas-ready.sh tests the MaaS gateway itself.
 # The gateway test needs no MCP server and no user. It passes only when the gateway (a) answers initialize, sent as the
 # desk agent itself, with a real MCP result, and (b) refuses the same call without a token. HTTP 200 alone is no pass:
 # it can carry a JSON-RPC error. A transfer that did not end by itself in time is no pass either, whatever its HTTP code.
@@ -18,6 +22,12 @@ revert() {
   echo "== revert: Authorino listener TLS off"
   oc patch authorino authorino -n $NS --type merge -p '{"spec":{"listener":{"tls":{"enabled":false,"certSecretRef":null}}}}'
   oc rollout status deploy/authorino -n $NS --timeout=180s
+  # the platform keeps its TLS filters when TLS goes off; left in place they would break the gateways the other way round
+  local f
+  for f in $(tls_filters); do
+    case "$f" in openshift-ingress/maas-default-gateway-authn-ssl|gateway-system/mcp-gateway-authn-ssl)
+      oc delete envoyfilter "${f#*/}" -n "${f%/*}" --ignore-not-found;; esac
+  done
 }
 
 envoyfilters() {
@@ -25,6 +35,14 @@ envoyfilters() {
 for e in json.load(sys.stdin)["items"]:
   s=json.dumps(e["spec"])
   if "authorino" in s: print("  %s/%s: %s" % (e["metadata"]["namespace"], e["metadata"]["name"], "tls" if ("transport_socket" in s or "UpstreamTlsContext" in s) else "plaintext"))'
+}
+# <namespace>/<name> of each filter that calls Authorino with TLS. The platform names its own <gateway>-authn-ssl.
+tls_filters() { envoyfilters | sed -n 's/^  \(.*\): tls$/\1/p'; }
+nudge() {  # change an annotation of each gateway that has no TLS filter yet: the platform then looks at it again
+  local g have; have=$(tls_filters)
+  for g in openshift-ingress/maas-default-gateway gateway-system/mcp-gateway; do
+    grep -qx "$g-authn-ssl" <<<"$have" || oc annotate gateway "${g#*/}" -n "${g%/*}" "desk-demo/authorino-tls-nudge=$(date +%s)-$1" --overwrite
+  done
 }
 
 INIT='{"jsonrpc":"2.0","id":4711,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"tls-check","version":"1"}}}'
@@ -78,15 +96,20 @@ oc set env deployment/authorino -n $NS \
   REQUESTS_CA_BUNDLE=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt
 oc rollout status deploy/authorino -n $NS --timeout=180s
 
-echo "== waiting for TLS EnvoyFilters and a working MCP gateway (12 tries, no new one after 5 min)"
+echo "== waiting for the MaaS gateway's TLS EnvoyFilter and a working MCP gateway (12 tries, no new one after 5 min)"
 start=$SECONDS
 for i in $(seq 1 12); do
-  echo "$(date +%T) try $i"; envoyfilters
-  if gateway_ok; then echo "== MCP gateway OK with Authorino TLS"; break; fi
-  [ "$i" = 12 ] || [ $((SECONDS - start)) -ge 285 ] && { echo "== MCP gateway still failing"; revert; exit 1; }
+  nudge "$i"; echo "$(date +%T) try $i"; envoyfilters
+  mcp=no maas=no
+  gateway_ok && mcp=yes
+  tls_filters | grep -qx 'openshift-ingress/maas-default-gateway-authn-ssl' && maas=yes
+  [ "$mcp$maas" = yesyes ] && { echo "== MCP gateway OK with Authorino TLS; the MaaS gateway has its TLS filter"; break; }
+  if [ "$i" = 12 ] || [ $((SECONDS - start)) -ge 285 ]; then
+    [ "$mcp" = yes ] || { echo "== MCP gateway still failing"; revert; exit 1; }
+    echo "== MCP gateway OK, but the platform created no TLS filter for the MaaS gateway: MaaS answers HTTP 500. TLS stays on"; exit 1
+  fi
   sleep 15
 done
 
-echo "== MaaS readiness"
+echo "== restart maas-api (scripts/maas-ready.sh waits for it)"
 oc rollout restart deploy/maas-api -n redhat-ai-gateway-infra 2>/dev/null || echo "  (maas-api deployment not present yet)"
-oc get datasciencecluster default-dsc -o jsonpath='{.status.conditions[?(@.type=="ModelsAsAServiceReady")].status}: {.status.conditions[?(@.type=="ModelsAsAServiceReady")].message}{"\n"}'
