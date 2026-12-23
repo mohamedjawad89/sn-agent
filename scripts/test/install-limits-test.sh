@@ -54,7 +54,7 @@ case "$*" in
 esac
 STUB
 chmod +x "$W/bin/oc"; printf '#!/bin/sh\nexit 0\n' > "$W/bin/sleep"; chmod +x "$W/bin/sleep"
-cp scripts/install-step.sh scripts/showroom-framing.sh "$W/tree/scripts/"; cp install.sh "$W/tree/"
+cp scripts/install-step.sh scripts/showroom-framing.sh scripts/repo-source.sh "$W/tree/scripts/"; cp install.sh "$W/tree/"
 cp gitops/platform/mcp-catalog/gen-ai-mcp-servers.yaml "$W/tree/gitops/platform/mcp-catalog/"
 for s in seed-demo console-plugins; do printf '#!/bin/sh\nexit 0\n' > "$W/tree/scripts/$s.sh"; chmod +x "$W/tree/scripts/$s.sh"; done
 run() {   # run <name> <script> <argument, or -> [NAME=value ...]: a fresh environment, stopped after 20 s; out and rc

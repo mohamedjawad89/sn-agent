@@ -62,6 +62,11 @@ done
 # The repository the cluster follows and builds: never another one than this setting or this clone's origin.
 REPO_URL="${REPO_URL:-$(git remote get-url origin 2>/dev/null || true)}"
 [ -n "$REPO_URL" ] || [ -n "$STEP" ] || { echo "install.sh: set REPO_URL in install.env: this folder is no clone with an origin (a ZIP download?)" >&2; exit 1; }
+REPO_REVISION="${REPO_REVISION:-main}"
+if [ -z "$STEP" ]; then   # checked before anything prints or stores the address; a step uses the stored settings
+  . scripts/repo-source.sh
+  repo_source || { echo "install.sh: set REPO_URL (and REPO_REVISION) in install.env" >&2; exit 1; }
+fi
 
 job_yaml() {  # $1 step, $2 Job name: the step's Job, as gitops/bootstrap/templates/jobs.yaml renders it
   local limit=3600; [ "$1" != desk-images ] || limit=8400   # that step's own limit is 8,100 s (scripts/install-step.sh)
@@ -151,7 +156,6 @@ export AGENT_MODEL="${AGENT_MODEL:-qwen3-14b}" GUARD_MODEL="${GUARD_MODEL:-grani
 export JUDGE_MODEL="${JUDGE_MODEL:-gpt-oss-120b}"
 dns_name() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | cut -c1-63 | sed -E 's/^-+|-+$//g'; }
 AGENT_MODEL_NAME="$(dns_name "$AGENT_MODEL")" GUARD_MODEL_NAME="$(dns_name "$GUARD_MODEL")" JUDGE_MODEL_NAME="$(dns_name "$JUDGE_MODEL")"
-REPO_REVISION="${REPO_REVISION:-main}"
 CLUSTER_DOMAIN="$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')"
 host() { echo "$1" | sed -E 's#https?://([^/:]+).*#\1#'; }
 port() { local p; p="$(echo "$1" | sed -nE 's#https?://[^/:]+:([0-9]+).*#\1#p')"; echo "${p:-443}"; }

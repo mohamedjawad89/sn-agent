@@ -20,7 +20,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$GIT_URL" ] || { echo "no --git-url and no origin remote" >&2; exit 2; }
-case "$GIT_URL" in https://*) ;; *) echo "git-url must be an https URL the cluster can clone: $GIT_URL" >&2; exit 2;; esac
+REPO_URL="$GIT_URL" REPO_REVISION="$REV"
+. scripts/repo-source.sh; repo_source || exit 2   # no user or password in the address; the message does not print it
 oc get pipeline parasol-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)" >&2; exit 1; }
 
 NAME="desk-portal-release-$(date -u +%Y%m%d-%H%M%S)"

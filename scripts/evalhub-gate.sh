@@ -2,8 +2,8 @@
 # The release gate as a TrustyAI EvalHub provider: parasol-agent-gate, benchmark golden-set (adapter
 # gitops/platform/eval/mlflow-agent-eval/evalhub_adapter.py). Applies gitops/platform/eval/evalhub-gate.yaml
 # (image build, the gate's ServiceAccount, the pipeline's access), builds the adapter image from
-# REPO_URL at REPO_REVISION (scripts/repo-source.sh) when the ImageStream has none or it came from another
-# repository or branch (BUILD=1 rebuilds), and registers or updates the provider in the tenant
+# REPO_URL at REPO_REVISION (scripts/repo-source.sh) unless a completed build of exactly these made the image that
+# is there (scripts/gate-image.sh; BUILD=1 rebuilds anyway), and registers or updates the provider in the tenant
 # parasol-eval (REST, idempotent by name). The Tekton task agent-eval-evalhub submits jobs to it.
 # Needs: EvalHub parasol-evalhub Ready (scripts/evalhub-run.sh). ~6 min with a build, seconds without.
 # Revert: delete the provider (DELETE /api/v1/evaluations/providers/<id>), oc delete -f gitops/platform/eval/evalhub-gate.yaml
@@ -12,10 +12,13 @@ NS=parasol-eval NAME=parasol-agent-gate
 cd "$(dirname "$0")/.."
 
 . scripts/repo-source.sh; repo_source || exit 1
-was="$(oc get bc "$NAME" -n "$NS" --ignore-not-found -o jsonpath='{.spec.source.git.uri} {.spec.source.git.ref}')"
-[ -z "$was" ] || [ "$was" = "$REPO_URL $REPO_REVISION" ] || { echo "the gate image came from $was: building it from $REPO_URL $REPO_REVISION"; BUILD=1; }
+. scripts/gate-image.sh
+unreadable() { echo "cannot read the gate image or its builds in $NS: nothing registered; run this again" >&2; exit 1; }
 envsubst '$REPO_URL $REPO_REVISION' < gitops/platform/eval/evalhub-gate.yaml | oc apply -f - >/dev/null
-if [ "${BUILD:-}" = 1 ] || ! oc get istag "$NAME:latest" -n "$NS" >/dev/null 2>&1; then
+rc=0; gate_image_proof || rc=$?
+[ "$rc" -le 1 ] || unreadable
+if [ "${BUILD:-}" = 1 ] || [ "$rc" = 1 ]; then
+  [ "$rc" = 0 ] || echo "no completed build of $REPO_URL $REPO_REVISION made the gate image that is there now, or there is none"
   B=$(oc start-build "$NAME" -n "$NS" -o name)
   echo "building $B (4-10 min)"
   for i in $(seq 1 45); do
@@ -25,6 +28,9 @@ if [ "${BUILD:-}" = 1 ] || ! oc get istag "$NAME:latest" -n "$NS" >/dev/null 2>&
     sleep 20
   done
   [ "$P" = Complete ] || { echo "build $B not complete after 15 min"; exit 1; }
+  rc=0; gate_image_proof || rc=$?
+  [ "$rc" -le 1 ] || unreadable
+  [ "$rc" = 0 ] || { echo "build $B is complete, but $NAME:latest is not its image: nothing registered" >&2; exit 1; }
 fi
 
 oc port-forward -n "$NS" svc/parasol-evalhub 18444:8443 >/dev/null 2>&1 & PF=$!
