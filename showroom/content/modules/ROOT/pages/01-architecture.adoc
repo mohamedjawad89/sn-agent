@@ -36,7 +36,7 @@ The Identity tab opens the Keycloak admin console of realm `msg`, the desk's rea
 The OpenShift Console tab opens at `{console_url}`.
 The Argo CD tab opens at `{argocd_url}`.
 
-// DIAGRAM PLACEHOLDER: draft by NOVA (hive projects/ai-hackathon/diagrams/1-components.md, 10 Dec 2026). Replace with the final architecture diagram when it arrives.
+// DIAGRAM PLACEHOLDER: a draft. Replace with the final architecture diagram when it arrives.
 .Components of the MSG Service Desk
 ++++
 <div class="imageblock"><div class="content"><pre class="mermaid">
@@ -109,7 +109,7 @@ On every call the portal exchanges the person's Keycloak token for one that carr
 
 Every agent turn is recorded in MLflow: the conversation, the tool calls and their results.
 
-// DIAGRAM PLACEHOLDER: draft by NOVA (hive projects/ai-hackathon/diagrams/2-request-path.md, 10 Dec 2026). Replace with the final architecture diagram when it arrives.
+// DIAGRAM PLACEHOLDER: a draft. Replace with the final architecture diagram when it arrives.
 .One request, unsecured and secured
 ++++
 <div class="imageblock"><div class="content"><pre class="mermaid">
