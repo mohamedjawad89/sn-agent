@@ -211,8 +211,9 @@ after a code change (live reload is off in mock mode). Another port: `PORT=8010 
 
 - **The unsecured side is weak on purpose:** one shared identity, no role checks, no audit and no limit on model use. Use
   model keys made for this demo, with a spending limit at the provider, and delete them afterwards.
-- **Use a disposable cluster, never a shared or production one.** The installer and Argo CD keep cluster-admin rights, so
-  whoever can push to the branch the cluster follows controls the cluster. Protect that branch.
+- **Use a disposable cluster, never a shared or production one.** Argo CD keeps cluster-admin rights, so whoever
+  can push to the branch the cluster follows controls the cluster. Protect that branch. The installer has the same rights
+  until you take them away, see [After the install](#after-the-install).
 - **With `FRAME_CONSOLES=1` the install changes browser security headers for every application on the cluster.** It is off
   by default. Without it, the guide's tabs Identity, OpenShift Console and Argo CD stay blank: open those consoles in browser
   tabs of their own, and sign in to the secured portal once in a browser tab. To undo it:
@@ -239,6 +240,27 @@ cp install.env.example install.env      # git-ignored: it holds your model keys
 `install.sh` stores the keys in a Secret (never in Git) and creates the Argo CD application that installs the
 rest. Re-running it is safe; `./install.sh --step <name>` re-runs one step. The settings are explained in
 `install.env.example`.
+
+### After the install
+
+The installer's account keeps cluster-admin rights. When the install has finished, take them away:
+
+```bash
+oc delete clusterrolebinding parasol-installer
+```
+
+To re-run one step later (`./install.sh --step <name>`), give them back first, and delete them again afterwards:
+
+```bash
+oc create clusterrolebinding parasol-installer --clusterrole=cluster-admin --serviceaccount=parasol-install:installer
+```
+
+A full `./install.sh` puts them back by itself, so delete them again after it. Argo CD keeps its own cluster-admin rights.
+
+The Argo CD project `parasol` accepts only the repository in `REPO_URL`. A cluster that is already installed gets this limit,
+and a changed `REPO_URL`, only with a full `./install.sh`.
+
+### Builds, access and later changes
 
 The step `desk-images` builds the six tool servers near the end of the install and rolls them out. If a build fails or a
 server is not ready, the install still finishes and prints a warning with the command to run again. After a change to

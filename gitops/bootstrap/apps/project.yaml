@@ -5,7 +5,7 @@ metadata:
   namespace: openshift-gitops
 spec:
   description: AI Agents from localhost to production (Parasol Insurance demo)
-  sourceRepos: ["*"]
+  sourceRepos: ["${REPO_URL}"]   # only the repository of this install
   destinations:
     - {namespace: "*", server: https://kubernetes.default.svc}
   clusterResourceWhitelist:
