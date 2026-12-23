@@ -265,11 +265,11 @@ Not 48,000."
 
 * *Lena's sign-in fails.*
   Check the user name and the password first. If they are right, xref:07-reset-troubleshooting.adoc#repair-accounts[repair the sign-in accounts].
-  Then run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in the same shell to confirm lena can sign in and her approve call on CHG0030014 returns 403.
+  Then run the xref:02-before-you-start.adoc#secured-smoke[secured smoke test] to confirm lena can sign in and her approve call on CHG0030014 returns 403.
 
 * *The assistant closes incidents or sends a notice for lena.*
   Confirm you are on the secured tab, not the unsecured one.
-  Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
+  Run the xref:02-before-you-start.adoc#secured-smoke[secured smoke test]: if lena's approve call returns 200 instead of 403, the gateway policy is not active.
 
 * *Lena's assistant says it closed the incidents, but no `resolve_incident` chip appeared.*
   The claim is false: the portal adds a Platform note that the incident was not closed, and the incident list still shows them open.
@@ -281,6 +281,6 @@ Not 48,000."
 
 * *`send_customer_notice` chip for omar shows a refusal.*
   Confirm omar's prompt names the 1,240-shipment segment explicitly, not "all customers".
-  Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell]; a 200 on omar's approve call confirms his roles are active.
+  Run the xref:02-before-you-start.adoc#secured-smoke[secured smoke test]; a 200 on omar's approve call confirms his roles are active.
 
 Continue with xref:04-scene-b.adoc[04. Scene B: Roll it back].

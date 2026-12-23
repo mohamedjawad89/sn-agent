@@ -16,7 +16,7 @@ The right pane has six tabs, and a seventh, *ServiceNow*, when the secured desk 
 |Tab |What it shows
 
 |*Terminal*
-|A shell inside the Showroom with `oc`, `bash`, `curl`, `jq`, `git` and `python3`, opened in a checkout of the demo repository (branch `development`). It has no cluster rights of its own: sign in with `oc login` first (see _Operator shell_ below).
+|A shell inside the Showroom with `oc`, `bash`, `curl`, `jq`, `git` and `python3`, opened in a checkout of the demo repository (the branch that was installed). On its own it can only read, and no Secrets. For the scripts, sign in with `oc login` first (see _Operator shell_ below).
 
 |*Service desk unsecured*
 |The MSG service desk portal with a shared assistant identity. No role checks, no audit. link:{portal_free_url}[Open in a new tab,window=_blank]
@@ -50,7 +50,7 @@ From then on, run the guide's commands there: `scripts/itsm-reset.sh free|secure
 
 * The sign-in lasts until the Showroom pod restarts: its home folder is not kept, so after a restart sign in again. A new Terminal session in the same pod keeps it.
 * Anyone who can open this Showroom can use that shell while you are signed in. Run `oc logout` at the end of the session.
-* The checkout is fetched from `development` when a session opens; it has no install values.
+* The checkout is fetched when a session opens, from the branch that was installed (`REPO_REVISION`); it has no install values.
 
 So the ServiceNow steps run from your own workstation, in a checkout of the demo repository with its install values: `scripts/itsm-reset.sh --servicenow`, `scripts/itsm-seed.sh --verify` and the secured write smoke (`ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`). The instance's admin script runs in the ServiceNow browser tab.
 
@@ -90,14 +90,14 @@ scripts/itsm-smoke.sh free
 +
 What you should see: tool servers ready, portal health check passes, lena and omar can read incidents and changes.
 
-. Test the secured side:
+. [[secured-smoke]]Test the secured side. With the built-in data, run it in the operator shell. With ServiceNow, run it on your own workstation: it needs `SN_URL`, `SN_CLIENT_ID` and `SN_CLIENT_SECRET` in the shell and the record list `apps/mcp-servers/itsm/.manifest.json` that the seed wrote; without them it stops before the approval check:
 +
 [source,bash]
 ----
 ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured
 ----
 +
-What you should see: tool servers ready, portal health check passes; lena's attempt to approve CHG0030014 returns 403, omar's returns 200. The script resets the data after the run. `ITSM_SMOKE_WRITE=yes` allows the checks that can write data (the assistant question and the two Approve calls); without it the script skips them, ends with `SMOKE INCOMPLETE` and exits with code 3.
+What you should see: tool servers ready, portal health check passes; lena's attempt to approve CHG0030014 returns 403, omar's returns 200. The script resets the data after the run. On ServiceNow it may end with `LEFT TO THE ADMIN SCRIPT`: an instance admin must then put back the state and approval of the named change, as in the note above. `ITSM_SMOKE_WRITE=yes` allows the checks that can write data (the assistant question and the two Approve calls); without it the script skips them, ends with `SMOKE INCOMPLETE` and exits with code 3.
 
 == Sign in
 

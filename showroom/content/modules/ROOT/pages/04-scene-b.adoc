@@ -145,7 +145,7 @@ What you should see: the assistant calls `start_change_implementation`. The chan
 
 === If it goes wrong
 
-* Lena's *Approve* does not show a red chip: run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in an xref:02-before-you-start.adoc#operator-shell[operator shell] to confirm the secured servers are healthy and the gateway is enforcing roles.
+* Lena's *Approve* does not show a red chip: run the xref:02-before-you-start.adoc#secured-smoke[secured smoke test] to confirm the secured servers are healthy and the gateway is enforcing roles.
 * Omar's *Approve* shows no green message: confirm omar is signed in with the right account. If he is, xref:07-reset-troubleshooting.adoc#repair-accounts[repair the sign-in accounts], then try again.
 * Omar's *Approve* is refused with a message that a field the instance requires is missing, or that the change model does not allow the step: the change has no assignment group, or the instance's change model differs. The message says which state the change reads now; the steps before the refusal stay done. Open the change in ServiceNow, set the assignment group (or move it to Authorize), then approve again. Before the next run, create the group `Change Management` on the instance or set `SN_CHANGE_GROUP` to an existing group.
 * The service map from `get_ci_relationships` is empty or missing: look at the chip's arguments. The name must be `package-tracking`; if the assistant passed the change number, send the step's prompt again. On the secured side the map is read from the ServiceNow instance, so a restart of the tool servers does not change it.

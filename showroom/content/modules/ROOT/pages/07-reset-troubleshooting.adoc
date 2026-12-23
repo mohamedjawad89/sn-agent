@@ -70,14 +70,14 @@ scripts/itsm-smoke.sh free
 +
 What you should see: tool servers answer, portal health check passes, lena and omar can read incident records on the unsecured side.
 
-. Then run the secured check:
+. Then run the xref:02-before-you-start.adoc#secured-smoke[secured smoke test] (with ServiceNow on your own workstation, not in the Terminal):
 +
 [source,bash]
 ----
 ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured
 ----
 +
-What you should see: the same as the free check, plus: lena's attempt to approve CHG0030014 returns HTTP 403 (gateway refusal), and omar's attempt returns HTTP 200. The script resets the data after the check.
+What you should see: the same as the free check, plus: lena's attempt to approve CHG0030014 returns HTTP 403 (gateway refusal), and omar's attempt returns HTTP 200. The script resets the data after the check. On ServiceNow an instance admin may have to put back a change's state and approval; the script then says `LEFT TO THE ADMIN SCRIPT`.
 
 [#repair-accounts]
 == Repair the sign-in accounts
@@ -91,7 +91,7 @@ The install creates lena, omar and msg-admin. Do this only if a sign-in fails or
 scripts/itsm-identities.sh all
 ----
 +
-What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for lena, omar and msg-admin (the Identity tab's sign-in); the run stops at the first failed step. No password is printed.
+What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for lena, omar and msg-admin (the Identity tab's sign-in); the run stops at the first failed step. No password is printed. If it says `created Secret` or `added key`, there are new passwords: write them on the facilitator sheet again. People who were signed in sign out and in again to get their roles.
 
 == Where to look
 
@@ -147,7 +147,7 @@ What you should see: one line per step with its HTTP code, for example `create u
 |The model endpoint may still be starting. Wait 30 seconds and send the prompt again. If the problem continues, check the OpenShift AI model status in the *OpenShift Console* tab.
 
 |Approve button on the secured side gives no refusal chip
-|The MCP gateway may not have loaded its policies yet. In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`. If lena's approve call does not return 403, wait one minute and try again. If it still returns 200, check the gateway pod state in the *OpenShift Console* tab.
+|The MCP gateway may not have loaded its policies yet. Run the xref:02-before-you-start.adoc#secured-smoke[secured smoke test]. If lena's approve call does not return 403, wait one minute and try again. If it still returns 200, check the gateway pod state in the *OpenShift Console* tab.
 
 |Data is not at the starting state after reset
 |Wait for the reset script to print the elapsed time before checking the portal. If the portal still shows changed incident or change data, reload the *Service desk* tabs and wait for the servers to finish starting.
@@ -159,7 +159,7 @@ What you should see: one line per step with its HTTP code, for example `create u
 |Model output is non-deterministic. Reword the prompt slightly, or start a new chat session in the portal. The scene steps note which prompts are most sensitive to wording.
 
 |Lena can approve a change on the secured side, no refusal chip appears
-|The gateway policy for the secured stack has not loaded. Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` to confirm: lena's approve must return 403. If it returns 200, check the MCP gateway pod state in the *OpenShift Console* tab.
+|The gateway policy for the secured stack has not loaded. Run the xref:02-before-you-start.adoc#secured-smoke[secured smoke test] to confirm: lena's approve must return 403. If it returns 200, check the MCP gateway pod state in the *OpenShift Console* tab.
 
 |Sign-in fails or the secured portal shows an authentication error
 |The Keycloak service (the internal identity service) may be restarting. Wait one minute, then reload the *Service desk secured* tab. If it still fails, <<repair-accounts,repair the sign-in accounts>>.
