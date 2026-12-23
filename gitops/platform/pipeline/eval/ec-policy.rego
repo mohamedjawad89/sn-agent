@@ -1,4 +1,4 @@
-# Conforma policy for Parasol images (task verify-conforma), used by the portal release and the vendor onboarding.
+# Conforma policy for the portal image (task verify-conforma), used by the portal release. Tests: opa test gitops/platform/pipeline/eval
 # Conforma's built-in checks come first: the image signature and the attestation signatures verify against Tekton
 # Chains' keyless identity (Trusted Artifact Signer certificate + Rekor), and the attestations are well formed.
 # These rules add the release requirements. Conforma evaluates rules in single-name packages only.
@@ -21,28 +21,35 @@ deny contains result if {
 }
 
 # METADATA
-# title: Built by the expected Parasol pipeline
+# title: The image is the portal
+# description: This policy covers the portal image only. Any other image is refused, whoever built and signed it.
+# custom:
+#   short_name: image_is_the_portal
+#   failure_msg: This policy covers the portal image only
+deny contains result if {
+	not contains(input.image.ref, "/parasol-portal@")
+	result := {
+		"code": "parasol.image_is_the_portal",
+		"msg": "This policy covers the portal image only",
+	}
+}
+
+# METADATA
+# title: Built by the expected pipeline
 # description: >-
-#   A SLSA provenance attestation from Tekton Chains states that the expected pipeline task built this image: the
-#   portal by build-container of parasol-portal-secure-build, an onboarded vendor tool by build-onboarded-image of
-#   parasol-tool-onboarding. (Chains attests the TaskRun when it finishes; the PipelineRun's own provenance only
-#   exists after the whole run, so after this check.)
+#   A SLSA provenance attestation from Tekton Chains states that task build-container of parasol-portal-secure-build
+#   built this image. (Chains attests the TaskRun when it finishes; the PipelineRun's own provenance only exists after
+#   the whole run, so after this check.)
 # custom:
 #   short_name: built_by_expected_pipeline
-#   failure_msg: No Tekton Chains provenance from the expected Parasol pipeline
+#   failure_msg: No Tekton Chains provenance from the expected pipeline
 deny contains result if {
 	not built_by_expected_pipeline
 	result := {
 		"code": "parasol.built_by_expected_pipeline",
-		"msg": sprintf("No Tekton Chains provenance from %s (task %s)", expected_builder),
+		"msg": "No Tekton Chains provenance from parasol-portal-secure-build (task build-container)",
 	}
 }
-
-expected_builder := ["parasol-portal-secure-build", "build-container"] if {
-	contains(input.image.ref, "/parasol-portal@")
-} else := ["parasol-tool-onboarding", "build-onboarded-image"] if {
-	contains(input.image.ref, "/currency-converter@")
-} else := ["none", "none"]
 
 built_by_expected_pipeline if {
 	some att in input.attestations
@@ -50,6 +57,6 @@ built_by_expected_pipeline if {
 	p := att.statement.predicate
 	p.builder.id == "https://tekton.dev/chains/v2"
 	p.buildType == "tekton.dev/v1/TaskRun"
-	p.invocation.environment.labels["tekton.dev/pipeline"] == expected_builder[0]
-	p.invocation.environment.labels["tekton.dev/pipelineTask"] == expected_builder[1]
+	p.invocation.environment.labels["tekton.dev/pipeline"] == "parasol-portal-secure-build"
+	p.invocation.environment.labels["tekton.dev/pipelineTask"] == "build-container"
 }
