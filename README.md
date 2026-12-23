@@ -207,6 +207,18 @@ http://localhost:8006/?as=omar (Omar). Add `&mode=secured` to see the secured re
 back. Open the assistant with the launcher in the bottom-right corner or Ctrl/Cmd+K. Stop with Ctrl+C; restart
 after a code change (live reload is off in mock mode). Another port: `PORT=8010 npm run start:mock`.
 
+## Before you install: what this demo does not protect
+
+- **The unsecured side is weak on purpose:** one shared identity, no role checks, no audit and no limit on model use. Use
+  model keys made for this demo, with a spending limit at the provider, and delete them afterwards.
+- **Use a disposable cluster, never a shared or production one.** The installer and Argo CD keep cluster-admin rights, so
+  whoever can push to the branch the cluster follows controls the cluster. Protect that branch.
+- **The install changes browser security headers for every application on the cluster.** To undo this:
+  `scripts/showroom-framing.sh --revert`.
+- **The portal does not check TLS certificates, on the unsecured and on the secured side.**
+- **Everyone who can open the guide shares its Terminal,** and with it the sign-in of the presenter. Run `oc logout` in the
+  Terminal after each session.
+
 ## Install on OpenShift
 
 You need an OpenShift cluster with cluster-admin rights, the `oc` CLI logged in, and OpenAI-compatible model
