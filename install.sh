@@ -10,21 +10,56 @@
 #                                demo release desk-images status
 #   ./install.sh --apps          after a commit that changes gitops/bootstrap/apps: re-render only the demo's
 #                                Applications from the root Application (no step runs; promoted image pins are kept)
+#   ./install.sh --servicenow    write only the ServiceNow values to Secret itsm-servicenow: no step runs, no other Secret
+#                                changes; exit 0 only if it was written
 # Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The three keys go to the
 # Secret install-secrets in namespace parasol-install, never to Git; everything else is a value of the root Application.
-# The ServiceNow values, when set, go from here straight to Secret itsm-servicenow (a full run and --step secrets):
+# The ServiceNow values, when set, go from here straight to Secret itsm-servicenow (a full run, --step secrets, --servicenow):
 # they reach no step Job and no other Secret.
 { set +x; } 2>/dev/null   # never trace: install.env holds credentials (bash -x install.sh traces nothing past here)
 set -euo pipefail
 cd "$(dirname "$0")"
 NS=parasol-install GNS=openshift-gitops
-STEP=""; [ "${1:-}" = --step ] && STEP="${2:?usage: $0 [--step <name>]}"
+STEP=""; [ "${1:-}" = --step ] && STEP="${2:?usage: $0 [--step <name>|--apps|--servicenow]}"
 ENVF="${INSTALL_ENV:-install.env}"
 case "$ENVF" in /*|./*) ;; *) ENVF="./$ENVF";; esac
 if [ -f "$ENVF" ]; then set -a; . "$ENVF"; set +a; echo "settings read from $ENVF"; fi
 
 command -v oc >/dev/null || { echo "install.sh: oc is required" >&2; exit 1; }
 [ "$(oc auth can-i '*' '*' --all-namespaces 2>/dev/null)" = yes ] || { echo "install.sh: log in with oc as a cluster admin" >&2; exit 1; }
+# The desk's ServiceNow instance: Secret itsm-servicenow in itsm-secured, read by its four ServiceNow servers. All four
+# values, or none (not set, or still the example's placeholder): none leaves the Secret as it is (made by hand, or
+# absent). The values reach oc only as a manifest on standard input, never as command arguments, and oc's own output
+# is not shown (it could echo the object). Server-side apply with a field manager of its own and without forcing: the
+# install owns only these four keys, keys added by hand (SN_SCOPE) stay, and a key another manager set to a different
+# value is a conflict: the Secret is then left unchanged and a WARN says so. Returns 0 only when the Secret was written.
+servicenow_secret() {
+  local v set="" unset=""
+  for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do
+    case "${!v:-}" in ""|*"<"*">"*) unset="$unset $v";; *) set="$set $v";; esac
+  done
+  if [ -z "$set" ]; then echo "Secret itsm-servicenow: skipped (no ServiceNow values in install.env)"; return 1; fi
+  if [ -n "$unset" ]; then
+    echo "WARN: Secret itsm-servicenow not written: install.env sets$set but not$unset (fill in all four, then ./install.sh --servicenow)"
+    return 1
+  fi
+  oc get ns itsm-secured >/dev/null 2>&1 || oc create ns itsm-secured >/dev/null 2>&1 || true
+  local err rc=1
+  if err=$( { printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: itsm-servicenow, namespace: itsm-secured}\ntype: Opaque\ndata:\n'
+              for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do   # printf is a builtin: base64 reads the value on stdin
+                printf '  %s: %s\n' "$v" "$(printf '%s' "${!v}" | base64 | tr -d '\n')"
+              done; } | oc apply --server-side --field-manager=parasol-install-servicenow -f - 2>&1 >/dev/null ); then
+    echo "Secret itsm-servicenow: written from install.env (the servers read it at their next start)"; rc=0
+  elif printf '%s' "$err" | grep -qi conflict; then
+    echo "WARN: Secret itsm-servicenow left unchanged: it already holds other values for keys of install.env, set by hand or another tool." \
+         "Keep it, or delete it (oc delete secret itsm-servicenow -n itsm-secured), then ./install.sh --servicenow"
+  else
+    echo "WARN: Secret itsm-servicenow not written (oc apply failed; check oc whoami, then ./install.sh --servicenow)"
+  fi
+  err=""; return $rc
+}
+if [ "${1:-}" = --servicenow ]; then rc=0; servicenow_secret || rc=$?; exit $rc; fi
+
 if [ "${1:-}" = --apps ]; then
   # The root Application has no automated sync (a full sync runs every step), so a change to an Application under
   # gitops/bootstrap/apps reaches the cluster only through a sync of the root. This one syncs just the Applications
@@ -103,38 +138,7 @@ spec:
 YAML
 }
 
-# The desk's ServiceNow instance: Secret itsm-servicenow in itsm-secured, read by its four ServiceNow servers. All four
-# values, or none (not set, or still the example's placeholder): none leaves the Secret as it is (made by hand, or
-# absent). The values reach oc only as a manifest on standard input, never as command arguments, and oc's own output
-# is not shown (it could echo the object). Server-side apply with a field manager of its own and without forcing: the
-# install owns only these four keys, keys added by hand (SN_SCOPE) stay, and a key another manager set to a different
-# value is a conflict: the Secret is then left unchanged and a WARN says so.
-servicenow_secret() {
-  local v set="" unset=""
-  for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do
-    case "${!v:-}" in ""|*"<"*">"*) unset="$unset $v";; *) set="$set $v";; esac
-  done
-  if [ -z "$set" ]; then echo "Secret itsm-servicenow: skipped (no ServiceNow values in install.env)"; return 0; fi
-  if [ -n "$unset" ]; then
-    echo "WARN: Secret itsm-servicenow not written: install.env sets$set but not$unset (fill in all four, then ./install.sh --step secrets)"
-    return 0
-  fi
-  oc get ns itsm-secured >/dev/null 2>&1 || oc create ns itsm-secured >/dev/null 2>&1 || true
-  local err
-  if err=$( { printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: itsm-servicenow, namespace: itsm-secured}\ntype: Opaque\ndata:\n'
-              for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do   # printf is a builtin: base64 reads the value on stdin
-                printf '  %s: %s\n' "$v" "$(printf '%s' "${!v}" | base64 | tr -d '\n')"
-              done; } | oc apply --server-side --field-manager=parasol-install-servicenow -f - 2>&1 >/dev/null ); then
-    echo "Secret itsm-servicenow: written from install.env (the servers read it at their next start)"
-  elif printf '%s' "$err" | grep -qi conflict; then
-    echo "WARN: Secret itsm-servicenow left unchanged: it already holds other values for keys of install.env, set by hand or another tool." \
-         "Keep it, or delete it (oc delete secret itsm-servicenow -n itsm-secured), then ./install.sh --step secrets"
-  else
-    echo "WARN: Secret itsm-servicenow not written (oc apply failed; check oc whoami, then ./install.sh --step secrets)"
-  fi
-  err=""
-}
-case "$STEP" in ""|secrets) servicenow_secret;; esac
+case "$STEP" in ""|secrets) servicenow_secret || true;; esac   # the lines above say what to do; the install goes on
 
 if [ -n "$STEP" ]; then   # one step, as a Job of its own; the settings are those of the last install.sh run
   oc get cm install-values -n $NS >/dev/null 2>&1 || { echo "install.sh: run ./install.sh first" >&2; exit 1; }

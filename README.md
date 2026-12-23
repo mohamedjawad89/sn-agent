@@ -26,8 +26,8 @@ Two people appear throughout: **Lena Brandt**, a service-desk agent, and **Omar 
   instance included. Choosing built-in data is one committed line in your fork: see
   [Choose the data of the secured side](#choose-the-data-of-the-secured-side).
 - **If you keep ServiceNow and leave its settings empty,** four of the six tool servers on the secured side (`sn-incident`,
-  `sn-change`, `sn-knowledge`, `sn-cmdb`) do not start. With settings that are wrong, or an instance that does not answer,
-  they do start, but their tools fail. The unsecured side always uses built-in data.
+  `sn-change`, `sn-knowledge`, `sn-cmdb`) do not start. With valid settings, but a sign-in that the instance refuses or
+  an instance that does not answer, they do start, and their tools fail. The unsecured side always uses built-in data.
 - **It is a demo, not a product.** Read [what it does not protect](#before-you-install-what-this-demo-does-not-protect)
   before you install it.
 
@@ -279,8 +279,8 @@ cp install.env.example install.env      # git-ignored: it holds your model keys
 | `FRAME_CONSOLES` | No: see the warning above |
 
 `install.sh` stores the keys in a Secret (never in Git) and creates the Argo CD application that installs the
-rest. You can run it again after a failure or a warning: a full run repeats every step, image builds and release runs
-included, and gives the installer its cluster-admin rights back. `./install.sh --step <name>` re-runs one step. The settings
+rest. You can run it again after a failure or a warning: a full run repeats every step, the image builds and the
+release step included, and gives the installer its cluster-admin rights back. `./install.sh --step <name>` re-runs one step. The settings
 are explained in `install.env.example`.
 
 ### Choose the data of the secured side
@@ -295,30 +295,34 @@ One line decides it: `ITSM_BACKEND` in `gitops/envs/itsm-secured/kustomization.y
   tool server is ready.
 
 **Put the demo's records on the instance.** The seed script does not read `install.env`; it needs the settings in its
-environment. These lines pass them to the script only, not to your shell. The first tests the access and writes nothing, the
-second creates the records. The top of `scripts/itsm-seed.sh` lists what must exist on the instance before.
+environment. This function passes them to the script only, not to your shell:
 
 ```bash
-( . ./install.env; export SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; scripts/itsm-seed.sh --check )
-( . ./install.env; export SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; scripts/itsm-seed.sh )
+seed() ( . ./install.env; export SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; scripts/itsm-seed.sh "$@" )
+seed --check      # tests the access, writes nothing
+seed              # creates the records, once; the top of scripts/itsm-seed.sh lists what must exist on the instance before
+seed --verify     # for records that exist already: compares them with the demo's, writes nothing
 ```
+
+A second `seed` is refused while its record list, `apps/mcp-servers/itsm/.manifest.json`, is there. Keep that file: Git
+ignores it, and `--verify` and the resets need it. After a demo run `--verify` shows differences;
+`scripts/itsm-reset.sh --servicenow` puts the records back, needs the same settings, and names what the instance did not let
+it change.
 
 **Switch an installed cluster from built-in data to ServiceNow.** The gateway test comes first here too. Git does not carry the
 instance's settings, so write them before you change the line. Work from your checkout, signed in with `oc` as a cluster admin:
 
-1. Fill in the four `SN_` settings in `install.env` and put the records on the instance, as above.
-2. Give the installer its rights back, see [After the install](#after-the-install). Then run `./install.sh --step secrets`. It
-   must print `Secret itsm-servicenow: written`. If it prints `skipped` or a `WARN` about this Secret, stop: the cluster has no
-   settings or still has the old ones.
-3. Run `./install.sh --step maas`. Step 2 also put your own model key into the secured portal's Secret `maas-credentials`;
-   this puts a key with a usage limit back. Then take the installer's rights away again.
-4. Change the line to `ITSM_BACKEND=servicenow`, commit it and push it. Argo CD restarts the four servers.
-5. When they have restarted, run `scripts/itsm-backend.sh servicenow`. It must end with `BACKEND OK: servicenow`. It reads a
+1. Fill in the four `SN_` settings in `install.env`. Run `seed --check`, then `seed`, or `seed --verify` if the records exist.
+2. Run `./install.sh --servicenow`. It writes only Secret `itsm-servicenow` and must print `Secret itsm-servicenow: written`.
+   If it prints anything else, stop: the cluster has no settings, or still the old ones.
+3. Change the line to `ITSM_BACKEND=servicenow`, commit it and push it. Argo CD restarts the four servers.
+4. When they have restarted, run `scripts/itsm-backend.sh servicenow`. It must end with `BACKEND OK: servicenow`. It reads a
    record through the gateway, so it also shows that the instance answers. The guide's Terminal cannot run it unless you sign
    in there with `oc login` as a cluster admin.
 
-If only the settings change and not the line, do steps 1 to 3 and restart the servers yourself:
-`oc rollout restart deploy/sn-incident deploy/sn-change deploy/sn-knowledge deploy/sn-cmdb -n itsm-secured`, then step 5.
+**Change the credentials of the same instance:** put the new ones in `install.env`, run `seed --check` and step 2, restart the
+servers with `oc rollout restart deploy/sn-incident deploy/sn-change deploy/sn-knowledge deploy/sn-cmdb -n itsm-secured`, then
+do step 4. Do not seed again.
 
 **Switch back to built-in data:** change the line to `ITSM_BACKEND=memory`, push it, and check with
 `scripts/itsm-backend.sh memory`. The Secret stays on the cluster. To remove it, empty the four settings in `install.env`, so
@@ -356,7 +360,10 @@ To re-run one step later (`./install.sh --step <name>`), give them back first, a
 oc create clusterrolebinding parasol-installer --clusterrole=cluster-admin --serviceaccount=parasol-install:installer
 ```
 
-A full `./install.sh` puts them back by itself, so delete them again after it. Argo CD keeps its own cluster-admin rights.
+After `./install.sh --step secrets` always run `./install.sh --step maas`, and look for warnings in both: the first puts your own
+model key into the secured portal's Secret `maas-credentials`, the second replaces it with a key that has a usage limit.
+
+A full `./install.sh` puts the rights back by itself, so delete them again after it. Argo CD keeps its own cluster-admin rights.
 
 The Argo CD project `parasol` accepts only the repository in `REPO_URL`. A cluster that is already installed gets this limit,
 and a changed `REPO_URL`, only with a full `./install.sh`.

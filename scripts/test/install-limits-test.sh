@@ -5,6 +5,7 @@
 #  3 FRAME_CONSOLES: the router's headers change only when it is 1, and the setting reaches the step;
 #    --revert says "removed" only when the headers are gone.
 #  4 the Argo CD project: only the repository of the install.
+#  5 --servicenow writes one Secret and nothing else, and says no when it was not written.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc is never reached by the scripts under test.
 # Usage: scripts/test/install-limits-test.sh     (needs helm, kustomize, kubectl or oc, and a Python with PyYAML:
 #        PYTHON=<path> names another one)
@@ -49,6 +50,7 @@ echo "$*" >> "$CALLS"
 case "$*" in
   "auth can-i"*) echo yes;;
   "apply -f -") { echo "---"; cat; } >> "$CALLS.yaml";;
+  "apply --server-side"*) cat > "$CALLS.secret"; [ -z "${APPLY_FAILS:-}" ] || { echo "$APPLY_FAILS" >&2; exit 1; };;
   *"apply"*"-f -"*) cat >/dev/null;;
   "get dns cluster"*) echo cluster.example;;
   "get ingresses.config"*) echo apps.cluster.example;;
@@ -108,5 +110,29 @@ holds "$W/root.yaml" "[x['spec']['sourceRepos'] for x in d if x['kind'] == 'AppP
 holds "$W/root.yaml" "{s['repoURL'] for x in d if x['kind'] == 'Application' and x['spec']['project'] == 'parasol' for s in x['spec'].get('sources', [x['spec'].get('source')])} == {'$URL'}" \
   && ok || bad "an Application of the project uses another repository"
 holds "$W/root.yaml" "not any('\${' in yaml.safe_dump(x) for x in d if x['kind'] in ('AppProject', 'Application'))" && ok || bad "a variable is not replaced"
+
+# ---- 5 the ServiceNow settings alone ------------------------------------------------------------------------------
+sn=(SN_URL=https://sn.example SN_CLIENT_ID=made-up-id SN_CLIENT_SECRET=made-up-secret SN_KB_BASE=made-up-kb)
+# only the sign-in check, the namespace and the one apply: no Job, no patch, no other Secret
+only_secret() { ! grep -vE '^(auth can-i|get ns itsm-secured|apply --server-side --field-manager=parasol-install-servicenow -f -$)' "$CALLS"; }
+quiet() { ! grep -q 'made-up' <<<"$out" && ! grep -q 'made-up' "$CALLS"; }
+run sn-written install.sh --servicenow "${sn[@]}"
+[ "$rc" = 0 ] && grep -q '^Secret itsm-servicenow: written' <<<"$out" && [ "$(grep -c '^apply' "$CALLS")" = 1 ] && only_secret && quiet && ok || bad "--servicenow writes one Secret ($rc): $out"
+"$PY" -c 'import sys, yaml, base64
+d = yaml.safe_load(open(sys.argv[1])); got = {k: base64.b64decode(v).decode() for k, v in d["data"].items()}
+sys.exit((d["metadata"]["name"], d["metadata"]["namespace"]) != ("itsm-servicenow", "itsm-secured") or got != dict(x.split("=", 1) for x in sys.argv[2:]))' \
+  "$W/sn-written.calls.secret" "${sn[@]}" && ok || bad "the Secret holds the four values"
+refused() {   # refused <name> <applies> <words> [NAME=value ...]: exit 1, and the output never says written
+  local n="$1" applies="$2" words="$3"; shift 3; run "$n" install.sh --servicenow "$@"
+  [ "$rc" = 1 ] && grep -q "$words" <<<"$out" && ! grep -q 'itsm-servicenow: written' <<<"$out" && [ "$(grep -c '^apply' "$CALLS")" = "$applies" ] && only_secret && quiet \
+    && ok || bad "--servicenow, $n ($rc): $out"
+}
+refused sn-none 0 'skipped'
+refused sn-partial 0 'not written: install.env sets SN_URL but not' SN_URL=https://sn.example
+refused sn-placeholder 0 'but not SN_URL' "${sn[@]}" SN_URL='https://<instance>.service-now.com'
+refused sn-conflict 1 'left unchanged' "${sn[@]}" APPLY_FAILS='Apply failed with 1 conflict: made-up-secret'
+refused sn-failed 1 'oc apply failed' "${sn[@]}" APPLY_FAILS='forbidden: made-up-secret'
+run sn-install install.sh - "${keys[@]}" SN_URL=https://sn.example
+[ "$rc" = 0 ] && grep -q 'WARN: Secret itsm-servicenow not written' <<<"$out" && grep -q '^sync started' <<<"$out" && ok || bad "a full install goes on with a warning ($rc): $out"
 
 if [ "$fail" = 0 ]; then echo "OK: $pass checks"; else echo "$fail of $((pass + fail)) checks failed" >&2; exit 1; fi
