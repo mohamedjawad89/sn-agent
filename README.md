@@ -220,6 +220,7 @@ after a code change (live reload is off in mock mode). Another port: `PORT=8010 
   `scripts/showroom-framing.sh --revert`, which removes all header actions of the default router. Taking the setting out
   later does not undo it.
 - **The portal does not check TLS certificates, on the unsecured and on the secured side.**
+- **Do not connect a real ServiceNow yet.** The gateway's check of who may use which tool has one open test on a cluster.
 - **Everyone who can open the guide shares its Terminal,** and with it the sign-in of the presenter. Run `oc logout` in the
   Terminal after each session.
 
