@@ -3,8 +3,9 @@
 # gitops/platform/builds), two at a time, then restart them in itsm-free and itsm-secured.
 # Usage: scripts/itsm-build.sh [module ...|all]   modules: sn-incident sn-change sn-knowledge sn-cmdb service-health package-ops
 # Exit: 0 all built and rolled out, 1 a build failed (nothing was restarted), 3 the images are built but a server is not
-# ready or a namespace is not there, 2 wrong arguments. At worst it takes 8,100 s: 900 for the BuildConfigs, three pairs
-# of builds at 1,200, twelve rollouts at 300. The install step desk-images (scripts/install-step.sh) counts on that.
+# ready or a namespace is not there, 2 wrong arguments. Its waits add up to 8,100 s: 900 for the BuildConfigs, three
+# pairs of builds at 1,200, twelve rollouts at 300. The other oc calls come on top and have no limit of their own, so on its own this
+# can take longer. The install step desk-images (scripts/install-step.sh) stops it after 8,100 s, whatever it is doing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ALL="sn-incident sn-change sn-knowledge sn-cmdb service-health package-ops"

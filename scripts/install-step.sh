@@ -101,7 +101,7 @@ release)
   scripts/pipeline-runs.sh --wait || warn "production release not promoted; the secured portal stays at 0 replicas" "./install.sh --step release"
   ;;
 desk-images)
-  log "Desk tool servers: build the six images, then roll them out (at worst 2 h 15 min)"
+  log "Desk tool servers: build the six images, then roll them out (stopped after 2 h 15 min)"
   if [ "${SKIP_BUILDS:-0}" = 1 ]; then echo "SKIP_BUILDS=1"
   else
     # One limit for all of it, below the Job's own (8,400 s, gitops/bootstrap/values.yaml and install.sh): a Job that hits
