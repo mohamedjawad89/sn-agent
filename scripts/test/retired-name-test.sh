@@ -12,7 +12,7 @@
 # Allow list: "<sha256 of the line> <path>", one line and one occurrence each. The digest, so the list is no hit itself.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
-MODE=report   # what a run without --report or --strict does
+MODE=strict   # what a run without --report or --strict does
 REV="" RETIRED="" LIST=""
 while [ $# -gt 0 ]; do
   case "$1" in
