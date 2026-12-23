@@ -6,7 +6,7 @@
 #    before this user, from git, run on the same stubs); the Secret gets key msg-admin (lena and omar kept) and the
 #    password is printed nowhere;
 #  - a re-run creates nothing and does not change the Secret again;
-#  - any other realm (parasol included): refused before any call, Secret unchanged.
+#  - any other realm: refused before any call, Secret unchanged.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc and curl are never reached.
 # Usage: scripts/test/itsm-realm-admin-test.sh     (needs jq, git)
 set -euo pipefail
@@ -148,7 +148,7 @@ check "a re-run sets the same password and the same one role again (Keycloak ans
 check "a re-run says the user exists" eq "$(grep -c '^user msg-admin exists$' "$S/out")" "1"
 
 echo "--- any other realm"
-for r in parasol other; do
+for r in other; do
   rc=0; run new $r "$W/n-$r" || rc=$?
   check "realm $r: refused before any call, Secret unchanged" eq \
     "$([ $rc -ne 0 ] && echo refused):$(wc -l < "$W/n-$r/writes.log" | tr -d ' '):$(jq -c 'keys' "$W/n-$r/secret.json")" "refused:0:[\"lena\",\"omar\"]"

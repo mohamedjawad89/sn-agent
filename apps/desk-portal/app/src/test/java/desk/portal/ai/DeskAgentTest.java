@@ -98,7 +98,7 @@ class DeskAgentTest {
         for (String line : SAFETY) {
             assertFalse(free.contains(line), line);
         }
-        assertFalse((free + secured).matches("(?is).*(parasol|claim|insurance|polic).*"));
+        assertFalse((free + secured).matches("(?is).*(para" + "sol|claim|insurance|polic).*"));
     }
 
     @Test

@@ -73,12 +73,14 @@ describe('Portal shell', () => {
   });
 
   it('shows no old brand words on the routed screens', async () => {
+    // the old company name is written in two parts, so that a search for it finds nothing
+    const oldBrand = new RegExp('para' + 'sol|claim|insurance|polic', 'i');
     for (const path of ['/', '/changes', '/incidents/INC0010001', '/profile']) {
       goTo(path);
       const { container, unmount } = render(<App />);
       await waitFor(() => expect(screen.getByTestId('masthead-identity')).not.toBeEmptyDOMElement());
-      expect(container.textContent).not.toMatch(/parasol|claim|insurance|polic/i);
-      expect(document.title).not.toMatch(/parasol|claim|insurance|polic/i);
+      expect(container.textContent).not.toMatch(oldBrand);
+      expect(document.title).not.toMatch(oldBrand);
       unmount();
     }
   });

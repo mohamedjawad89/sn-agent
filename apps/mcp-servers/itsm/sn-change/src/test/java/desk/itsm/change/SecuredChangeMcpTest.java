@@ -49,14 +49,14 @@ class SecuredChangeMcpTest {
         JsonNode r = McpWire.call(session, 3, "tools/call", "{\"name\":\"get_change\",\"arguments\":{\"number\":\"CHG0030014\"}}");
         assertTrue(r.path("isError").asBoolean());
         assertEquals("CALLER_MISSING", text(r).path("code").asText());
-        McpWire.caller = "user=Omar agent=desk-assistant";
+        McpWire.caller = "user=Omar agent=msg-desk-agent";
         r = McpWire.call(session, 4, "tools/call", "{\"name\":\"get_change\",\"arguments\":{\"number\":\"CHG0030014\"}}");
         assertEquals("CALLER_MISSING", text(r).path("code").asText());
     }
 
     @Test
     void theGatewaysCallerApprovesAndIsWrittenInTheWorkNote() {
-        McpWire.caller = "user=omar agent=desk-assistant";
+        McpWire.caller = "user=omar agent=msg-desk-agent";
         String session = McpWire.initialize();
         JsonNode r = McpWire.call(session, 3, "tools/call",
                 "{\"name\":\"approve_change\",\"arguments\":{\"number\":\"CHG0030014\",\"comment\":\"ok\"}}");
@@ -69,6 +69,6 @@ class SecuredChangeMcpTest {
         // the known client is written by its label, in the prefix and in the approval line; its id never appears
         assertTrue(last.startsWith("[approve_change] by user=omar agent=desk-assistant (MSG assistant)\n"
                 + "approved by user=omar agent=desk-assistant\n"), last);
-        assertFalse(last.contains("parasol"), last);
+        assertFalse(last.contains("msg-desk-agent"), last);
     }
 }

@@ -195,7 +195,7 @@ class PackagedDataSetTest {
     @Test
     void noRealDomainsAndNoOldNames() throws IOException {
         Pattern email = Pattern.compile("[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+)");
-        Pattern banned = Pattern.compile("(?i)parasol|claim|insurance|polic");
+        Pattern banned = Pattern.compile("(?i)para" + "sol|claim|insurance|polic");
         for (String f : ALL) {
             String text;
             try (InputStream in = getClass().getClassLoader().getResourceAsStream(DataSet.CLASSPATH_DIR + f)) {

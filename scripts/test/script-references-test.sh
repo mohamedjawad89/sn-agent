@@ -2,7 +2,7 @@
 # Offline check that the scripts the repository still runs, or tells a person to run, exist. No cluster, no network.
 #  1 references: every script name (*.sh, *.py, *.mjs) in the files below resolves to a tracked file, matched as a whole
 #    path component (reset.sh never matches itsm-reset.sh). Scope: everything under scripts/, install.sh, README.md,
-#    UPDATE-FROM-PARASOL.md, gitops/bootstrap, the published guide (showroom/content) and the Showroom settings, and the non-comment lines of
+#    gitops/bootstrap, the published guide (showroom/content) and the Showroom settings, and the non-comment lines of
 #    gitops YAML (an alert's text is advice a person follows). Not in scope: comments in gitops YAML and gitops READMEs,
 #    application source comments (apps/), and concept-demo/.
 #  2 calls between shell scripts: in scripts/, install.sh and the shell scripts of gitops/, every path built from the
@@ -31,7 +31,7 @@ bad() { fail=$((fail + 1)); echo "FAIL $*" >&2; }
 files() { git ls-files --cached --others --exclude-standard "$@" | while IFS= read -r f; do [ ! -e "$f" ] || printf '%s\n' "$f"; done; }
 files > "$W/tracked"
 {
-  files scripts install.sh README.md UPDATE-FROM-PARASOL.md gitops/bootstrap showroom/content showroom/site.yml showroom/ui-config.yml \
+  files scripts install.sh README.md gitops/bootstrap showroom/content showroom/site.yml showroom/ui-config.yml \
     | grep -v '^scripts/test/script-references-test.sh$' | while read -r f; do { grep -InoE '(^|[^$A-Za-z0-9_./-])[A-Za-z0-9_./-]+\.(sh|py|mjs)\b|scripts/[A-Za-z0-9_./-]+\.(sh|py|mjs)\b' "$f" || true; } \
       | sed -E "s|^([0-9]+:)[^A-Za-z0-9_./-]|\\1|; s|^|$f:|"; done
   files 'gitops/*.yaml' 'gitops/*.yml' | grep -v '^gitops/bootstrap/' | while read -r f; do
@@ -235,9 +235,9 @@ order seed-demo scripts/evalhub-gate.sh scripts/pipeline-runs.sh
 called "step maas" scripts/maas-eval-key.sh
 called "step demo" scripts/seed-demo.sh
 called "step identities" scripts/portal-oidc-client.sh
-# the retired realm: nothing sets it up, signs in to it or trusts it (tests may name it, to see it refused)
-if grep -rnE 'realms/parasol|parasol-realm|agent-clients\.sh|parasol-(fraud-agent|demo-cli)' install.sh scripts gitops --include='*.sh' --include='*.yaml' \
-    --exclude-dir=test; then bad "realm parasol is still named (lines above)"; else ok; fi
+# one realm: nothing sets up, signs in to or trusts a realm by name but msg, and Keycloak's own master (tests may name another, to see it refused)
+if grep -rnoE 'realms/[A-Za-z0-9_-]+|agent-clients\.sh' install.sh scripts gitops --include='*.sh' --include='*.yaml' --exclude-dir=test \
+    | grep -vE ':realms/(msg|master)$'; then bad "another realm is named (lines above)"; else ok; fi
 called "step release" scripts/pipeline-runs.sh
 called "step secrets" scripts/gen-trusted-keys.sh
 

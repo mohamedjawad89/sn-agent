@@ -1,6 +1,6 @@
 # Secure supply-chain pipeline (layer 6: the lifecycle gate)
 
-A Tekton pipeline in namespace `desk-build` that **builds the Parasol portal from source**,
+A Tekton pipeline in namespace `desk-build` that **builds the service desk portal from source**,
 **scans** it, generates an **SBOM**, runs the **agent evaluation gate**, checks the **Conforma** contract, and
 **promotes** the signed digest by pinning it on the Argo CD Application `env-secured`
 (`spec.source.kustomize.images`; no Git write, the repo is read-only for releases); Argo CD rolls the
@@ -24,6 +24,12 @@ init → clone-repository → build-container ─┬→ scan-image (Trivy) ─�
 finally: show-sbom, show-summary
 Tekton Chains (outside the pipeline): signs the build-container image and its SLSA provenance, keyless.
 ```
+
+**Today the gate judges nothing.** It was written for the insurance assistant of the upstream demo. Before it scores, it compares
+its rules with texts that the portal no longer has, and it stops with `gate_error`, for the production prompt and for the
+shortened one. The run then fails and `promote` is skipped. Until the gate is rewritten, a release goes through
+`scripts/itsm-promote-bypass.sh`, which checks the signature; record it as "signature checked, evaluation bypassed", never as
+passed. The next paragraphs describe how the gate is built to work.
 
 `agent-eval` (Task `agent-eval-evalhub`, `agent-eval-evalhub-task.yaml`) runs the gate as a TrustyAI EvalHub job:
 provider `desk-agent-gate`, benchmark `golden-set`, tenant `desk-eval`, listed on the OpenShift AI dashboard
@@ -66,7 +72,7 @@ the portal at 0 replicas, so nothing is pulled or admitted before the first prom
 * `promote-rbac.yaml` — Role/RoleBinding in `openshift-gitops`: the `pipeline` SA may get/patch
   the Application `env-secured` only.
 * `pipelinerun.yaml` — a release run (`candidate=production`); with `candidate=candidate-shortened` (prompt
-  alias `candidate`) the gate blocks promote.
+  alias `candidate`) the gate is meant to block promote. Today it stops both runs with `gate_error`.
 * `eval/` — `ec-policy.rego` (the `ec-policy` ConfigMap).
 * Operators (RHTAS, policy-controller, SPIRE) are in `gitops/bootstrap/operators/supply-chain.yaml`;
   their operands, Chains' keyless configuration and the admission policy are set up by `scripts/supply-chain.sh`.
@@ -108,5 +114,5 @@ oc label namespace desk-secured policy.rhtas.com/include=true --overwrite
 TrustRoot and ClusterImagePolicy rendered from this cluster's TUF root, Fulcio, Rekor and OIDC issuer
 (`gitops/platform/tas/clusterimagepolicy-keyless.yaml` is the template), and the
 `policy.rhtas.com/include=true` label on `desk-secured`. `scripts/pipeline-runs.sh` starts the
-release runs (`desk-portal-release-production` promotes; `desk-portal-release-candidate-shortened` is
-blocked by the gate); `install.sh` runs it and waits for the production run.
+release runs `desk-portal-release-production` and `desk-portal-release-candidate-shortened`; today the gate stops both with
+`gate_error`, so neither promotes. `install.sh` runs it and waits for the production run.

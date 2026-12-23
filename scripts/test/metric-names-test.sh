@@ -15,7 +15,7 @@ text = {f: open(f, encoding="utf-8").read() for f in files}
 
 def java(t):
     """The series of one Java file. Comments do not count."""
-    t, out = re.sub(r"(?m)^\s*(\*|/\*).*$|(^|\s)//.*$", "", t), set()
+    t, out = re.sub(r"(?m)(^|\s)//.*$", "", re.sub(r"(?s)/\*.*?\*/", "", t)), set()
     for m in re.finditer(r'\b(?:(Timer|DistributionSummary|Counter|Gauge)\s*\.\s*builder|(counter|gauge|timer|summary))\(\s*"(desk_\w+)"', t):
         out.add(m[3])
         if m[1] in ("Timer", "DistributionSummary") or m[2] in ("timer", "summary"): out |= {m[3] + s for s in ("_sum", "_count", "_max")}
@@ -49,6 +49,7 @@ own = [("the Java counter is renamed", without(".java", "desk_tool_calls_total")
        ("the Java timer is renamed", without(".java", "desk_agent_latency_seconds"), "desk_agent_latency_seconds_bucket"),
        ("the timer publishes no histogram", without(".java", ".publishPercentileHistogram()", ""), "desk_agent_latency_seconds_bucket"),
        ("the histogram is in a comment", without(".java", ".publishPercentileHistogram()", "// .publishPercentileHistogram()"), "desk_agent_latency_seconds_bucket"),
+       ("the histogram is in a block comment after code", without(".java", ".publishPercentileHistogram()", "/* .publishPercentileHistogram() */"), "desk_agent_latency_seconds_bucket"),
        ("the exporter's gauge is renamed", without(".py", "desk_mcp_tool_scan_tools"), "desk_mcp_tool_scan_tools"),
        ("only the scanner's sample is renamed, its TYPE line stays", without(".py", "desk_mcp_tool_definition_drift{{", "changed_metric{{"), "desk_mcp_tool_definition_drift"),
        ("only the proxy's sample is renamed, its TYPE line stays", without(".py", "desk_guardrails_detections_total{{", "changed_metric{{"), "desk_guardrails_detections_total"),

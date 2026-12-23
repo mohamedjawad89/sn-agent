@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # R2-R4: start a release run of the secure supply-chain pipeline on the fork's branch. The run builds
 # the portal, scans it and makes the SBOM; Tekton Chains signs the image build-container produced (a controller
-# outside the pipeline), and verify-conforma checks that signature. The claims evaluation gate then fails on the
-# desk prompt, so promote is skipped: scripts/itsm-promote-bypass.sh <run> releases the signed digest instead.
+# outside the pipeline), and verify-conforma checks that signature. The evaluation gate then stops with
+# gate_error before it scores anything, so promote is skipped: scripts/itsm-promote-bypass.sh <run> releases the signed digest instead.
 # Usage: scripts/itsm-release.sh [--git-url URL] [--revision REV] [--wait]
 #   defaults: --git-url = this checkout's origin, --revision = development
 #   --wait   waits for build-container and verify-conforma and prints the digest and the signature verdict

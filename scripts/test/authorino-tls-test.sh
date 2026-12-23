@@ -73,7 +73,7 @@ check() { local what="$1"; shift
 eq() { [ "$1" = "$2" ] || { echo "     expected [$2], got [$1]" >&2; return 1; }; }
 run() {  # run <mode>: exit code, TLS now, reverted?, was the cluster changed?
   : > "$STATE/oc.log"; echo "$1" > "$STATE/mode"
-  local rc=0 changed=no; KC_REALM=parasol "$W/repo/scripts/authorino-tls.sh" > "$W/out" 2>&1 || rc=$?
+  local rc=0 changed=no; KC_REALM=other "$W/repo/scripts/authorino-tls.sh" > "$W/out" 2>&1 || rc=$?
   ! grep -qE '^oc (annotate|patch|set|rollout)' "$STATE/oc.log" || changed=yes
   echo "$rc $([ -e "$STATE/tls" ] && echo tls || echo plain) $([ -e "$STATE/reverted" ] && echo reverted || echo kept) $changed"
 }
@@ -81,8 +81,8 @@ run() {  # run <mode>: exit code, TLS now, reverted?, was the cluster changed?
 fresh; check "a JSON result: TLS on, exit 0" eq "$(run json)" "0 tls kept yes"
 check "every gateway and login call has a connect and a total limit" eq \
   "$(grep -c '' "$STATE/curl.log"):$(grep -c -- '--connect-timeout 5 --max-time 15' "$STATE/curl.log")" "6:6"
-check "the login: client credentials of realm msg, even with KC_REALM=parasol" eq \
-  "$(grep -c 'realms/msg/.*grant_type=client_credentials' "$STATE/curl.log"):$(grep -c 'realms/parasol\|grant_type=password' "$STATE/curl.log" || true)" "2:0"
+check "the login: client credentials of realm msg, even with KC_REALM=other" eq \
+  "$(grep -c 'realms/msg/.*grant_type=client_credentials' "$STATE/curl.log"):$(grep -c 'realms/other\|grant_type=password' "$STATE/curl.log" || true)" "2:0"
 check "no MCP server is named" bash -c "! grep -qi virtualserver '$STATE/curl.log'"
 check "neither the token nor the assertion is printed" bash -c "! grep -q 'Sx-' '$W/out'"
 fresh; check "an event stream result passes" eq "$(run sse)" "0 tls kept yes"

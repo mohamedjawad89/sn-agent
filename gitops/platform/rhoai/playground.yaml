@@ -42,7 +42,7 @@ metadata:
 spec:
   owner:
     groups: [{name: desk-playground-users}]
-  priority: 5                             # lowest: anyone in another Parasol subscription keeps that one
+  priority: 5                             # lowest: anyone in another desk subscription keeps that one
   modelRefs:
     - name: qwen3-14b                     # the agent model
       namespace: models-as-a-service

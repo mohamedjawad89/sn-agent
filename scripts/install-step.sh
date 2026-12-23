@@ -102,8 +102,8 @@ demo)
     || warn "MSG MCP gateway missing from Gen AI studio AI asset endpoints" "./install.sh --step demo"
   ;;
 release)
-  log "First release: the production prompt is promoted onto env-secured, the shortened candidate is blocked by the gate (~20-30 min)"
-  scripts/pipeline-runs.sh --wait || warn "production release not promoted; the secured portal stays at 0 replicas" "./install.sh --step release"
+  log "First release: two runs build and sign the portal image (~20-30 min). The evaluation gate stops both with gate_error before scoring, so nothing is promoted"
+  scripts/pipeline-runs.sh --wait || warn "production release not promoted (expected: gate_error); the secured portal stays at 0 replicas until scripts/itsm-release.sh and scripts/itsm-promote-bypass.sh, see README, Release the secured portal" "./install.sh --step release"
   ;;
 desk-images)
   log "Desk tool servers: build the six images, then roll them out (stopped after 2 h 15 min)"

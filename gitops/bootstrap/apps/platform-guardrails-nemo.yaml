@@ -1,4 +1,4 @@
-# NeMo Guardrails with the Parasol configs (desk-chat, desk-tool-results), in desk-secured.
+# NeMo Guardrails with the desk's configs (desk-chat, desk-tool-results), in desk-secured.
 # After platform-guardrails (wave 4: the namespace LimitRange that sizes the NeMo pods). The judge key
 # Secret desk-nemo-judge is created by scripts/maas-tier-keys.sh (bootstrap step 9), never in Git;
 # until it exists the NeMo pods wait in CreateContainerConfigError and the MCP gateway fails closed.

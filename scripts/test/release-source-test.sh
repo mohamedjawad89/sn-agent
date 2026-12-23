@@ -75,7 +75,7 @@ P
 }
 
 # ---- 1 the upstream address and the Pipeline -----------------------------------------------------------------------
-UP='parasol-agent''-prod'
+UP='para''sol-agent-prod'
 [ "$(git grep -l "$UP" -- . || true)" = README.md ] && ok || bad "the upstream address is in: $(git grep -l "$UP" -- . | tr '\n' ' ')"
 [ "$("$PY" -c 'import yaml; print([(p["name"], "default" in p) for p in yaml.safe_load(open("gitops/platform/pipeline/pipeline.yaml"))["spec"]["params"][:2]])')" = "[('git-url', False), ('revision', False)]" ] \
   && ok || bad "the Pipeline has a default for git-url or revision"

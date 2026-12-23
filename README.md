@@ -184,7 +184,7 @@ flowchart LR
   st -.->|four of the six, unless built-in data is chosen| sn
 ```
 
-The evaluation gate of the pipeline still asks the insurance questions of the upstream demo, so it cannot judge the desk assistant. Until it can, a person promotes the secured portal with a labelled bypass that still checks the signature: see [Release the secured portal](#release-the-secured-portal).
+The evaluation gate of the pipeline does not work for the desk assistant yet: it was written for the insurance assistant of the upstream demo and stops with `gate_error` before it scores anything. Until it is rewritten, a person promotes the secured portal with a labelled bypass that still checks the signature: see [Release the secured portal](#release-the-secured-portal).
 
 ## What is in the repository
 
@@ -200,8 +200,8 @@ The evaluation gate of the pipeline still asks the insurance questions of the up
 | `concept-demo/` | A page that explains the idea with recorded or expected steps; open its `index.html` in a browser |
 
 The upstream demo was about insurance claims. Its other agents, tool servers, claims database, pictures, policy documents and
-Keycloak realm `parasol` are gone. Still there: the questions of the release gate, a model tier for contractors, a few
-monitoring panels, and [names that say parasol](#names-that-still-say-parasol).
+its Keycloak realm are gone, and so are its names: folders, namespaces, images and identifiers are called `desk-*`, or `msg-*`
+in the sign-in realm. Still there: the questions of the release gate and a model tier for contractors.
 
 ## What works today and what does not
 
@@ -253,9 +253,9 @@ after a code change (live reload is off in mock mode). Another port: `PORT=8010 
 
 ## Install on OpenShift
 
-A cluster installed before the removal of the insurance demo needs the steps in
-[UPDATE-FROM-PARASOL.md](UPDATE-FROM-PARASOL.md): complete steps 1 to 5 **before** you push this revision, then continue at
-step 6.
+This version is for a new cluster. There are no steps to update a cluster that has an earlier version. Such a
+cluster keeps following its branch of this repository, and Argo CD changes and deletes things there by itself. So before you push
+this version to that branch, delete the Argo CD Applications on that cluster or point them to another branch.
 
 You need an OpenShift 4.22 cluster with cluster-admin rights, the `oc` CLI logged in, OpenAI-compatible model endpoints, and
 a decision about [the data of the secured side](#choose-the-data-of-the-secured-side). The cluster clones your fork without a
@@ -337,9 +337,10 @@ that no later install writes it again, and run `oc delete secret itsm-servicenow
 
 ### Release the secured portal
 
-The secured portal does not run until a signed image has been promoted. The install tries this in its step `release`, but expect
-a warning there: the gate asks insurance questions, so it should refuse the desk assistant. Then, from your checkout, signed in
-with `oc`:
+The secured portal does not run until a signed image has been promoted. The install starts two release runs in its step `release`, but
+expect a warning there: in both runs, the one with the production prompt and the one with the shortened prompt, the evaluation
+gate stops with `gate_error` before it scores anything, so nothing is promoted. Promote with the bypass, from your checkout,
+signed in with `oc`:
 
 ```bash
 # about 20 to 30 minutes; prints the name of the run
@@ -347,6 +348,8 @@ scripts/itsm-release.sh --git-url <REPO_URL of the install> --revision <REPO_REV
 # checks the signature, then starts the portal
 scripts/itsm-promote-bypass.sh <name of the run>
 ```
+
+Record such a release as "signature checked, evaluation bypassed", never as passed: no evaluation has judged the assistant.
 
 Give both values exactly as the install used them. Without `--git-url` the script takes the `origin` of your checkout, which may
 be another address, or an SSH address that it refuses. The first command starts nothing if the gate's image was not built from
@@ -413,18 +416,9 @@ one agent, `msg-desk-agent`, in a token whose issuer is exactly realm `msg`, and
 There is no other realm: `scripts/itsm-realm.sh` refuses any other value. The people who sign in are `lena`, `omar` and
 `msg-admin` (`scripts/itsm-identities.sh`).
 
-A cluster installed before realm `parasol` was removed keeps that realm: taking its import out of Git does not delete it
-from Keycloak. The steps are in [UPDATE-FROM-PARASOL.md](UPDATE-FROM-PARASOL.md).
-
 Names: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
 `desk-assistant`. The portal's metrics and traces carry the same label
 (`MCP_AUTH_AGENT_ID` in `gitops/envs/secured/portal.yaml`).
-
-### Names that still say parasol
-
-Folders, namespaces, images and some identifiers (for example `desk-portal`, `desk-secured`) keep the
-upstream names on purpose: the install, the pipelines and the cluster resources refer to them, and renaming them
-is a separate, larger change. The code written for this demo uses its own, company-neutral names (`desk.itsm`, `desk-itsm`, `desk-*`), so a new company name only changes display text.
 
 ## Credits and license
 

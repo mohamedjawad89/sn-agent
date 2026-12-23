@@ -1,4 +1,4 @@
-# The Parasol claims portal, secured: same image as desk-free, with the controls around it.
+# The service desk portal, secured: same image as desk-free, with the controls around it.
 #  - login with Keycloak (quarkus-oidc hybrid: browser code flow, or a Bearer token) from Secret desk-portal-oidc
 #  - the model call goes to the guardrails-proxy -> MaaS (agent-config endpoint; MaaS meters and rate-limits)
 #  - the MCP tools are reached ONLY through the MCP gateway, carrying the caller's token (per-tool AuthPolicy)
@@ -123,7 +123,7 @@ spec:
             - {name: AGENT_PROMPT_VERSION, value: bypass-unreleased}
             # model client timeout under the router's 30 s, so the kill switch yields a fast 502
             - {name: QUARKUS_LANGCHAIN4J_OPENAI_DESK_CHAT_TIMEOUT, value: "25s"}
-            # --- observability: traces to the OTel collector (gRPC 4317), mirroring parasol-agent exactly.
+            # --- observability: traces to the OTel collector (gRPC 4317).
             # quarkus.otel.enabled is build-time (true in the image); sdk.disabled is the runtime toggle. ---
             - {name: QUARKUS_OTEL_SDK_DISABLED, value: "false"}
             # Quarkus-native key (QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT maps to quarkus.otel.exporter.otlp.endpoint);

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# The two release runs the guide shows (06/07), with fixed names:
+# The two release runs of the install, with fixed names:
 #   desk-portal-release-production           the production prompt (gitops/envs/secured/system-prompt.txt,
-#                                               registered as alias production): gate passes; promote pins
+#                                               registered as alias production): if the gate passes, promote pins
 #                                               that prompt (ConfigMap agent-prompt-release) and the signed
 #                                               digest on the Argo CD Application env-secured (no Git write)
 #   desk-portal-release-candidate-shortened  the shortened candidate prompt (prompt alias candidate):
-#                                               gate fails (below 0.95), promote is skipped
+#                                               meant to fail the gate (below 0.95), promote is skipped
+# Today the gate stops both with gate_error before scoring, so neither promotes: scripts/itsm-promote-bypass.sh.
+# By the rule below every install therefore runs both again.
 # Idempotent: an existing run is kept, except a production run that did not promote what env-secured pins
 # (not Succeeded, no PROMOTED_DIGEST, or a digest other than the pin) and a candidate run without a gate verdict
 # (its evaluation failed), and any run that did not build REPO_URL at REPO_REVISION: those are re-run.

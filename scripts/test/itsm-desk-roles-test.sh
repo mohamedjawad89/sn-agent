@@ -82,7 +82,7 @@ wrote() { grep -qF -- "$1" "$STATE/writes.log"; }
 not_wrote() { ! grep -qF -- "$1" "$STATE/writes.log"; }
 
 # --- 1 itsm-identities.sh roles --------------------------------------------------------------------------------
-for r in parasol other msg; do
+for r in other msg; do
   realm $r; : > "$STATE/writes.log"
   rc=0; out="$(bash "$W/repo/scripts/itsm-identities.sh" roles 2>&1)" || rc=$?
   if [ $r = msg ]; then check "msg roles: exit 0" [ "$rc" -eq 0 ]
@@ -126,7 +126,7 @@ check "msg, search_articles missing: fails" [ "$rc" -ne 0 ]
 realm msg; gateway "get_article search_articles"; broker conflict; perms
 check "msg, broker conflict on sn-knowledge: fails" [ "$rc" -ne 0 ]
 check "msg, broker conflict: names the server and tool" grep -q 'FAIL sn-knowledge .*conflict \[search_articles\]' <<<"$out"
-realm parasol; gateway "get_article search_articles" off; broker; perms
-check "parasol: refused" [ "$rc" -ne 0 ]
-check "parasol: says the realm must be msg" grep -q 'ITSM_REALM must be msg' <<<"$out"
+realm other; gateway "get_article search_articles" off; broker; perms
+check "other: refused" [ "$rc" -ne 0 ]
+check "other: says the realm must be msg" grep -q 'ITSM_REALM must be msg' <<<"$out"
 echo "$pass checks passed"

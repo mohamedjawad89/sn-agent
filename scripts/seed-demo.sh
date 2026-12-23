@@ -6,7 +6,7 @@
 #   3 Model Registry desk-model-registry: the three external models (agent, guard, judge) with their own versions
 #   4 EvalHub run desk-agent-model-ifeval + LMEvalJob desk-agent-model-eval (Evaluations pages), and the
 #     release gate's EvalHub provider desk-agent-gate (adapter image build, Tekton task agent-eval-evalhub)
-#   5 release PipelineRuns candidate-shortened (blocked) and production (promoted; install step release waits for it)
+#   5 release PipelineRuns candidate-shortened and production (today the gate stops both; install step release waits for production)
 # Needs the install contract env (AGENT_*, JUDGE_* ...), see install.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."

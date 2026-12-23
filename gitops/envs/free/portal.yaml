@@ -1,4 +1,4 @@
-# The Parasol claims portal, as it comes from the workshop: same image the secured side will run,
+# The service desk portal, unsecured: same image the secured side will run,
 # pointed straight at the upstream model with the key from the Secret. No login, no controls.
 apiVersion: apps/v1
 kind: Deployment
