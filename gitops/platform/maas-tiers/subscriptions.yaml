@@ -139,7 +139,7 @@ spec:
       namespace: models-as-a-service
       tokenRateLimits:
         - {limit: 100000, window: 10m}
-    # the NeMo injection judge on claims-db tool results (gitops/platform/guardrails-nemo/detector-test)
+    # the NeMo injection judge on tool results (gitops/platform/guardrails-nemo)
     - name: ${AGENT_MODEL_NAME}
       namespace: models-as-a-service
       tokenRateLimits:
