@@ -13,7 +13,7 @@ import rego.v1
 #   short_name: image_pinned_by_digest
 #   failure_msg: Image reference is not pinned by digest
 deny contains result if {
-	not contains(input.image.ref, "@sha256:")
+	not regex.match(`@sha256:[0-9a-f]{64}$`, input.image.ref)
 	result := {
 		"code": "parasol.image_pinned_by_digest",
 		"msg": "Image reference is not pinned by digest",
@@ -22,17 +22,21 @@ deny contains result if {
 
 # METADATA
 # title: The image is the portal
-# description: This policy covers the portal image only. Any other image is refused, whoever built and signed it.
+# description: >-
+#   This policy covers the portal image only, by its full repository name. Any other image is refused, whoever built
+#   and signed it. The release passes the image with the tag "signed" before the digest, the promotion script without a tag.
 # custom:
 #   short_name: image_is_the_portal
 #   failure_msg: This policy covers the portal image only
 deny contains result if {
-	not contains(input.image.ref, "/parasol-portal@")
+	not regex.match(portal_reference, input.image.ref)
 	result := {
 		"code": "parasol.image_is_the_portal",
 		"msg": "This policy covers the portal image only",
 	}
 }
+
+portal_reference := `^image-registry\.openshift-image-registry\.svc:5000/parasol-build/parasol-portal(:signed)?(@.*)?$`
 
 # METADATA
 # title: Built by the expected pipeline

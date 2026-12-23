@@ -7,7 +7,9 @@ import rego.v1
 
 digest := "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
-portal := concat("", ["registry.example/parasol-build/parasol-portal", digest])
+repository := "image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal"
+
+portal := concat("", [repository, digest])
 
 image(ref, pipeline, task) := {
 	"image": {"ref": ref},
@@ -25,10 +27,32 @@ codes(x) := {r.code | some r in parasol.deny with input as x}
 
 good := image(portal, "parasol-portal-secure-build", "build-container")
 
+built(ref) := codes(image(ref, "parasol-portal-secure-build", "build-container"))
+
+# as scripts/itsm-promote-bypass.sh passes it
 test_the_portal_is_accepted if codes(good) == set()
 
-test_a_tag_is_refused if {
-	"parasol.image_pinned_by_digest" in codes(image("registry.example/parasol-build/parasol-portal:latest", "parasol-portal-secure-build", "build-container"))
+# as the release passes it: output-image of pipeline.yaml, then @ and the digest (task verify-conforma)
+test_the_portal_with_the_tag_of_the_release_is_accepted if built(concat("", [repository, ":signed", digest])) == set()
+
+test_a_tag_alone_or_a_broken_digest_is_refused if {
+	built(concat("", [repository, ":signed"])) == {"parasol.image_pinned_by_digest"}
+	built(repository) == {"parasol.image_pinned_by_digest"}
+	built(concat("", [repository, "@sha256:0000"])) == {"parasol.image_pinned_by_digest"}
+}
+
+test_the_same_name_elsewhere_is_refused if {
+	every r in [
+		"registry.example/another/parasol-portal",
+		"registry.example/parasol-build/parasol-portal",
+		"image-registry.openshift-image-registry.svc:5000/another/parasol-portal",
+		"registry.example/image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal",
+		"image-registry-openshift-image-registry.svc:5000/parasol-build/parasol-portal",
+		"image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal-2",
+		"image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal:latest",
+	] {
+		built(concat("", [r, digest])) == {"parasol.image_is_the_portal"}
+	}
 }
 
 test_another_task_or_pipeline_is_refused if {
