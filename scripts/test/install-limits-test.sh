@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test (no cluster): what the install opens, and to whom.
 #  1 the guide's pod: only the router reaches it, and only the oauth-proxy's port.
-#  2 the guide's Terminal: no right to run commands in pods or to get another account's token.
+#  2 the guide's Terminal can only read, and no Secret.
 #  3 FRAME_CONSOLES: the router's headers change only when it is 1, and the setting reaches the step.
 #  4 the Argo CD project: only the repository of the install.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc is never reached by the scripts under test.
@@ -34,6 +34,8 @@ holds "$W/showroom.yaml" '[x["spec"]["template"]["metadata"]["labels"]["app"] fo
 holds "$W/showroom.yaml" '[(x["metadata"]["name"], r) for x in d if x["kind"] in ("Role", "ClusterRole") for r in x["rules"]
   if {"*", "pods/*", "*/exec", "pods/exec", "pods/attach", "*/token", "serviceaccounts/*", "serviceaccounts/token", "secrets"} & set(r["resources"]) or "*" in r["verbs"]] == []' \
   && ok || bad "a role of the Terminal allows exec, a token or a Secret"
+holds "$W/showroom.yaml" '[(x["metadata"]["name"], r["verbs"]) for x in d if x["kind"] in ("Role", "ClusterRole") for r in x["rules"]
+  if not r["verbs"] or set(r["verbs"]) - {"get", "list", "watch"}] == []' && ok || bad "a role of the Terminal can change something"
 holds "$W/showroom.yaml" 'all((x["roleRef"]["kind"], x["roleRef"]["name"]) in [(y["kind"], y["metadata"]["name"]) for y in d]
   for x in d if x["kind"] in ("RoleBinding", "ClusterRoleBinding"))' && ok || bad "a binding names a role that is not in the render"
 

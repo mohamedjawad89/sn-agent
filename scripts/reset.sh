@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Needs a cluster administrator (oc login first): the guide Terminal's own account can only read.
 # Operator recovery for the shared gateways (no desk data is touched; the desk's own reset is itsm-reset.sh):
 #  - a fresh model allowance: Limitador keeps its token counters in memory, so a restart clears them
 #    (skip with --keep-allowance);

@@ -1,6 +1,7 @@
 # Identity of the Showroom terminal (no tab in the MSG guide). The terminal runs `oc` with this ServiceAccount's in-cluster
-# token, scoped to what the scripts need (status.sh, reset.sh, the `oc logs` checks). No cluster-admin, no Secret access,
-# no exec into pods and no token of another account: everyone who can open the guide shares this Terminal.
+# token, read-only: status.sh and the `oc logs` checks. No Secret access, no exec into pods, no token of another account and
+# no change to anything: everyone who can open the guide shares this Terminal. A script that changes something
+# (scripts/reset.sh) needs `oc login` as a cluster administrator first.
 # The Showroom Route sits behind an OpenShift oauth-proxy: only signed-in cluster users who can get
 # Services in desk-guide reach the Terminal. Keep it that way before granting anything here.
 apiVersion: v1
@@ -144,23 +145,7 @@ rules:
     resources: [applications]
     verbs: [get, list, watch]
 ---
-# reset.sh: restart Limitador to refill the per-user token budgets.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata: {name: showroom-terminal-limitador-restart, namespace: kuadrant-system}
-rules:
-  - apiGroups: [apps]
-    resources: [deployments]
-    resourceNames: [limitador-limitador]
-    verbs: [get, patch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata: {name: showroom-terminal-limitador-restart, namespace: kuadrant-system}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: showroom-terminal-limitador-restart}
-subjects: [{kind: ServiceAccount, name: showroom-terminal, namespace: desk-guide}]
----
-# reset.sh: restart a Kuadrant gateway whose policy plugin did not load (read its pods' logs, restart only these two).
+# The two gateways, read-only: their deployments, pods and logs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -172,10 +157,6 @@ rules:
   - apiGroups: [apps]
     resources: [deployments, replicasets]
     verbs: [get, list, watch]
-  - apiGroups: [apps]
-    resources: [deployments]
-    resourceNames: [mcp-gateway-openshift-default, maas-default-gateway-openshift-default]
-    verbs: [patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
