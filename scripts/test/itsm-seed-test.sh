@@ -395,13 +395,20 @@ check "a seed on that instance stops at the 9th incident: its changes hold the i
   "1:-5 "
 check "and a change's data-set number now names another demo change" bash -c \
   "[ \"\$(jq -r '.records[] | select(.key == \"chg:CHG0030012\") | .sys_id' '$M')\" != \"\$(curl -sS -X POST '$SN_URL/mock/snapshot?table=change_request' | jq -r '.[] | select(.number == \"CHG0030012\") | .sys_id')\" ]"
-# the earlier --resume (matching by number) on the same state: refused by the change model, as on the instance
+# the earlier --resume (matching by number) on the same state: refused by the change model, as on the instance. Without
+# that commit (a shallow clone, an export) this one check is skipped and says so.
 mkdir -p "$W/old/scripts"; ln -s "$ROOT/apps" "$W/old/apps"
-git -C "$ROOT" show b7e2e02:scripts/itsm-seed.sh > "$W/old/scripts/itsm-seed.sh" 2>/dev/null && chmod +x "$W/old/scripts/itsm-seed.sh"
 cp "$M" "$W/m3/before-old.json"; cp "$M.owned" "$W/m3/before-old.owned"
-if "$W/old/scripts/itsm-seed.sh" --resume > "$W/m3-old.out" 2>&1; then rc=0; else rc=1; fi
-check "reproduced: a --resume that matches by number updates another demo change and is refused (Check State Transition)" eq \
-  "$rc:$(grep -c 'reuse of change_request .* failed (status 403) (reason: .*Check State Transition' "$W/m3-old.out")" "1:1"
+skipped=0
+if git -C "$ROOT" show b7e2e02:scripts/itsm-seed.sh > "$W/old/scripts/itsm-seed.sh" 2>/dev/null; then
+  chmod +x "$W/old/scripts/itsm-seed.sh"
+  if "$W/old/scripts/itsm-seed.sh" --resume > "$W/m3-old.out" 2>&1; then rc=0; else rc=1; fi
+  check "reproduced: a --resume that matches by number updates another demo change and is refused (Check State Transition)" eq \
+    "$rc:$(grep -c 'reuse of change_request .* failed (status 403) (reason: .*Check State Transition' "$W/m3-old.out")" "1:1"
+else
+  skipped=1
+  echo "NOTE: commit b7e2e02 is not in git history: the check of the earlier --resume is skipped"
+fi
 cp "$W/m3/before-old.json" "$M"; cp "$W/m3/before-old.owned" "$M.owned"; rm -f "$M.partial"
 # a key the manifest lacks (its create answer lost, say) is looked up by number; the record holding that number is
 # another key's (the instance numbered it), so it is not taken: the key is created. The create is refused here so
@@ -603,4 +610,4 @@ if "$ROOT/scripts/itsm-seed.sh" --chek > "$W/badflag.out" 2>&1; then rc=0; else 
 check "a mistyped flag stops with usage (exit 2) and sends nothing" eq \
   "$rc:$(grep -c '^usage:' "$W/badflag.out"):$(( $(apireq) - r0 ))" "2:1:0"
 check "no secret or token in any script output" bash -c "! grep -h -i -E 'mock:mock|client_secret|Bearer [0-9a-f]{8}' '$W'/*.out"
-echo "itsm-seed-test: $pass checks passed"
+echo "itsm-seed-test: $pass checks passed$([ "$skipped" = 0 ] || echo ", $skipped skipped")"
