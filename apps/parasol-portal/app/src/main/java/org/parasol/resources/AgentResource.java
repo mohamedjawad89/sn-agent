@@ -4,9 +4,9 @@ import java.util.UUID;
 
 import org.parasol.ai.AgentService;
 
+import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
-import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -17,10 +17,10 @@ import jakarta.ws.rs.core.Response;
 
 /**
  * REST surface for the portal's assistant, kept for scripts and tests (the audience uses the chat
- * WebSocket). {@code POST /agent/ask} with a {@code Authorization: Bearer <token>} header is what
- * {@code scripts/night-shift.sh} drives as the contractor {@code nina.contractor}: same shape as the
- * REST agent's endpoint. {@link org.parasol.ai.CallerIdentity} captures the bearer token and
- * forwards it to the MCP gateway; in the free environment no token is sent (anonymous to tools).
+ * WebSocket). {@code POST /agent/ask} needs a signed-in user: the scripts send that user's token in an
+ * {@code Authorization: Bearer <token>} header (scripts/itsm-smoke.sh, scripts/evidence/itsm-lib.sh).
+ * {@link org.parasol.ai.CallerIdentity} captures the token and forwards it to the MCP gateway; the free
+ * environment sends no token on to the tools.
  */
 @Path("/agent")
 @Produces(MediaType.APPLICATION_JSON)
@@ -35,7 +35,7 @@ public class AgentResource {
 
     @POST
     @Path("/ask")
-    @PermitAll
+    @Authenticated
     @Blocking
     public Response ask(AskRequest request) {
         if (request == null || request.question() == null || request.question().isBlank()) {
