@@ -1,32 +1,12 @@
-# Parasol Insurance
+# MSG Service Desk portal
 
-A [Quarkus](https://quarkus.io) + [React](https://react.dev/) AI app for managing fictitious insurance claims. Uses [Quarkus Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/index.html) under the covers.
+The portal of the demo: a [Quarkus](https://quarkus.io) back end with the assistant built in, and a React and PatternFly
+front end that [Quarkus Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/index.html) builds into it.
 
-## Pre-requisites
+- **On a cluster:** the install builds `app/Containerfile`. See the README at the root of this repository.
+- **On a laptop, front end only, with mock data:** "Run the portal on your laptop" in the same README.
+- **Settings:** `app/src/main/resources/application.properties`.
+- **Tests:** `./mvnw test` in `app/`, and `npm ci && npm test` in `app/src/main/webui/`. Needs Java 21 and Node.js 18 or newer.
 
-- Java 21 or later -- Get it https://adoptium.net/  or install using your favorite package manager.
-- Maven 3.9.6 or later -- Get it https://maven.apache.org/download.cgi or install using your favorite package manager.
-    - Or just use the embedded [Maven Wrapper](https://maven.apache.org/wrapper)
-- An OpenAI-capable LLM inference server. Get one here with [InstructLab](https://github.com/instructlab/instructlab)!
-
-## To Configure on InstructLab instance of Red Hat Demo Platform
-
-You can execute [this]([https://gist.githubusercontent.com/jameslabocki/748e191006d0e311dec21c72e95570d1/raw/3c40273c962c3ee598a13dd853b831ac9df884ff/gistfile1.txt](https://raw.githubusercontent.com/jameslabocki/ilabdemo/main/install.sh)) to install the parasol app on the InstructLab instance for Red Hat Demo Platform.
-
-## Configuration
-
-You can change the coordinates (host/port and other stuff) for the LLM and backend in [`app/src/main/resources/application.properties`](app/src/main/resources/application.properties).
-
-## Running
-
-First, get your inference server up and running. For example, with [InstructLab](https://github.com/instructlab/instructlab), the default after running `ilab serve` is that the server is listening on `localhost:8000`. This is the default for this app as well.
-
-Then:
-
-```
-cd app;
-./mvnw clean quarkus:dev
-```
-App will open on `http://0.0.0.0:8005`.
-
-Open the app, click on a claim, click on the chat app, and start asking questions. The context of the claim is sent to the LLM along with your Query, and the response is shown in the chat (it may take time depending on your machine's performance).
+It started as a copy of the Parasol Insurance sample application, under the license in `LICENSE`. The names `parasol-portal` and
+`org.parasol` come from there. The claims screens, their data and their pictures are no longer in it.
