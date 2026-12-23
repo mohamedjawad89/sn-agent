@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Desk identities in the desk's Keycloak realm, msg (scripts/itsm-realm.sh). Idempotent.
-# Usage: scripts/itsm-identities.sh users|roles|all
+# Usage: scripts/itsm-identities.sh users|roles|all     (step identities of the install runs: users)
 #   users: groups itsm-readers, itsm-agents, itsm-change-managers; users lena (Lena Brandt, service-desk agent:
 #          readers + agents) and omar (Omar Haddad, change manager: readers + agents + change-managers).
 #          Passwords come from Secret keycloak/desk-users (keys lena, omar). Set it yourself first, e.g.
@@ -30,10 +30,19 @@ case "$MODE" in users|roles|all) ;; *) echo "usage: $0 users|roles|all" >&2; exi
 . "$(dirname "$0")/itsm-realm.sh"       # ITSM_REALM: msg
 
 SECRET_NS=keycloak SECRET=desk-users
+# a random password of 16 characters; fails when it is shorter, so no empty password is ever stored
+new_password() {
+  local p; p="$(openssl rand -base64 24 | tr -d '/+=\n' | cut -c1-16)"
+  [ "${#p}" = 16 ] || { echo "no random password from openssl" >&2; return 1; }
+  printf '%s' "$p"
+}
 if [ "$MODE" != roles ] && ! oc get secret "$SECRET" -n "$SECRET_NS" >/dev/null 2>&1; then
-  oc create secret generic "$SECRET" -n "$SECRET_NS" \
-    --from-literal=lena="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)" \
-    --from-literal=omar="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)" >/dev/null
+  # on standard input, so the passwords are in no command line; "create" never replaces a Secret that is there
+  p1="$(new_password)"; p2="$(new_password)"
+  printf '%s\n%s\n' "$p1" "$p2" | jq -Rn --arg n "$SECRET" --arg ns "$SECRET_NS" '[inputs] as $p
+      | {apiVersion:"v1", kind:"Secret", type:"Opaque", metadata:{name:$n, namespace:$ns}, stringData:{lena:$p[0], omar:$p[1]}}' \
+    | oc create -f - >/dev/null || { echo "could not create Secret $SECRET_NS/$SECRET" >&2; exit 1; }
+  unset p1 p2
   echo "created Secret $SECRET_NS/$SECRET with random passwords (not printed)"
 fi
 pw() { oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath="{.data.$1}" | base64 -d; }
@@ -44,11 +53,12 @@ if [ "$MODE" != roles ] \
   patch_file="$(umask 077 && mktemp "${TMPDIR:-/tmp}/desk-users.XXXXXX")"
   # the file holds the new password (base64): removed on any exit, an interrupt included
   trap 'rm -f "$patch_file"' EXIT; trap 'exit 130' INT TERM
-  openssl rand -base64 18 | tr -d '/+=\n' | cut -c1-16 | tr -d '\n' | base64 | tr -d '\n' \
+  p1="$(new_password)"
+  printf '%s' "$p1" | base64 | tr -d '\n' \
     | jq -Rc '[{op:"add", path:"/data/msg-admin", value:.}]' > "$patch_file"
   oc patch secret "$SECRET" -n "$SECRET_NS" --type=json --patch-file="$patch_file" >/dev/null \
     || { rm -f "$patch_file"; echo "could not add key msg-admin to Secret $SECRET_NS/$SECRET" >&2; exit 1; }
-  rm -f "$patch_file"
+  rm -f "$patch_file"; unset p1
   echo "added key msg-admin to Secret $SECRET_NS/$SECRET with a random password (not printed)"
 fi
 

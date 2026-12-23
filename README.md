@@ -414,7 +414,9 @@ one agent, `msg-desk-agent`, in a token whose issuer is exactly realm `msg`, and
 `scripts/test/gateway-approved-agent-test.sh` checks the issuer and `azp` combinations without a cluster.
 
 There is no other realm: `scripts/itsm-realm.sh` refuses any other value. The people who sign in are `lena`, `omar` and
-`msg-admin` (`scripts/itsm-identities.sh`).
+`msg-admin`. Install step `identities` creates them (`scripts/itsm-identities.sh users`) with random passwords in
+Secret `keycloak/desk-users`; no password is printed. `msg-admin` administers realm `msg` only and can change anyone's
+access there: keep its password off screen.
 
 Names: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
 `desk-assistant`. The portal's metrics and traces carry the same label

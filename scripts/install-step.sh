@@ -64,10 +64,12 @@ images)
   fi
   ;;
 identities)
-  log "Keycloak realm msg, portal login client, the desk agent's sign-in"
+  log "Keycloak realm msg, portal login client, the desk agent's sign-in, the people who sign in"
   for i in $(seq 1 60); do curl -skf "https://sso.apps.$CLUSTER_DOMAIN/realms/msg" >/dev/null && break
     echo "$(date +%T) waiting for realm msg at https://sso.apps.$CLUSTER_DOMAIN ($i/60)"; sleep 15; done
   scripts/portal-oidc-client.sh || warn "portal login or the desk agent's sign-in not complete (the last line above says which)" "./install.sh --step identities"
+  # lena, omar and msg-admin; random passwords in Secret keycloak/desk-users, made once, never printed
+  scripts/itsm-identities.sh users || warn "the users lena, omar and msg-admin are not complete: nobody can sign in to the desk (the last line above says why)" "./install.sh --step identities"
   ;;
 maas)
   log "MaaS: Authorino TLS, tiers, keys"

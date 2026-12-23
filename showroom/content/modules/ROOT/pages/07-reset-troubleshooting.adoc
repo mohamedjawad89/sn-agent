@@ -81,7 +81,7 @@ What you should see: the same as the free check, plus: lena's attempt to approve
 
 == Create the sign-in accounts
 
-If lena and omar do not exist yet (first deployment, or after a cluster rebuild):
+The install creates lena, omar and msg-admin (step `identities`). If they are missing, because that step ended with a warning:
 
 . In an xref:02-before-you-start.adoc#operator-shell[operator shell]:
 +

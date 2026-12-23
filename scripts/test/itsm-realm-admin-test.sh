@@ -6,7 +6,10 @@
 #    before this user, from git, run on the same stubs); the Secret gets key msg-admin (lena and omar kept) and the
 #    password is printed nowhere;
 #  - a re-run creates nothing and does not change the Secret again;
-#  - any other realm: refused before any call, Secret unchanged.
+#  - any other realm: refused before any call, Secret unchanged;
+#  - a new cluster, through step identities of scripts/install-step.sh: the Secret and the three users are made, no
+#    password is in the output or in a command line; a second run changes no password; no random source, a Secret that
+#    cannot be created or a failed login client: a WARN with the re-run command, never an empty password.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc and curl are never reached.
 # Usage: scripts/test/itsm-realm-admin-test.sh     (needs jq, git)
 set -euo pipefail
@@ -41,11 +44,10 @@ case "$*" in
   "get secret desk-users -n keycloak") [ -e "$STATE/secret.json" ] || exit 1; echo desk-users ;;
   "get secret desk-users -n keycloak -o jsonpath={.data."*"}")
     k="$(sed 's/.*{\.data\.\(.*\)}$/\1/' <<<"$*")"; jq -r --arg k "$k" '.[$k] // empty' "$STATE/secret.json" ;;
-  "create secret generic desk-users -n keycloak "*)
-    echo '{}' > "$STATE/secret.json"
-    for a in "$@"; do case "$a" in --from-literal=*) kv="${a#--from-literal=}"
-      jq --arg k "${kv%%=*}" --arg v "$(printf '%s' "${kv#*=}" | base64)" '.[$k] = $v' "$STATE/secret.json" > "$STATE/s.tmp"
-      mv "$STATE/s.tmp" "$STATE/secret.json" ;; esac; done ;;
+  "create -f -")
+    in="$(cat)"; [ -z "${NOCREATE:-}" ] && [ ! -e "$STATE/secret.json" ] || { echo "stub: not created" >&2; exit 1; }
+    [ "$(jq -r '[.kind, .metadata.namespace, .metadata.name] | join("/")' <<<"$in")" = Secret/keycloak/desk-users ] || exit 99
+    jq '.stringData | map_values(@base64)' <<<"$in" > "$STATE/secret.json" ;;
   "patch secret desk-users -n keycloak --type=json --patch-file="*)
     f="${*: -1}"; f="${f#--patch-file=}"; cp "$f" "$STATE/patch.$(date +%s%N)"; echo "$f" >> "$STATE/patch-paths"
     ls -l "$f" | cut -c1-10 >> "$STATE/patch-modes"
@@ -71,6 +73,7 @@ done
 [ "$data" = @- ] && data="$(cat)"
 path="${url#https://sso.apps.example.test}"
 case "$path" in
+  /realms/msg) exit 0 ;;   # step identities waits for the realm
   /realms/master/protocol/openid-connect/token) echo '{"access_token":"stub"}'; exit 0 ;;
 esac
 if [ -n "$wcode" ]; then
@@ -163,5 +166,37 @@ run new msg "$S2"
 check "a msg-admin key set by hand is used as it is" eq \
   "$(jq -r '."msg-admin"' "$S2/secret.json" | base64 -d):$(ls "$S2" | grep -c '^patch\.' || true):$(grep -c 'u-msg-admin/reset-password {"type":"password","value":"len:16"' "$S2/writes.log")" \
   "set-by-hand-1234:0:1"
+
+echo "--- a new cluster, step identities of the install"
+cp "$ROOT/scripts/install-step.sh" "$W/new/scripts/"; echo ITSM_REALM=msg > "$W/new/gitops/envs/secured/itsm-realm.env"
+printf '#!/usr/bin/env bash\necho "login client" >> "$STATE/oc.log"; exit "${PORTAL:-0}"\n' > "$W/new/scripts/portal-oidc-client.sh"
+chmod +x "$W/new/scripts/portal-oidc-client.sh"
+step() {   # step <state dir> [VAR=value ...]: prints the exit code
+  export STATE="$1"; shift; mkdir -p "$STATE"; touch "$STATE/users"; : > "$STATE/writes.log"; local rc=0
+  env CLUSTER_DOMAIN=example.test "$@" bash "$W/new/scripts/install-step.sh" identities > "$STATE/out" 2>&1 || rc=$?; echo $rc; }
+F="$W/fresh"; sum() { jq -cS . "$F/secret.json"; }
+check "the step ends without a warning about the users" eq "$(step "$F"):$(grep -c 'are not complete' "$F/out" || true)" "0:0"
+check "the Secret has three different passwords of 16 characters" eq \
+  "$(jq -c '[to_entries[] | .value |= (@base64d | length)] | from_entries' "$F/secret.json"):$(jq '[.[]] | unique | length' "$F/secret.json")" \
+  '{"lena":16,"omar":16,"msg-admin":16}:3'
+check "lena, omar and msg-admin are created, each with a password of 16 characters" eq \
+  "$(tr '\n' ' ' < "$F/users"):$(grep -c 'reset-password {"type":"password","value":"len:16","temporary":false}' "$F/writes.log")" "lena omar msg-admin :3"
+check "lena and omar join their groups, msg-admin none" eq "$(sed -n 's|^PUT /admin/realms/msg/users/u-\(.*\)/groups/g-\([a-z-]*\).*|\1:\2|p' "$F/writes.log" | tr '\n' ' ')" \
+  "lena:itsm-readers lena:itsm-agents omar:itsm-readers omar:itsm-agents omar:itsm-change-managers "
+printed() { local p; for p in $(jq -r '.[] | ., @base64d' "$F/secret.json"); do ! grep -qF -- "$p" "$F/out" "$F/oc.log" "$F/writes.log" || return 0; done; return 1; }
+not() { ! "$@"; }
+check "no password is in the output, an oc command line or a logged write" not printed
+before="$(sum)"
+check "a second install keeps the passwords and creates no user" eq \
+  "$(step "$F"):$([ "$(sum)" = "$before" ] && echo same):$(grep -c '^POST /admin/realms/msg/users ' "$F/writes.log" || true)" "0:same:0"
+warned() { grep -A1 '^WARN: the users lena, omar and msg-admin are not complete' "$1/out" | grep -q 're-run: ./install.sh --step identities'; }
+N="$W/nocreate"; check "Secret not created: the step ends, no user is made" eq "$(step "$N" NOCREATE=1):$(wc -l < "$N/writes.log" | tr -d ' ')" "0:0"
+check "and it warns" warned "$N"
+mkdir "$W/norand"; printf '#!/usr/bin/env bash\nexit 1\n' > "$W/norand/openssl"; chmod +x "$W/norand/openssl"
+N="$W/norandom"; check "no random source: no Secret, no user" eq \
+  "$(step "$N" PATH="$W/norand:$PATH"):$([ -e "$N/secret.json" ] || echo none):$(wc -l < "$N/writes.log" | tr -d ' ')" "0:none:0"
+check "and it warns" warned "$N"
+N="$W/noportal"; check "login client failed: a warning, and the users are made all the same" eq \
+  "$(step "$N" PORTAL=1):$(grep -c '^WARN: portal login' "$N/out"):$(wc -l < "$N/users" | tr -d ' ')" "0:1:3"
 
 echo "PASS $pass checks"

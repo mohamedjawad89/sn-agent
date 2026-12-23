@@ -235,6 +235,7 @@ order seed-demo scripts/evalhub-gate.sh scripts/pipeline-runs.sh
 called "step maas" scripts/maas-eval-key.sh
 called "step demo" scripts/seed-demo.sh
 called "step identities" scripts/portal-oidc-client.sh
+called "step identities" scripts/itsm-identities.sh
 # one realm: nothing sets up, signs in to or trusts a realm by name but msg, and Keycloak's own master (tests may name another, to see it refused)
 if grep -rnoE 'realms/[A-Za-z0-9_-]+|agent-clients\.sh' install.sh scripts gitops --include='*.sh' --include='*.yaml' --exclude-dir=test \
     | grep -vE ':realms/(msg|master)$'; then bad "another realm is named (lines above)"; else ok; fi

@@ -54,7 +54,7 @@ From then on, run the guide's commands there: `scripts/itsm-identities.sh all`, 
 
 So the ServiceNow steps run from your own workstation, in a checkout of the demo repository with its install values: `scripts/itsm-reset.sh --servicenow`, `scripts/itsm-seed.sh --verify` and the secured write smoke (`ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`). The instance's admin script runs in the ServiceNow browser tab.
 
-Skip this section if the users already exist on the cluster.
+The install creates the users (step `identities`). Do this only if they are missing.
 
 *Which realm.* The desk signs in against realm `msg` (`ITSM_REALM=msg` in `gitops/envs/secured/itsm-realm.env`). The scripts below print `desk realm: msg` first.
 
