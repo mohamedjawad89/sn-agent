@@ -25,6 +25,6 @@ exchange() {  # exchange <subject token>
     --data-urlencode "subject_token=$1" -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
     | python3 -c 'import sys,json; r=json.load(sys.stdin); print(r["access_token"]) if "access_token" in r else sys.exit("exchange failed: %s" % r.get("error_description", r.get("error")))'
 }
-# USER_PASSWORD: the login password; without it scripts/token.sh reads it from Secret keycloak/desk-users
-t=$(exchange "$("$here/token.sh" "$u" ${USER_PASSWORD:+"$USER_PASSWORD"})")
+# USER_PASSWORD: the login password, read by scripts/token.sh; without it that takes it from Secret keycloak/desk-users
+t=$(exchange "$("$here/token.sh" "$u")")
 echo "$t"

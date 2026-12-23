@@ -13,7 +13,7 @@ itsm_password() { oc extract secret/desk-users -n keycloak --keys="$1" --to=- 2>
 # the token the secured portal's agent presents for <user> at the gateway (token exchange, scripts/agent-token.sh)
 itsm_agent_token() { USER_PASSWORD="$(itsm_password "$1")" "$ITSM_ROOT/scripts/agent-token.sh" "$1"; }
 # the user's own login token (what the portal's /agent/ask receives as the caller)
-itsm_user_token() { "$ITSM_ROOT/scripts/token.sh" "$1" "$(itsm_password "$1")"; }
+itsm_user_token() { USER_PASSWORD="$(itsm_password "$1")" "$ITSM_ROOT/scripts/token.sh" "$1"; }
 
 itsm_portal() {  # itsm_portal free|secured: the portal host
   case "$1" in

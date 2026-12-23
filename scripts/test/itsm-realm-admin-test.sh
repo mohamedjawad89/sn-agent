@@ -9,7 +9,8 @@
 #  - any other realm: refused before any call, Secret unchanged;
 #  - a new cluster, through step identities of scripts/install-step.sh: the Secret and the three users are made, no
 #    password is in the output or in a command line; a second run changes no password; no random source, a Secret that
-#    cannot be created or a failed login client: a WARN with the re-run command, never an empty password.
+#    cannot be read or created, or a failed login client: a WARN with the re-run command, never an empty password;
+#  - scripts/token.sh and scripts/agent-token.sh send the password on standard input, never in a command line.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc and curl are never reached.
 # Usage: scripts/test/itsm-realm-admin-test.sh     (needs jq, git)
 set -euo pipefail
@@ -42,7 +43,10 @@ echo "oc $*" >> "$STATE/oc.log"
 case "$*" in
   "get ingresses.config/cluster -o jsonpath={.spec.domain}") echo apps.example.test ;;
   "get secret desk-users -n keycloak") [ -e "$STATE/secret.json" ] || exit 1; echo desk-users ;;
+  "get secret desk-users -n keycloak --ignore-not-found -o name")
+    [ "${NOREAD:-}" != secret ] || { echo "stub: no answer" >&2; exit 1; }; [ ! -e "$STATE/secret.json" ] || echo secret/desk-users ;;
   "get secret desk-users -n keycloak -o jsonpath={.data."*"}")
+    [ "${NOREAD:-}" != msg-admin ] || case "$*" in *msg-admin*) echo "stub: no answer" >&2; exit 1 ;; esac
     k="$(sed 's/.*{\.data\.\(.*\)}$/\1/' <<<"$*")"; jq -r --arg k "$k" '.[$k] // empty' "$STATE/secret.json" ;;
   "create -f -")
     in="$(cat)"; [ -z "${NOCREATE:-}" ] && [ ! -e "$STATE/secret.json" ] || { echo "stub: not created" >&2; exit 1; }
@@ -196,7 +200,35 @@ mkdir "$W/norand"; printf '#!/usr/bin/env bash\nexit 1\n' > "$W/norand/openssl";
 N="$W/norandom"; check "no random source: no Secret, no user" eq \
   "$(step "$N" PATH="$W/norand:$PATH"):$([ -e "$N/secret.json" ] || echo none):$(wc -l < "$N/writes.log" | tr -d ' ')" "0:none:0"
 check "and it warns" warned "$N"
+changes() { grep -c '^oc \(patch\|create\)' "$F/oc.log"; }
+for k in secret msg-admin; do
+  n="$(changes)"
+  check "a second install, the read of $k fails: Secret unchanged, nothing written" eq \
+    "$(step "$F" NOREAD=$k):$([ "$(sum)" = "$before" ] && echo same):$(($(changes) - n)):$(wc -l < "$F/writes.log" | tr -d ' ')" "0:same:0:0"
+  check "and it warns" warned "$F"
+done
+N="$W/unread"; check "a new cluster, the Secret cannot be read: none is made" eq "$(step "$N" NOREAD=secret):$([ -e "$N/secret.json" ] || echo none)" "0:none"
 N="$W/noportal"; check "login client failed: a warning, and the users are made all the same" eq \
   "$(step "$N" PORTAL=1):$(grep -c '^WARN: portal login' "$N/out"):$(wc -l < "$N/users" | tr -d ' ')" "0:1:3"
+
+echo "--- the headless login keeps the password out of every command line"
+mkdir -p "$W/login/bin" "$W/login/gitops/envs/secured"; cp -R "$ROOT/scripts" "$W/login/scripts"
+echo ITSM_REALM=msg > "$W/login/gitops/envs/secured/itsm-realm.env"
+cat > "$W/login/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+echo "curl $*" >> "$STATE/args"; case " $* " in *" password@- "*) cat > "$STATE/stdin" ;; esac; echo '{"access_token":"tok"}'
+EOF
+cat > "$W/login/bin/oc" <<'EOF'
+#!/usr/bin/env bash
+echo "oc $*" >> "$STATE/args"
+case "$*" in "extract secret/desk-users "*) echo pw-Secret ;; "get dns"*) echo example.test ;; "create token"*) echo sa ;; esac
+EOF
+chmod +x "$W/login/bin/"*
+for c in token.sh agent-token.sh; do for given in "" pw-Given; do
+  STATE="$(mktemp -d "$W/login/st.XXXXXX")"; export STATE
+  out="$(env ${given:+"USER_PASSWORD=$given"} PATH="$W/login/bin:$PATH" bash "$W/login/scripts/$c" lena 2>&1)"
+  check "$c, password ${given:-from the Secret}: on standard input only" eq \
+    "$out:$(cat "$STATE/stdin"):$(grep -c 'pw-' "$STATE/args" || true)" "tok:${given:-pw-Secret}:0"
+done; done
 
 echo "PASS $pass checks"

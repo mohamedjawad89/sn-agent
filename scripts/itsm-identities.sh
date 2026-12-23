@@ -36,7 +36,11 @@ new_password() {
   [ "${#p}" = 16 ] || { echo "no random password from openssl" >&2; return 1; }
   printf '%s' "$p"
 }
-if [ "$MODE" != roles ] && ! oc get secret "$SECRET" -n "$SECRET_NS" >/dev/null 2>&1; then
+# A read that fails is not "missing": the run stops there and changes nothing.
+unread() { echo "could not read Secret $SECRET_NS/$SECRET: stopped, so that no password is replaced" >&2; exit 1; }
+have=x
+[ "$MODE" = roles ] || have="$(oc get secret "$SECRET" -n "$SECRET_NS" --ignore-not-found -o name)" || unread
+if [ -z "$have" ]; then
   # on standard input, so the passwords are in no command line; "create" never replaces a Secret that is there
   p1="$(new_password)"; p2="$(new_password)"
   printf '%s\n%s\n' "$p1" "$p2" | jq -Rn --arg n "$SECRET" --arg ns "$SECRET_NS" '[inputs] as $p
@@ -48,8 +52,8 @@ fi
 pw() { oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath="{.data.$1}" | base64 -d; }
 # The Secret gets key msg-admin when it lacks one (a JSON patch "add" from a private file, so the password is
 # in no command line); an existing key is kept as it is.
-if [ "$MODE" != roles ] \
-    && [ -z "$(oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath='{.data.msg-admin}')" ]; then
+[ "$MODE" = roles ] || have="$(oc get secret "$SECRET" -n "$SECRET_NS" -o jsonpath='{.data.msg-admin}')" || unread
+if [ -z "$have" ]; then
   patch_file="$(umask 077 && mktemp "${TMPDIR:-/tmp}/desk-users.XXXXXX")"
   # the file holds the new password (base64): removed on any exit, an interrupt included
   trap 'rm -f "$patch_file"' EXIT; trap 'exit 130' INT TERM
@@ -61,6 +65,7 @@ if [ "$MODE" != roles ] \
   rm -f "$patch_file"; unset p1
   echo "added key msg-admin to Secret $SECRET_NS/$SECRET with a random password (not printed)"
 fi
+unset have
 
 DOMAIN="$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')"
 KC="https://sso.${DOMAIN}"
