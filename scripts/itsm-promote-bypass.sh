@@ -14,7 +14,7 @@
 #              Application patch instead of applying it: the Application env-secured is not changed
 set -euo pipefail
 NS=desk-build APP=env-secured APP_NS=openshift-gitops
-IMG_NAME=image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal
+IMG_NAME=image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal
 RUN="" DIGEST="" DRY=0
 while [ $# -gt 0 ]; do
   case "$1" in

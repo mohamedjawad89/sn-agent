@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: portal
-          image: image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal:latest
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal:latest
           imagePullPolicy: Always
           env:
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics"}   # RHSB-2026-018 (java4shell): until fixed OpenJDK images ship
@@ -45,11 +45,11 @@ spec:
             - {name: AGENT_SYSTEM_PROMPT_FILE, value: /etc/desk/prompt/systemPrompt}
             # login still happens (beat 1), but the free app does nothing with the identity
             - name: QUARKUS_OIDC_AUTH_SERVER_URL
-              valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: auth-server-url}}
+              valueFrom: {secretKeyRef: {name: desk-portal-oidc, key: auth-server-url}}
             - name: QUARKUS_OIDC_CLIENT_ID
-              valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: client-id}}
+              valueFrom: {secretKeyRef: {name: desk-portal-oidc, key: client-id}}
             - name: QUARKUS_OIDC_CREDENTIALS_SECRET
-              valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: client-secret}}
+              valueFrom: {secretKeyRef: {name: desk-portal-oidc, key: client-secret}}
             # hybrid: a browser without a Bearer header gets the code-flow login; a request with a Keycloak Bearer
             # token (scripts/itsm-smoke.sh, evidence scripts) is accepted on /api/* instead of a 302 to the login page
             - {name: QUARKUS_OIDC_APPLICATION_TYPE, value: hybrid}

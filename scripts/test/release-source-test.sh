@@ -34,10 +34,10 @@ case "$*" in
   "get build/x"*) cat "$STATE/phase" 2>/dev/null || echo Complete;;
   "get istag"*) [ ! -f "$STATE/no-istag" ] || exit 1; cat "$STATE/image" 2>/dev/null || true;;
   "get builds"*) [ ! -f "$STATE/no-builds" ] || exit 1; cat "$STATE/builds" 2>/dev/null || echo '{"items": []}';;
-  "get pipelinerun parasol-portal-release-"*reason*) cat "$STATE/reason" 2>/dev/null || true;;
-  "get pipelinerun parasol-portal-release-"*git-url*) cat "$STATE/source" 2>/dev/null || true;;
-  "get pipelinerun parasol-portal-release-"*DIGEST*) echo sha256:1;;
-  "get pipelinerun parasol-portal-release-"*GATE*) echo failed;;
+  "get pipelinerun desk-portal-release-"*reason*) cat "$STATE/reason" 2>/dev/null || true;;
+  "get pipelinerun desk-portal-release-"*git-url*) cat "$STATE/source" 2>/dev/null || true;;
+  "get pipelinerun desk-portal-release-"*DIGEST*) echo sha256:1;;
+  "get pipelinerun desk-portal-release-"*GATE*) echo failed;;
   "get application env-secured"*) echo '["x@sha256:1"]';;
   "get pvc"*) echo '{"items":[]}';;
 esac

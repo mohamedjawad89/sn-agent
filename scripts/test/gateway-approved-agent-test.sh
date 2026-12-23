@@ -82,7 +82,7 @@ def auds(t): return L([t["aud"]] if isinstance(t["aud"], str) else t["aud"])
 new_rule, old_rule = (eval("lambda t: " + to_python(c), {"auds": auds}) for c in (NEW, OLD))
 
 def tok(iss, azp, **kw): return dict(iss=iss, azp=azp, **kw)
-own = dict(owner_enabled=True, aud=["parasol-portal", GW_AUD])
+own = dict(owner_enabled=True, aud=["desk-portal", GW_AUD])
 # (token, expected new result, what)
 table = [
     (tok(MSG, "msg-desk-agent"), True, "realm msg + msg-desk-agent: accepted"),
@@ -94,7 +94,7 @@ table = [
         (MSG + "2", "msg2"), (MSG + "/", "with a slash"), (MSG.upper(), "in capitals"), (MSG.replace("https", "http"), "over http"),
         (MSG.replace(D, D + ".evil.test"), "on another host"), ("https://evil.test/?" + MSG, "inside another address"), ("", "empty"))),
     *((tok(iss, azp), False, f"{where} + {azp}: refused") for iss, where in ((PARASOL, "old realm"), (MSG, "realm msg"))
-      for azp in ("parasol-claims-agent", "parasol-fraud-agent", "parasol-portal", "msg-desk-portal", "msg-desk-cli", "msg-desk-agent2", "MSG-DESK-AGENT", "")),
+      for azp in ("parasol-claims-agent", "parasol-fraud-agent", "desk-portal", "msg-desk-portal", "msg-desk-cli", "msg-desk-agent2", "MSG-DESK-AGENT", "")),
     *((tok(iss, "agent-lena", **own), False, f"{where} + agent-lena, enabled, gateway aud: refused") for iss, where in ((PARASOL, "old realm"), (MSG, "realm msg"))),
 ]
 for t, want, what in table:

@@ -230,7 +230,7 @@ spec:
     - {name: image, type: string}
     - {name: image-digest, type: string}
     # Exactly the name the secured overlay's `images:` entry uses (gitops/envs/secured/kustomization.yaml).
-    - {name: image-name, type: string, default: "image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal"}
+    - {name: image-name, type: string, default: "image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal"}
     - {name: application, type: string, default: env-secured}
     - {name: application-namespace, type: string, default: openshift-gitops}
     # The MLflow Prompt Registry entry (name@alias) and the MLflow agent version (name@version and its model id) the

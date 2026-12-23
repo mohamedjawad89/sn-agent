@@ -11,7 +11,7 @@
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
-  name: parasol-portal-secure-build
+  name: desk-portal-secure-build
   labels:
     pipelines.openshift.io/runtime: quarkus
     pipelines.openshift.io/strategy: docker
@@ -20,8 +20,8 @@ spec:
     # The repository and branch to build. No default: a run without them is refused, so it never builds another repository.
     - {name: git-url, type: string}
     - {name: revision, type: string}
-    - {name: output-image, type: string, default: "image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal:signed"}
-    - {name: path-context, type: string, default: "source/apps/parasol-portal/app"}
+    - {name: output-image, type: string, default: "image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal:signed"}
+    - {name: path-context, type: string, default: "source/apps/desk-portal/app"}
     - {name: dockerfile, type: string, default: "Containerfile"}
     # Agent config the gate evaluates: production (the production prompt, passes) or
     # candidate-shortened (the shortened candidate prompt, blocked). Recorded as the agent version's variant.

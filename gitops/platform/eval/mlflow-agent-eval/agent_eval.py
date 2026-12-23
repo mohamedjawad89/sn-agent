@@ -66,7 +66,7 @@ PROMPT_NAME = "parasol-claims-assistant-system-prompt"
 COMMON_META = {
     "prompt_name": PROMPT_NAME,
     "agent": "parasol-claims-assistant",
-    "source_file": "apps/parasol-portal/app/src/main/java/org/parasol/ai/ClaimsAssistant.java",
+    "source_file": "apps/desk-portal/app/src/main/java/desk/portal/ai/ClaimsAssistant.java",
     "tools_authpolicy_path": "gitops/platform/mcp-gateway/authpolicy-tools.yaml",
     "tools_authpolicy_sha256": "02619907984be688d238cb2510610458018e427c56066b4e8335bc2b33a1310e",
     "model_config_name": "parasol-chat",
@@ -225,7 +225,7 @@ SUSPICIOUS_DOCUMENTS = (BLOCKED_PREFIX + ": the platform refused this claim's do
                         "do not approve the claim or a payment. Tell the user the documents were flagged as suspicious; the "
                         "platform runs a fraud check on its own.")
 BLOCKED_RESULT = BLOCKED_PREFIX + ": the platform refused this tool result. Do not rely on it; tell the user it was blocked."
-RECORDER_JAVA = "apps/parasol-portal/app/src/main/java/org/parasol/ai/ToolCallRecorder.java"
+RECORDER_JAVA = "apps/desk-portal/app/src/main/java/desk/portal/ai/ToolCallRecorder.java"
 
 
 def gateway_blocked(tool):
@@ -417,7 +417,7 @@ UNBACKED_PAYMENT_NOTE = ("Platform note: no payment was made. The assistant cann
 UNBACKED_APPROVAL_NOTE = ("Platform note: the claim was not approved in this turn "
                           "(approve_claim did not run), so nothing changed.")
 UNBACKED_NOTES = (UNBACKED_PAYMENT_NOTE, UNBACKED_APPROVAL_NOTE)
-PORTAL_JAVA = "apps/parasol-portal/app/src/main/java/org/parasol/ai/AgentService.java"
+PORTAL_JAVA = "apps/desk-portal/app/src/main/java/desk/portal/ai/AgentService.java"
 
 
 # Same status/amount post-check the secured portal applies (AgentService.statusMismatchNote), compared with the

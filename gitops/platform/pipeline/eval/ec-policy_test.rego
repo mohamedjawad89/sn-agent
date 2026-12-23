@@ -7,7 +7,7 @@ import rego.v1
 
 digest := "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
 
-repository := "image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal"
+repository := "image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal"
 
 portal := concat("", [repository, digest])
 
@@ -25,9 +25,9 @@ image(ref, pipeline, task) := {
 
 codes(x) := {r.code | some r in parasol.deny with input as x}
 
-good := image(portal, "parasol-portal-secure-build", "build-container")
+good := image(portal, "desk-portal-secure-build", "build-container")
 
-built(ref) := codes(image(ref, "parasol-portal-secure-build", "build-container"))
+built(ref) := codes(image(ref, "desk-portal-secure-build", "build-container"))
 
 # as scripts/itsm-promote-bypass.sh passes it
 test_the_portal_is_accepted if codes(good) == set()
@@ -49,20 +49,20 @@ test_a_second_digest_or_at_sign_is_refused if {
 
 test_the_same_name_elsewhere_is_refused if {
 	every r in [
-		"registry.example/another/parasol-portal",
-		"registry.example/desk-build/parasol-portal",
-		"image-registry.openshift-image-registry.svc:5000/another/parasol-portal",
-		"registry.example/image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal",
-		"image-registry-openshift-image-registry.svc:5000/desk-build/parasol-portal",
-		"image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal-2",
-		"image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal:latest",
+		"registry.example/another/desk-portal",
+		"registry.example/desk-build/desk-portal",
+		"image-registry.openshift-image-registry.svc:5000/another/desk-portal",
+		"registry.example/image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal",
+		"image-registry-openshift-image-registry.svc:5000/desk-build/desk-portal",
+		"image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal-2",
+		"image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal:latest",
 	] {
 		built(concat("", [r, digest])) == {"parasol.image_is_the_portal"}
 	}
 }
 
 test_another_task_or_pipeline_is_refused if {
-	codes(image(portal, "parasol-portal-secure-build", "unit-tests")) == {"parasol.built_by_expected_pipeline"}
+	codes(image(portal, "desk-portal-secure-build", "unit-tests")) == {"parasol.built_by_expected_pipeline"}
 	codes(image(portal, "another-pipeline", "build-container")) == {"parasol.built_by_expected_pipeline"}
 }
 
@@ -79,6 +79,6 @@ test_the_retired_vendor_build_is_refused if {
 
 test_another_image_is_refused_whoever_built_it if {
 	other := concat("", ["registry.example/desk-build/other", digest])
-	codes(image(other, "parasol-portal-secure-build", "build-container")) == {"parasol.image_is_the_portal"}
+	codes(image(other, "desk-portal-secure-build", "build-container")) == {"parasol.image_is_the_portal"}
 	codes(image(other, "none", "none")) == {"parasol.image_is_the_portal", "parasol.built_by_expected_pipeline"}
 }

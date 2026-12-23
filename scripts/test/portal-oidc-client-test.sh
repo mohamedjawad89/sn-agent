@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test (no cluster, no Keycloak): scripts/portal-oidc-client.sh on realm msg against a stub Keycloak admin API (curl)
-# and a stub oc. It writes only to realm msg, writes Secret parasol-portal-oidc in both portal namespaces without
+# and a stub oc. It writes only to realm msg, writes Secret desk-portal-oidc in both portal namespaces without
 # printing the client secret, and sets identity provider openshift-sa to this cluster's ServiceAccount issuer (its own
 # or the default) with the provider's other settings kept. A failed read or write of the issuer ends with an error,
 # after the portal Secrets are written. The Keycloak admin's password reaches curl on standard input only, in this script
@@ -68,11 +68,11 @@ check() { local what="$1"; shift
 eq() { [ "$1" = "$2" ] || { echo "     expected [$2], got [$1]" >&2; return 1; }; }
 reset() { fresh; : > "$STATE/issuer"; }
 run() { rc=0; "$W/repo/scripts/portal-oidc-client.sh" < /dev/null > "$W/out" 2>&1 || rc=$?; }
-secrets="desk-free parasol-portal-oidc https://sso.apps.example.test/realms/msg;desk-secured parasol-portal-oidc https://sso.apps.example.test/realms/msg;"
+secrets="desk-free desk-portal-oidc https://sso.apps.example.test/realms/msg;desk-secured desk-portal-oidc https://sso.apps.example.test/realms/msg;"
 
 reset; echo "https://issuer.example.test" > "$STATE/issuer"; run
 check "exit 0" eq "$rc" 0
-check "Secret parasol-portal-oidc in both portal namespaces, realm msg" eq "$(sort "$STATE/applied" | tr '\n' ';')" "$secrets"
+check "Secret desk-portal-oidc in both portal namespaces, realm msg" eq "$(sort "$STATE/applied" | tr '\n' ';')" "$secrets"
 check "only realm msg is written" eq "$(grep -v '^GET \|openid-connect/token' "$STATE/curl.log" | tr '\n' ';')" \
   "PUT /admin/realms/msg;POST /admin/realms/msg/clients;PUT /admin/realms/msg/identity-provider/instances/openshift-sa;"
 check "the client secret is not printed" bash -c "! grep -q 'Sx-client-secret-9' '$W/out'"

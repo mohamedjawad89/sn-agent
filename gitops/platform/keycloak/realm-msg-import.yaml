@@ -2,7 +2,7 @@
 # A KeycloakRealmImport only creates a realm: later changes to an existing one come from scripts/itsm-identities.sh.
 # It holds the desk's portal, agent and script clients:
 #   msg-desk-portal  portal login (quarkus-oidc web-app); scripts/portal-oidc-client.sh mirrors its secret into
-#                    Secret parasol-portal-oidc in desk-free and desk-secured (never committed)
+#                    Secret desk-portal-oidc in desk-free and desk-secured (never committed)
 #   msg-desk-agent   the secured portal's agent identity: no secret, its pod's ServiceAccount token (claims-agent in
 #                    desk-secured) as client assertion; token exchange on the user's behalf; ceiling = the desk tools
 #   msg-desk-cli     headless script logins (scripts/token.sh): public, password grant only
@@ -49,7 +49,7 @@ spec:
       - https://portal.apps.CLUSTER_DOMAIN
       defaultClientScopes: [roles, profile, email]
       optionalClientScopes: [groups]
-      # tool: roles in the ID token too (as parasol-portal does), and the agent in the audience so it may exchange it
+      # tool: roles in the ID token too (as desk-portal does), and the agent in the audience so it may exchange it
       protocolMappers:
       - name: portal-client-roles
         protocol: openid-connect

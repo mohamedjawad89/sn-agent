@@ -190,7 +190,7 @@ The evaluation gate of the pipeline still asks the insurance questions of the up
 
 | Folder | What it is |
 |---|---|
-| `apps/parasol-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant built in |
+| `apps/desk-portal` | The Service Desk portal (Quarkus back end, React and PatternFly front end) with the assistant built in |
 | `apps/mcp-servers/itsm` | The six tool servers: `sn-incident`, `sn-change`, `sn-knowledge`, `sn-cmdb`, `service-health`, `package-ops`, their shared code `sn-common`, and `sn-mock`, a stand-in for ServiceNow that the tests use |
 | `apps/keycloak-agent-mapper` | An add-on for Keycloak that the install builds in; the desk itself does not use it |
 | `gitops/` | Everything the cluster runs, declared for Argo CD: platform, the unsecured and secured environments, builds |
@@ -220,7 +220,7 @@ monitoring panels, and [names that say parasol](#names-that-still-say-parasol).
 No cluster, no sign-in, no model. Needs Node.js 18 or newer and npm.
 
 ```bash
-cd apps/parasol-portal/app/src/main/webui
+cd apps/desk-portal/app/src/main/webui
 npm ci
 npm run start:mock
 ```
@@ -422,7 +422,7 @@ Names: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`;
 
 ### Names that still say parasol
 
-Folders, namespaces, images and some identifiers (for example `parasol-portal`, `desk-secured`) keep the
+Folders, namespaces, images and some identifiers (for example `desk-portal`, `desk-secured`) keep the
 upstream names on purpose: the install, the pipelines and the cluster resources refer to them, and renaming them
 is a separate, larger change. The code written for this demo uses its own, company-neutral names (`desk.itsm`, `desk-itsm`, `desk-*`), so a new company name only changes display text.
 

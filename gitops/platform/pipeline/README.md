@@ -49,7 +49,7 @@ platform still masks it. The comparison uses only the cases both golden-set vers
 `JUDGE_MODEL` (default gpt-oss-120b) on its own key in secret `maas-eval-key` (data keys endpoint, key, model). Below the 0.95 pass-rate gate the gate is `failed` and `promote` is skipped. `verify-conforma` is the Conforma gate (`ec validate image`, policy `eval/ec-policy.rego`): the image
 signature and the SLSA provenance verify against Tekton Chains' keyless identity (Fulcio certificate, Rekor entries),
 the provenance states that the expected pipeline task built the image (`build-container` of
-`parasol-portal-secure-build`),
+`desk-portal-secure-build`),
 and the image is pinned by digest; a violation fails the task and promote is skipped. The SBOM's sha256 is a
 `generate-sbom` result (`SBOM_SHA256`), so it is part of the PipelineRun provenance Chains signs. `promote` pins the released prompt
 (ConfigMap `desk-secured/agent-prompt-release`: the registered text the gate evaluated and its registry
@@ -89,8 +89,8 @@ time proves the signature was made while the certificate was valid.
 
 ## Admission (desk-secured)
 
-`ClusterImagePolicy parasol-portal-must-be-signed` requires Tekton Chains' keyless signature (Fulcio certificate for
-its SPIFFE identity, Rekor entry) for any `…/desk-build/parasol-portal**` image. The webhook enforces on namespaces
+`ClusterImagePolicy desk-portal-must-be-signed` requires Tekton Chains' keyless signature (Fulcio certificate for
+its SPIFFE identity, Rekor entry) for any `…/desk-build/desk-portal**` image. The webhook enforces on namespaces
 labelled `policy.rhtas.com/include=true`. `no-match-policy` is set to `allow` on
 `config-policy-controller` so the *other* (not-yet-signed) workloads in `desk-secured` are
 untouched — only an unsigned **portal** is refused:
@@ -108,5 +108,5 @@ oc label namespace desk-secured policy.rhtas.com/include=true --overwrite
 TrustRoot and ClusterImagePolicy rendered from this cluster's TUF root, Fulcio, Rekor and OIDC issuer
 (`gitops/platform/tas/clusterimagepolicy-keyless.yaml` is the template), and the
 `policy.rhtas.com/include=true` label on `desk-secured`. `scripts/pipeline-runs.sh` starts the
-release runs (`parasol-portal-release-production` promotes; `parasol-portal-release-candidate-shortened` is
+release runs (`desk-portal-release-production` promotes; `desk-portal-release-candidate-shortened` is
 blocked by the gate); `install.sh` runs it and waits for the production run.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Idempotent: create/update the portal's confidential OIDC client msg-desk-portal in the desk's realm msg
 # (gitops/envs/secured/itsm-realm.env, scripts/itsm-realm.sh) for the portal login (quarkus-oidc web-app), and mirror
-# its secret and realm URL into Secret parasol-portal-oidc in desk-free and desk-secured. The client secret is
+# its secret and realm URL into Secret desk-portal-oidc in desk-free and desk-secured. The client secret is
 # NEVER printed or committed. It also sets the issuer of this cluster's ServiceAccount tokens, which the desk agent
 # signs in with. Browser login only (authorization code). The scripts log desk users in through the public client
 # msg-desk-cli (scripts/token.sh), so direct grants stay off here.
@@ -17,7 +17,7 @@ DOMAIN="$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')"
 KC="https://sso.${DOMAIN}"
 REALM=$ITSM_REALM
 CLIENT_ID=$ITSM_PORTAL_CLIENT
-SECRET_NAME=parasol-portal-oidc
+SECRET_NAME=desk-portal-oidc
 [ $# -eq 0 ] || { echo "usage: $0" >&2; exit 2; }
 
 echo "keycloak=$KC realm=$REALM client=$CLIENT_ID"

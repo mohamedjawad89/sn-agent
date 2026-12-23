@@ -1,6 +1,6 @@
 apiVersion: image.openshift.io/v1
 kind: ImageStream
-metadata: {name: parasol-portal}
+metadata: {name: desk-portal}
 ---
 # Red Hat build of Keycloak + the agent-effective-permissions mapper (scripts/keycloak-agent-image.sh)
 apiVersion: image.openshift.io/v1

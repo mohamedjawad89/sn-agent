@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The two release runs the guide shows (06/07), with fixed names:
-#   parasol-portal-release-production           the production prompt (gitops/envs/secured/system-prompt.txt,
+#   desk-portal-release-production           the production prompt (gitops/envs/secured/system-prompt.txt,
 #                                               registered as alias production): gate passes; promote pins
 #                                               that prompt (ConfigMap agent-prompt-release) and the signed
 #                                               digest on the Argo CD Application env-secured (no Git write)
-#   parasol-portal-release-candidate-shortened  the shortened candidate prompt (prompt alias candidate):
+#   desk-portal-release-candidate-shortened  the shortened candidate prompt (prompt alias candidate):
 #                                               gate fails (below 0.95), promote is skipped
 # Idempotent: an existing run is kept, except a production run that did not promote what env-secured pins
 # (not Succeeded, no PROMOTED_DIGEST, or a digest other than the pin) and a candidate run without a gate verdict
@@ -21,7 +21,7 @@ NS=desk-build
 . scripts/repo-source.sh; repo_source || exit 1
 . scripts/gate-image.sh
 run() {  # run <candidate> <prompt alias> <prompt file in the repo>
-  local name="parasol-portal-release-$1" st stale="" d pin src
+  local name="desk-portal-release-$1" st stale="" d pin src
   st=$(oc get pipelinerun "$name" -n $NS -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || true)
   if [ -n "$st" ]; then
     src=$(oc get pipelinerun "$name" -n $NS -o jsonpath='{.spec.params[?(@.name=="git-url")].value} {.spec.params[?(@.name=="revision")].value}')
@@ -67,16 +67,16 @@ d["spec"]["params"]=[{"name":"git-url","value":os.environ["REPO_URL"]},{"name":"
 print(yaml.safe_dump(d))' "$name" "$1" "$2" "$3" | oc create -f - >/dev/null
   echo "$name started (candidate $1)"
 }
-oc get pipeline parasol-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)"; exit 1; }
+oc get pipeline desk-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)"; exit 1; }
 run candidate-shortened candidate gitops/platform/pipeline/prompts/v2.txt
 run production production gitops/envs/secured/system-prompt.txt
 [ "${1:-}" = --wait ] || { echo "watch: oc get pipelinerun -n $NS -w   (console: Pipelines > desk-build)"; exit 0; }
 for i in $(seq 1 90); do   # deadline 45 min
-  line=$(oc get pipelinerun -n $NS -l tekton.dev/pipeline=parasol-portal-secure-build \
+  line=$(oc get pipelinerun -n $NS -l tekton.dev/pipeline=desk-portal-secure-build \
     -o jsonpath='{range .items[*]}{.metadata.name}={.status.conditions[0].reason} {end}' 2>/dev/null)
   echo "$(date +%T) $line"
   case "$line" in *Running*|*Started*|*=\ *) sleep 30;; *) break;; esac
 done
-d=$(oc get pipelinerun parasol-portal-release-production -n $NS -o jsonpath='{.status.results[?(@.name=="PROMOTED_DIGEST")].value}' 2>/dev/null)
-[ -n "$d" ] || { echo "production did not promote (console: Pipelines > desk-build > parasol-portal-release-production)"; exit 1; }
+d=$(oc get pipelinerun desk-portal-release-production -n $NS -o jsonpath='{.status.results[?(@.name=="PROMOTED_DIGEST")].value}' 2>/dev/null)
+[ -n "$d" ] || { echo "production did not promote (console: Pipelines > desk-build > desk-portal-release-production)"; exit 1; }
 echo "production promoted $d: $(oc get application env-secured -n openshift-gitops -o jsonpath='{.status.sync.status}/{.status.health.status}')"

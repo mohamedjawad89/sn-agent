@@ -11,17 +11,17 @@ spec:
     targets: targets
     root: ${TUF_ROOT_B64}
 ---
-# parasol-portal admission. Enforced on policy.rhtas.com/include=true namespaces. One authority, chains-keyless: a
+# desk-portal admission. Enforced on policy.rhtas.com/include=true namespaces. One authority, chains-keyless: a
 # signature by Tekton Chains (certificate from Fulcio for the Chains controller's SPIFFE ID) with its entry in Rekor.
 # Rekor's entry time proves the signature was made while the 10-minute certificate was valid, so the image stays
 # admissible after the certificate expires.
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
 metadata:
-  name: parasol-portal-must-be-signed
+  name: desk-portal-must-be-signed
 spec:
   images:
-    - glob: "image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal**"
+    - glob: "image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal**"
   authorities:
     - name: chains-keyless
       keyless:

@@ -24,7 +24,7 @@ done
 [ -n "$GIT_URL" ] || { echo "no --git-url and no origin remote" >&2; exit 2; }
 REPO_URL="$GIT_URL" REPO_REVISION="$REV"
 . scripts/repo-source.sh; repo_source || exit 2   # no user or password in the address; the message does not print it
-oc get pipeline parasol-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)" >&2; exit 1; }
+oc get pipeline desk-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)" >&2; exit 1; }
 
 NAME="desk-portal-release-$(date -u +%Y%m%d-%H%M%S)"
 . scripts/gate-image.sh; gate_ready "$NAME" || exit 1
@@ -37,7 +37,7 @@ metadata:
   namespace: $NS
   labels: {desk.example/release-path: bypass}
 spec:
-  pipelineRef: {name: parasol-portal-secure-build}
+  pipelineRef: {name: desk-portal-secure-build}
   params:
     - {name: git-url, value: "$GIT_URL"}
     - {name: revision, value: "$REV"}

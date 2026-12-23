@@ -96,7 +96,7 @@ spec:
       otlphttp/mlflow:
         traces_endpoint: https://mlflow.redhat-ods-applications.svc:8443/v1/traces
         # MLflow 3.x workspaces: route chat spans into the desk-secured workspace's
-        # "parasol-portal-chat" experiment (id 1, created by scripts/mlflow-experiment.sh).
+        # "desk-portal-chat" experiment (id 1, created by scripts/mlflow-experiment.sh).
         # RBAC for the write is in mlflow-rbac.yaml.
         headers:
           Authorization: "Bearer ${env:MLFLOW_TOKEN}"

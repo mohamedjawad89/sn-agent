@@ -42,7 +42,7 @@ os.environ.setdefault("MLFLOW_TRACKING_INSECURE_TLS", "true")
 
 common = {
     "agent": "parasol-claims-assistant",
-    "source_file": "apps/parasol-portal/app/src/main/java/org/parasol/ai/ClaimsAssistant.java",
+    "source_file": "apps/desk-portal/app/src/main/java/desk/portal/ai/ClaimsAssistant.java",
     "tools_authpolicy_path": "gitops/platform/mcp-gateway/authpolicy-tools.yaml",
     "tools_authpolicy_sha256": "02619907984be688d238cb2510610458018e427c56066b4e8335bc2b33a1310e",
     "model_id": os.environ.get("AGENT_MODEL", "qwen3-14b"),

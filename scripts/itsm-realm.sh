@@ -3,7 +3,7 @@
 # The realm is msg, written as ITSM_REALM=msg in gitops/envs/secured/itsm-realm.env; the secured portal reads the same
 # file through ConfigMap itsm-realm (README, "Desk realm"). Any other value stops the script.
 #   ITSM_REALM          msg
-#   ITSM_PORTAL_CLIENT  the portal login client (Secret parasol-portal-oidc, scripts/portal-oidc-client.sh)
+#   ITSM_PORTAL_CLIENT  the portal login client (Secret desk-portal-oidc, scripts/portal-oidc-client.sh)
 #   ITSM_AGENT_CLIENT   the secured portal's agent identity (token exchange; azp at the MCP gateway)
 #   ITSM_CLI_CLIENT     the headless login of the scripts (scripts/token.sh)
 _itsm_realm_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/gitops/envs/secured/itsm-realm.env"

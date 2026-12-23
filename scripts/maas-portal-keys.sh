@@ -16,7 +16,7 @@ mint() {  # $1 = subscription name ; echoes the key (sk-...)
   oc exec -n "$NS" deploy/guardrails-proxy -- python3 -c '
 import json, ssl, sys, urllib.request as u
 ctx = ssl.create_default_context(cafile="/etc/service-ca/service-ca.crt")
-body = {"name": "parasol-portal-" + sys.argv[3], "description": "secured portal " + sys.argv[3] + " tier",
+body = {"name": "desk-portal-" + sys.argv[3], "description": "secured portal " + sys.argv[3] + " tier",
         "expiresIn": "30d", "subscription": sys.argv[3]}
 req = u.Request(sys.argv[1] + "/maas-api/v1/api-keys", json.dumps(body).encode(),
                 {"Authorization": "Bearer " + sys.argv[2], "content-type": "application/json"})

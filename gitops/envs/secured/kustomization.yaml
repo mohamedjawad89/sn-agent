@@ -22,11 +22,11 @@ resources:
 # pipeline's promote task sets it on the Argo CD Application env-secured (spec.source.kustomize.images,
 # plus kustomize.replicas portal=1, as `NAME=NAME@sha256:...` on the name below). Until the first
 # promote the Git values are PLACEHOLDERS: an all-zero digest (admission requires digests in this
-# namespace) on a name outside the admission policy's parasol-portal** glob (admission checks
-# ReplicaSets too, so an unsigned parasol-portal digest would wedge the rollout), and 0 portal replicas,
+# namespace) on a name outside the admission policy's desk-portal** glob (admission checks
+# ReplicaSets too, so an unsigned desk-portal digest would wedge the rollout), and 0 portal replicas,
 # so nothing is pulled and Argo CD stays Healthy. desk-free stays on :latest.
 images:
-  - name: image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal
+  - name: image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal
     newName: image-registry.openshift-image-registry.svc:5000/desk-build/awaiting-first-promote   # placeholder
     digest: sha256:0000000000000000000000000000000000000000000000000000000000000000                 # placeholder
 replicas:

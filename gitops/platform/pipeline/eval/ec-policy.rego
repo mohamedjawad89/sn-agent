@@ -36,12 +36,12 @@ deny contains result if {
 	}
 }
 
-portal_reference := `^image-registry\.openshift-image-registry\.svc:5000/desk-build/parasol-portal(:signed)?(@sha256:[0-9a-f]*)?$`
+portal_reference := `^image-registry\.openshift-image-registry\.svc:5000/desk-build/desk-portal(:signed)?(@sha256:[0-9a-f]*)?$`
 
 # METADATA
 # title: Built by the expected pipeline
 # description: >-
-#   A SLSA provenance attestation from Tekton Chains states that task build-container of parasol-portal-secure-build
+#   A SLSA provenance attestation from Tekton Chains states that task build-container of desk-portal-secure-build
 #   built this image. (Chains attests the TaskRun when it finishes; the PipelineRun's own provenance only exists after
 #   the whole run, so after this check.)
 # custom:
@@ -51,7 +51,7 @@ deny contains result if {
 	not built_by_expected_pipeline
 	result := {
 		"code": "parasol.built_by_expected_pipeline",
-		"msg": "No Tekton Chains provenance from parasol-portal-secure-build (task build-container)",
+		"msg": "No Tekton Chains provenance from desk-portal-secure-build (task build-container)",
 	}
 }
 
@@ -61,6 +61,6 @@ built_by_expected_pipeline if {
 	p := att.statement.predicate
 	p.builder.id == "https://tekton.dev/chains/v2"
 	p.buildType == "tekton.dev/v1/TaskRun"
-	p.invocation.environment.labels["tekton.dev/pipeline"] == "parasol-portal-secure-build"
+	p.invocation.environment.labels["tekton.dev/pipeline"] == "desk-portal-secure-build"
 	p.invocation.environment.labels["tekton.dev/pipelineTask"] == "build-container"
 }

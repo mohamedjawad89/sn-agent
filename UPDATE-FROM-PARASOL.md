@@ -21,7 +21,7 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
 **Before the push, with the old revision still in Git**
 
 1. Keep a checkout of the old revision (called `../old` below). Check that the desk is on `msg`: `ITSM_REALM` in ConfigMap
-   `desk-secured/itsm-realm`, and the address in Secret `parasol-portal-oidc` in `desk-free` and `desk-secured`. If
+   `desk-secured/itsm-realm`, and the address in Secret `desk-portal-oidc` in `desk-free` and `desk-secured`. If
    it is not, switch it with the old revision, as its README says ("Desk realm"); this one no longer can. Check that `lena`
    and `omar` can sign in on both portals.
 2. Look at the events of realm `parasol` for clients that others use. If someone may need the realm, export it, and keep the
@@ -70,7 +70,7 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
    ```
 
 9. Switch realm `parasol` off in Keycloak and repeat the first check of step 7. This is the last easy way back. Then a person
-   deletes the realm, and Secret `parasol-portal-oidc-parasol` in both portal namespaces if it is there. Leave `master`, `msg`
+   deletes the realm, and Secret `desk-portal-oidc-parasol` in both portal namespaces if it is there. Leave `master`, `msg`
    and the realms of others alone. If step 8 still lists the import, do not delete the realm.
 10. Set up the new guide beside the old one: `sync_app platform-showroom false`. A namespace cannot be renamed, so this makes
     `desk-guide` and deletes nothing. Open `https://showroom-desk-guide.apps.<cluster domain>`, sign in, and check that its

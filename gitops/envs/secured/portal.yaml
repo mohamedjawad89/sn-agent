@@ -1,5 +1,5 @@
 # The Parasol claims portal, secured: same image as desk-free, with the controls around it.
-#  - login with Keycloak (quarkus-oidc hybrid: browser code flow, or a Bearer token) from Secret parasol-portal-oidc
+#  - login with Keycloak (quarkus-oidc hybrid: browser code flow, or a Bearer token) from Secret desk-portal-oidc
 #  - the model call goes to the guardrails-proxy -> MaaS (agent-config endpoint; MaaS meters and rate-limits)
 #  - the MCP tools are reached ONLY through the MCP gateway, carrying the caller's token (per-tool AuthPolicy)
 #  - the system prompt is the RELEASED prompt (ConfigMap agent-prompt-release, pinned by the release); traces go to the OTel collector
@@ -26,7 +26,7 @@ spec:
       serviceAccountName: claims-agent
       containers:
         - name: portal
-          image: image-registry.openshift-image-registry.svc:5000/desk-build/parasol-portal
+          image: image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal
           imagePullPolicy: Always
           env:
             - {name: JDK_JAVA_OPTIONS, value: "-XX:-UseBASE64Intrinsics"}   # RHSB-2026-018 (java4shell): until fixed OpenJDK images ship
@@ -55,9 +55,9 @@ spec:
               valueFrom: {configMapKeyRef: {name: agent-config, key: ssoUrl}}
             # --- login: Keycloak OIDC hybrid, browser code flow or Bearer token (Secret created by Stream I in both namespaces) ---
             - name: QUARKUS_OIDC_CLIENT_ID
-              valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: client-id}}
+              valueFrom: {secretKeyRef: {name: desk-portal-oidc, key: client-id}}
             - name: QUARKUS_OIDC_CREDENTIALS_SECRET
-              valueFrom: {secretKeyRef: {name: parasol-portal-oidc, key: client-secret}}
+              valueFrom: {secretKeyRef: {name: desk-portal-oidc, key: client-secret}}
             # hybrid: a browser without a Bearer header gets the code-flow login; a request with a Keycloak Bearer
             # token (scripts/itsm-smoke.sh, evidence scripts) is accepted on /api/* instead of a 302 to the login page
             - {name: QUARKUS_OIDC_APPLICATION_TYPE, value: hybrid}

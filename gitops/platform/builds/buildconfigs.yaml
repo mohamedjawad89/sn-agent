@@ -1,6 +1,6 @@
 apiVersion: build.openshift.io/v1
 kind: BuildConfig
-metadata: {name: parasol-portal}
+metadata: {name: desk-portal}
 spec:
   successfulBuildsHistoryLimit: 2
   failedBuildsHistoryLimit: 2
@@ -9,7 +9,7 @@ spec:
     type: Docker
     dockerStrategy: {dockerfilePath: Containerfile}
   output:
-    to: {kind: ImageStreamTag, name: "parasol-portal:latest"}
+    to: {kind: ImageStreamTag, name: "desk-portal:latest"}
   resources:
     limits: {cpu: "2", memory: 4Gi}
 ---

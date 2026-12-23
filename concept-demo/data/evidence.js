@@ -34,7 +34,7 @@ CD.chain = [
     claims: ["k-trace"], joinClaims: ["k-trace-join"] },
   { id: "deploy", title: "Deployment",
     what: "The portal image is built by the pipeline, signed, re-checked by the release script and promoted by digest.",
-    example: "image: parasol-portal@sha256:<digest> (illustrative)",
+    example: "image: desk-portal@sha256:<digest> (illustrative)",
     gap: "Which digest served that request, and its admission event, need deployment evidence that is not available in the evidence reviewed. Signing does not prove the model is safe.",
     claims: ["e-deploy", "k-signing"], joinClaims: ["k-signing-live", "e-deploy-join"] }
 ];

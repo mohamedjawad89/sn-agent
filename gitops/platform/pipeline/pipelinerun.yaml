@@ -4,15 +4,15 @@
 # Prefer scripts/pipeline-runs.sh or scripts/itsm-release.sh: they check first that the evaluation gate's image was built
 # from the same repository and branch. A run created by hand as above skips that check.
 # candidate production (the production prompt) passes the agent-eval gate and promotes; the named runs the
-# guide shows are created by scripts/pipeline-runs.sh (parasol-portal-release-production and
-# parasol-portal-release-candidate-shortened, where the gate blocks the shortened candidate prompt).
+# guide shows are created by scripts/pipeline-runs.sh (desk-portal-release-production and
+# desk-portal-release-candidate-shortened, where the gate blocks the shortened candidate prompt).
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
-  generateName: parasol-portal-release-
+  generateName: desk-portal-release-
   namespace: desk-build
 spec:
-  pipelineRef: {name: parasol-portal-secure-build}
+  pipelineRef: {name: desk-portal-secure-build}
   params:
     - name: git-url
       value: "$REPO_URL"

@@ -23,7 +23,7 @@ CD.statusLabel = {
 
 (function () {
   var G = "showroom/content/modules/ROOT/pages/";
-  var J = "apps/parasol-portal/app/src/main/java/org/parasol/";
+  var J = "apps/desk-portal/app/src/main/java/desk/portal/";
   var T = "apps/mcp-servers/itsm/";
   var D = T + "sn-common/src/main/resources/itsm-data/";
   var K = "gitops/";
@@ -243,7 +243,7 @@ CD.statusLabel = {
     { id: "e-decision", status: "code",
       text: "The Approve confirmation posts to the desk API, which calls approve_change over MCP.",
       src: [{ path: J + "resources/ItsmResource.java", lines: "177-205" },
-            { path: "apps/parasol-portal/app/src/main/webui/src/app/components/ChangeApprovals/ChangeApprovals.tsx" }] },
+            { path: "apps/desk-portal/app/src/main/webui/src/app/components/ChangeApprovals/ChangeApprovals.tsx" }] },
     { id: "e-write", status: "code",
       text: "approve_change writes state and approval through the change store (on ServiceNow it reads them back), then adds an approval record and a work note.",
       src: [{ path: T + "sn-change/src/main/java/desk/itsm/change/ChangeTools.java", lines: "123-145" },

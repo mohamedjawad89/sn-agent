@@ -6,7 +6,7 @@
 # Idempotent: re-running prints the existing id. Run after the MLflow instance is Available.
 set -euo pipefail
 NS=${MLFLOW_NS:-desk-secured}
-NAME=${EXPERIMENT_NAME:-parasol-portal-chat}
+NAME=${EXPERIMENT_NAME:-desk-portal-chat}
 BASE=https://mlflow.redhat-ods-applications.svc:8443
 TOK=$(oc create token otel-collector -n observability)
 hdr=(-H "Authorization: Bearer $TOK" -H "x-mlflow-workspace: $NS" -H "Content-Type: application/json")
