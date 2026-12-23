@@ -2,7 +2,7 @@
 # install-step.sh <step> : one step of the install, run by an Argo CD hook Job of the root Application parasol
 # (gitops/bootstrap, started by install.sh) from a clone of this repository, in the installer image.
 # Environment: the values ConfigMap install-values (non-secret settings computed by install.sh) and the Secret
-# install-secrets (AGENT_KEY, GUARD_KEY, JUDGE_KEY, ASSISTANT_KEY). A WARN is printed with its re-run command and the
+# install-secrets (AGENT_KEY, GUARD_KEY, JUDGE_KEY). A WARN is printed with its re-run command and the
 # step continues (install.sh lists them at the end); only a failed precondition exits 1.
 # Steps, in order: operators secrets keycloak rhoai | images identities maas supply-chain demo release desk-images status
 { set +x; } 2>/dev/null   # never trace: the environment holds the keys of install-secrets
@@ -28,7 +28,7 @@ secrets)
     oc -n $ns create secret generic maas-credentials --from-literal=GENAI_API_KEY="$AGENT_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
   done
   oc -n parasol-secured delete secret agent-service-identity --ignore-not-found >/dev/null   # retired dev/dev service identity
-  scripts/maas-ext-model-secrets.sh   # upstream keys: agent model <- AGENT_KEY, guard <- GUARD_KEY, judge <- JUDGE_KEY, assistant <- ASSISTANT_KEY
+  scripts/maas-ext-model-secrets.sh   # upstream keys: agent model <- AGENT_KEY, guard <- GUARD_KEY, judge <- JUDGE_KEY
   ns=redhat-ai-gateway-infra   # MaaS API database (gitops/platform/rhoai/maas-db.yaml): password generated once, never printed
   if ! oc get secret maas-postgres -n $ns >/dev/null 2>&1; then
     pw=$(openssl rand -hex 16)
@@ -76,7 +76,7 @@ maas)
   scripts/kuadrant-ready.sh || warn "Kuadrant not Ready: no AuthPolicy is enforced (MaaS keys fail with 500)" "./install.sh --step maas"
   scripts/authorino-tls.sh || warn "Authorino TLS not applied (reverted); MaaS stays NotReady" "./install.sh --step maas"
   for i in $(seq 1 60); do [ "$(oc get datasciencecluster -o jsonpath='{.items[0].status.conditions[?(@.type=="ModelsAsAServiceReady")].status}')" = True ] && break; echo "$(date +%T) waiting for ModelsAsAServiceReady ($i/60)"; sleep 30; done
-  kustomize build gitops/platform/maas-tiers | envsubst '$GUARD_HOST $GUARD_MODEL $GUARD_MODEL_NAME $AGENT_MODEL_NAME $ASSISTANT_HOST $ASSISTANT_MODEL $ASSISTANT_MODEL_NAME' | oc apply -f - \
+  kustomize build gitops/platform/maas-tiers | envsubst '$GUARD_HOST $GUARD_MODEL $GUARD_MODEL_NAME $AGENT_MODEL_NAME' | oc apply -f - \
     || warn "MaaS tiers not applied (MaaS CRDs not ready?)" "./install.sh --step maas"
   scripts/maas-key.sh || warn "no MaaS key minted; parasol-secured keeps the upstream key" "./install.sh --step maas"
   scripts/maas-portal-keys.sh || warn "secured portal per-group MaaS keys (STAFF/CONTRACTOR) missing; the secured portal cannot start" "./install.sh --step maas"

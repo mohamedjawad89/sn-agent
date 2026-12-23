@@ -10,7 +10,7 @@
 #                                demo release desk-images status
 #   ./install.sh --apps          after a commit that changes gitops/bootstrap/apps: re-render only the demo's
 #                                Applications from the root Application (no step runs; promoted image pins are kept)
-# Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The four keys go to the
+# Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The three keys go to the
 # Secret install-secrets in namespace parasol-install, never to Git; everything else is a value of the root Application.
 # The ServiceNow values, when set, go from here straight to Secret itsm-servicenow (a full run and --step secrets):
 # they reach no step Job and no other Secret.
@@ -54,7 +54,7 @@ if [ "${1:-}" = --apps ]; then
   exit 0
 fi
 missing=""
-for v in AGENT_ENDPOINT AGENT_KEY GUARD_ENDPOINT GUARD_KEY JUDGE_ENDPOINT JUDGE_KEY ASSISTANT_ENDPOINT ASSISTANT_KEY; do
+for v in AGENT_ENDPOINT AGENT_KEY GUARD_ENDPOINT GUARD_KEY JUDGE_ENDPOINT JUDGE_KEY; do
   case "${!v:-}" in ""|*"<"*">"*) missing="$missing $v";; esac   # unset, or still the example placeholder
 done
 [ -z "$missing" ] || { echo "install.sh: missing required settings:$missing (copy install.env.example to install.env and fill it in)" >&2; exit 1; }
@@ -148,16 +148,15 @@ fi
 
 # Settings and the names derived from them (same rules as before: DNS-1123 object names from model ids)
 export AGENT_MODEL="${AGENT_MODEL:-qwen3-14b}" GUARD_MODEL="${GUARD_MODEL:-granite-guardian-3-1-8b}"
-export JUDGE_MODEL="${JUDGE_MODEL:-gpt-oss-120b}" ASSISTANT_MODEL="${ASSISTANT_MODEL:-qwen38-27b}"
+export JUDGE_MODEL="${JUDGE_MODEL:-gpt-oss-120b}"
 dns_name() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | cut -c1-63 | sed -E 's/^-+|-+$//g'; }
 AGENT_MODEL_NAME="$(dns_name "$AGENT_MODEL")" GUARD_MODEL_NAME="$(dns_name "$GUARD_MODEL")" JUDGE_MODEL_NAME="$(dns_name "$JUDGE_MODEL")"
-ASSISTANT_MODEL_NAME="$(dns_name "assistant-$ASSISTANT_MODEL")"   # must not equal the judge's when both use one model
 REPO_REVISION="${REPO_REVISION:-main}"
 CLUSTER_DOMAIN="$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')"
 host() { echo "$1" | sed -E 's#https?://([^/:]+).*#\1#'; }
 port() { local p; p="$(echo "$1" | sed -nE 's#https?://[^/:]+:([0-9]+).*#\1#p')"; echo "${p:-443}"; }
 AGENT_HOST="$(host "$AGENT_ENDPOINT")" AGENT_PORT="$(port "$AGENT_ENDPOINT")" GUARD_HOST="$(host "$GUARD_ENDPOINT")"
-JUDGE_HOST="$(host "$JUDGE_ENDPOINT")" ASSISTANT_HOST="$(host "$ASSISTANT_ENDPOINT")"
+JUDGE_HOST="$(host "$JUDGE_ENDPOINT")"
 # Keycloak: a lab instance in namespace keycloak is reused (realm msg is imported into it); else this demo's own.
 # Secured workloads reach it by its in-cluster Service; the tokens keep the public issuer.
 KC=true
@@ -168,7 +167,7 @@ if [ -z "${KEYCLOAK_INTERNAL_URL:-}" ]; then
   elif oc get svc keycloak -n keycloak >/dev/null 2>&1; then KEYCLOAK_INTERNAL_URL=https://keycloak.keycloak.svc:8443
   else KEYCLOAK_INTERNAL_URL=https://keycloak-service.keycloak.svc:8443; fi
 fi
-echo "Cluster $CLUSTER_DOMAIN, repo $REPO_URL@$REPO_REVISION, agent $AGENT_MODEL@$AGENT_HOST, guard $GUARD_MODEL@$GUARD_HOST, judge $JUDGE_MODEL@$JUDGE_HOST, assistant $ASSISTANT_MODEL@$ASSISTANT_HOST"
+echo "Cluster $CLUSTER_DOMAIN, repo $REPO_URL@$REPO_REVISION, agent $AGENT_MODEL@$AGENT_HOST, guard $GUARD_MODEL@$GUARD_HOST, judge $JUDGE_MODEL@$JUDGE_HOST"
 echo "Keycloak: $([ $KC = true ] && echo "this demo's instance" || echo "the lab's instance"), in-cluster $KEYCLOAK_INTERNAL_URL"
 
 echo "==> OpenShift GitOps"
@@ -201,17 +200,17 @@ if [ -n "$small" ]; then
   oc rollout status sts/openshift-gitops-application-controller -n $GNS --timeout=300s
 fi
 
-echo "==> Namespace $NS, Secret install-secrets (the four model keys)"
+echo "==> Namespace $NS, Secret install-secrets (the three model keys)"
 oc get ns $NS >/dev/null 2>&1 || oc create ns $NS >/dev/null
 oc -n $NS create secret generic install-secrets --from-literal=AGENT_KEY="$AGENT_KEY" --from-literal=GUARD_KEY="$GUARD_KEY" \
-  --from-literal=JUDGE_KEY="$JUDGE_KEY" --from-literal=ASSISTANT_KEY="$ASSISTANT_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
+  --from-literal=JUDGE_KEY="$JUDGE_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
 
 echo "==> Root Application parasol"
 q() { printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"; }   # a YAML double-quoted string
 VALS=""
 for v in CLUSTER_DOMAIN REPO_URL REPO_REVISION AGENT_ENDPOINT AGENT_MODEL AGENT_MODEL_NAME AGENT_HOST AGENT_PORT \
          GUARD_ENDPOINT GUARD_MODEL GUARD_MODEL_NAME GUARD_HOST JUDGE_ENDPOINT JUDGE_MODEL JUDGE_MODEL_NAME JUDGE_HOST \
-         ASSISTANT_ENDPOINT ASSISTANT_MODEL ASSISTANT_MODEL_NAME ASSISTANT_HOST KEYCLOAK_INTERNAL_URL \
+         KEYCLOAK_INTERNAL_URL \
          RHOAI_CHANNEL RHOAI_CSV SKIP_BUILDS SKIP_SEED SERVICENOW_URL; do
   [ -n "${!v+x}" ] && VALS="$VALS
           $v: $(q "${!v}")"   # optional ones only when set (RHOAI_CSV set and empty means: latest, Automatic)

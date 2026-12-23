@@ -216,7 +216,7 @@ endpoints. The install sets up the whole platform; it takes about one to two hou
 git clone <your fork of this repository>
 cd <its folder>
 cp install.env.example install.env      # git-ignored: it holds your model keys
-# edit install.env: the four required endpoint and key pairs; set REPO_URL to your fork and
+# edit install.env: the three required endpoint and key pairs; set REPO_URL to your fork and
 # REPO_REVISION to the branch the cluster should follow
 ./install.sh
 ```
@@ -360,6 +360,19 @@ result()  { oc get application "$1" -n $G -o jsonpath='[{.operation}] {.status.o
 
     ConfigMaps `kube-root-ca.crt` and `openshift-service-ca.crt`, the ServiceAccounts, Secrets and role bindings that
     OpenShift makes in every namespace, and events do not count.
+
+The model of the former personal assistant is no longer installed, but an installed cluster keeps it and a copy of its key.
+First run a full `./install.sh` (if you follow the steps above: after step 11). It takes the model out of the access rule
+and the key out of Secret `install-secrets`. Then delete the rest. `assistant-qwen38-27b` is `assistant-` and your former
+`ASSISTANT_MODEL`:
+
+```bash
+oc delete maassubscription parasol-tier-assistant parasol-tier-assistant-free -n models-as-a-service --ignore-not-found
+oc delete maasmodelref,externalmodel assistant-qwen38-27b -n models-as-a-service --ignore-not-found
+oc delete secret maas-upstream-assistant -n models-as-a-service --ignore-not-found
+```
+
+Its entry in the model registry `parasol-model-registry` can be archived in the OpenShift AI dashboard.
 
 Applications that are no longer in `gitops/bootstrap/apps` stay on the cluster with their objects. Remove those by hand, each
 from a list of its objects that you have checked; some share a namespace with the portal.

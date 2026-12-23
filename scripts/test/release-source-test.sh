@@ -100,7 +100,7 @@ gate "https://git.example/other.git main";     [ "$(sources) $built" = "BuildCon
 
 # ---- 4 install.sh --------------------------------------------------------------------------------------------------
 cp install.sh "$W/tree/"; keys=()
-for m in AGENT GUARD JUDGE ASSISTANT; do keys+=("${m}_ENDPOINT=https://model.example/v1" "${m}_KEY=x"); done
+for m in AGENT GUARD JUDGE; do keys+=("${m}_ENDPOINT=https://model.example/v1" "${m}_KEY=x"); done
 state; run install.sh INSTALL_ENV=none "${keys[@]}"
 [ "$rc" = 1 ] && [ ! -s "$STATE/written" ] && grep -q 'set REPO_URL in install.env' <<<"$out" && ok || bad "install.sh without a repository ($rc): $out"
 

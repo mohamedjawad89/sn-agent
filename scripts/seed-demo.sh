@@ -3,7 +3,7 @@
 # install step demo after the platform is up; idempotent, and each step can be re-run alone (printed on WARN).
 #   1 MLflow experiment parasol-portal-chat (chat traces; must be experiment id 1, see otel-collector.yaml)
 #   2 MLflow Prompt Registry: system prompt, aliases production (version 1) and candidate (version 2)
-#   3 Model Registry parasol-model-registry: the four external models (agent, guard, judge, assistant) with their own versions
+#   3 Model Registry parasol-model-registry: the three external models (agent, guard, judge) with their own versions
 #   4 EvalHub run parasol-agent-model-ifeval + LMEvalJob parasol-agent-model-eval (Evaluations pages), and the
 #     release gate's EvalHub provider parasol-agent-gate (adapter image build, Tekton task agent-eval-evalhub)
 #   5 release PipelineRuns candidate-shortened (blocked) and production (promoted; install step release waits for it)

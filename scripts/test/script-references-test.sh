@@ -205,7 +205,7 @@ cp scripts/seed-demo.sh "$T/scripts/real-seed-demo.sh"; cp scripts/reset.sh "$T/
 for c in oc kustomize curl envsubst openssl sleep kubectl jq; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "$T/bin/$c"; chmod +x "$T/bin/$c"
 done
-export PATH="$T/bin:$PATH" KC_APP=1 CLUSTER_DOMAIN=example.test AGENT_KEY=x GUARD_KEY=x JUDGE_KEY=x ASSISTANT_KEY=x \
+export PATH="$T/bin:$PATH" KC_APP=1 CLUSTER_DOMAIN=example.test AGENT_KEY=x GUARD_KEY=x JUDGE_KEY=x \
   AGENT_ENDPOINT=http://example.test AGENT_MODEL=m
 steps="$(sed -n 's/^# Steps, in order: //p' scripts/install-step.sh | tr -d '|')"
 [ -n "$steps" ] && ok || bad "install-step.sh does not list its steps"
