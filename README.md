@@ -25,8 +25,9 @@ Two people appear throughout: **Lena Brandt**, a service-desk agent, and **Omar 
   who may use which tool, has not been run on a cluster. Until it passes, do not connect any ServiceNow instance, a developer
   instance included. Choosing built-in data is one committed line in your fork: see
   [Choose the data of the secured side](#choose-the-data-of-the-secured-side).
-- **If you keep ServiceNow and have no instance,** four of the six tool servers on the secured side (`sn-incident`,
-  `sn-change`, `sn-knowledge`, `sn-cmdb`) do not start. The unsecured side always uses built-in data.
+- **If you keep ServiceNow and leave its settings empty,** four of the six tool servers on the secured side (`sn-incident`,
+  `sn-change`, `sn-knowledge`, `sn-cmdb`) do not start. With settings that are wrong, or an instance that does not answer,
+  they do start, but their tools fail. The unsecured side always uses built-in data.
 - **It is a demo, not a product.** Read [what it does not protect](#before-you-install-what-this-demo-does-not-protect)
   before you install it.
 
@@ -277,8 +278,9 @@ cp install.env.example install.env      # git-ignored: it holds your model keys
 | `FRAME_CONSOLES` | No: see the warning above |
 
 `install.sh` stores the keys in a Secret (never in Git) and creates the Argo CD application that installs the
-rest. Re-running it is safe; `./install.sh --step <name>` re-runs one step. The settings are explained in
-`install.env.example`.
+rest. You can run it again after a failure or a warning: a full run repeats every step, image builds and release runs
+included, and gives the installer its cluster-admin rights back. `./install.sh --step <name>` re-runs one step. The settings
+are explained in `install.env.example`.
 
 ### Choose the data of the secured side
 
@@ -287,12 +289,39 @@ One line decides it: `ITSM_BACKEND` in `gitops/envs/itsm-secured/kustomization.y
 - **Built-in data:** change the line to `ITSM_BACKEND=memory`, commit it and push it to your fork before you install. All six
   tool servers then start without ServiceNow, and `scripts/itsm-reset.sh secured` puts the data back to the start.
 - **ServiceNow (`ITSM_BACKEND=servicenow`, the default):** wait for the open gateway test first. Then you need an instance, the
-  four `SN_` settings above, and the demo's records on the instance. `scripts/itsm-seed.sh --check` tests the access without
-  writing, and `scripts/itsm-seed.sh` creates the records; the top of that file lists what must exist on the instance before.
+  four `SN_` settings in `install.env`, and the demo's records on the instance (next paragraph). A full `./install.sh` writes
+  the settings to Secret `itsm-servicenow`. Without that Secret the install still finishes, with a warning that not every
+  tool server is ready.
 
-To change it later, change the line, push it, and Argo CD restarts the four servers. `scripts/itsm-backend.sh` shows which data
-they use. With ServiceNow as the setting and no instance, the install still finishes, with a warning that not every tool server
-is ready.
+**Put the demo's records on the instance.** The seed script does not read `install.env`; it needs the settings in its
+environment. These lines pass them to the script only, not to your shell. The first tests the access and writes nothing, the
+second creates the records. The top of `scripts/itsm-seed.sh` lists what must exist on the instance before.
+
+```bash
+( . ./install.env; export SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; scripts/itsm-seed.sh --check )
+( . ./install.env; export SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; scripts/itsm-seed.sh )
+```
+
+**Switch an installed cluster from built-in data to ServiceNow.** The gateway test comes first here too. Git does not carry the
+instance's settings, so write them before you change the line. Work from your checkout, signed in with `oc` as a cluster admin:
+
+1. Fill in the four `SN_` settings in `install.env` and put the records on the instance, as above.
+2. Give the installer its rights back, see [After the install](#after-the-install). Then run `./install.sh --step secrets`. It
+   must print `Secret itsm-servicenow: written`. If it prints `skipped` or a `WARN` about this Secret, stop: the cluster has no
+   settings or still has the old ones.
+3. Run `./install.sh --step maas`. Step 2 also put your own model key into the secured portal's Secret `maas-credentials`;
+   this puts a key with a usage limit back. Then take the installer's rights away again.
+4. Change the line to `ITSM_BACKEND=servicenow`, commit it and push it. Argo CD restarts the four servers.
+5. When they have restarted, run `scripts/itsm-backend.sh servicenow`. It must end with `BACKEND OK: servicenow`. It reads a
+   record through the gateway, so it also shows that the instance answers. The guide's Terminal cannot run it unless you sign
+   in there with `oc login` as a cluster admin.
+
+If only the settings change and not the line, do steps 1 to 3 and restart the servers yourself:
+`oc rollout restart deploy/sn-incident deploy/sn-change deploy/sn-knowledge deploy/sn-cmdb -n itsm-secured`, then step 5.
+
+**Switch back to built-in data:** change the line to `ITSM_BACKEND=memory`, push it, and check with
+`scripts/itsm-backend.sh memory`. The Secret stays on the cluster. To remove it, empty the four settings in `install.env`, so
+that no later install writes it again, and run `oc delete secret itsm-servicenow -n itsm-secured`.
 
 ### Release the secured portal
 
@@ -301,12 +330,16 @@ a warning there: the gate asks insurance questions, so it should refuse the desk
 with `oc`:
 
 ```bash
-scripts/itsm-release.sh --revision <your branch> --wait      # about 20 to 30 minutes; prints the name of the run
-scripts/itsm-promote-bypass.sh <name of the run>             # checks the signature, then starts the portal
+# about 20 to 30 minutes; prints the name of the run
+scripts/itsm-release.sh --git-url <REPO_URL of the install> --revision <REPO_REVISION of the install> --wait
+# checks the signature, then starts the portal
+scripts/itsm-promote-bypass.sh <name of the run>
 ```
 
-The first command starts nothing if the gate's image was not built from the same repository and branch; it then prints the
-command that builds it.
+Give both values exactly as the install used them. Without `--git-url` the script takes the `origin` of your checkout, which may
+be another address, or an SSH address that it refuses. The first command starts nothing if the gate's image was not built from
+the same repository and branch; it then prints the command that builds it. If it says that the image or its builds could not be
+read, check your sign-in with `oc` instead.
 
 ### After the install
 
