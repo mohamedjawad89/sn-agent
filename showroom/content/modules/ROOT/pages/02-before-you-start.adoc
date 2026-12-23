@@ -37,7 +37,7 @@ The right pane has six tabs, and a seventh, *ServiceNow*, when the secured desk 
 |The ServiceNow instance the secured desk reads and writes (only when one is configured).
 |===
 
-== First-time setup
+== Sign in to the operator shell
 
 [#operator-shell]
 *Operator shell.* The scripts restart deployments and read the identity service's admin and user Secrets, so they need a cluster administrator. Use the *Terminal* tab:
@@ -46,7 +46,7 @@ The right pane has six tabs, and a seventh, *ServiceNow*, when the secured desk 
 . Sign in as a cluster administrator: `oc login` with the API server address and your administrator credentials. Do this before the audience arrives or while the screen is not shared, and never paste a token or password into the guide or the chat.
 . Check: `oc whoami` names your administrator, not `system:serviceaccount:desk-guide:showroom-terminal`.
 
-From then on, run the guide's commands there: `scripts/itsm-identities.sh all`, `scripts/itsm-reset.sh free|secured|all` and `scripts/itsm-smoke.sh free`. The same shell serves for the fixes under _If it goes wrong_.
+From then on, run the guide's commands there: `scripts/itsm-reset.sh free|secured|all` and `scripts/itsm-smoke.sh free`. The same shell serves for the fixes under _If it goes wrong_.
 
 * The sign-in lasts until the Showroom pod restarts: its home folder is not kept, so after a restart sign in again. A new Terminal session in the same pod keeps it.
 * Anyone who can open this Showroom can use that shell while you are signed in. Run `oc logout` at the end of the session.
@@ -54,18 +54,7 @@ From then on, run the guide's commands there: `scripts/itsm-identities.sh all`, 
 
 So the ServiceNow steps run from your own workstation, in a checkout of the demo repository with its install values: `scripts/itsm-reset.sh --servicenow`, `scripts/itsm-seed.sh --verify` and the secured write smoke (`ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured`). The instance's admin script runs in the ServiceNow browser tab.
 
-The install creates the users (step `identities`). Do this only if they are missing.
-
-*Which realm.* The desk signs in against realm `msg` (`ITSM_REALM=msg` in `gitops/envs/secured/itsm-realm.env`). The scripts below print `desk realm: msg` first.
-
-. In an xref:02-before-you-start.adoc#operator-shell[operator shell], create the demo identities:
-+
-[source,bash]
-----
-scripts/itsm-identities.sh all
-----
-+
-What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for the groups, the users lena (Lena Brandt), omar (Omar Haddad) and msg-admin (the Identity tab's sign-in, realm `msg` only) and the role clients. The run stops at the first failed step. If the Secret `keycloak/desk-users` did not exist it is created with random passwords; passwords are never printed. Get them from the facilitator sheet.
+*The users.* The install has created them in Keycloak realm `msg` (`ITSM_REALM=msg` in `gitops/envs/secured/itsm-realm.env`): lena (Lena Brandt), omar (Omar Haddad) and msg-admin, the sign-in of the *Identity* tab. There is nothing to do here. If a sign-in fails, see xref:07-reset-troubleshooting.adoc#repair-accounts[Repair the sign-in accounts].
 
 == Reset the demo data
 
@@ -143,7 +132,7 @@ What you should see: the MSG service desk home page signed in as Omar Haddad. Ke
 === Identity tab
 
 . Select the *Identity* tab. If it stays blank, open link:{keycloak_url}/admin/msg/console/[Identity,window=_blank] in a normal browser tab.
-. If the Keycloak admin console asks for credentials, sign in as `msg-admin` with the password from the facilitator sheet. Whoever prepares the sheet reads it with `oc extract secret/desk-users -n keycloak --keys=msg-admin --to=-` (the same way as lena's and omar's, with their key names). Never type it in front of the audience.
+. If the Keycloak admin console asks for credentials, sign in as `msg-admin` with the password from the facilitator sheet. Whoever prepares the sheet copies it, before the session and with the screen not shared, in the OpenShift console: project `keycloak`, *Workloads* > *Secrets* > `desk-users`, copy button next to key `msg-admin`. Do not select *Reveal values*. Lena's and omar's are the keys `lena` and `omar`. Never type it in front of the audience.
 +
 What you should see: the Keycloak admin console opens on realm `msg`. You do not need it during the pre-flight check, but confirm it loads before you start.
 

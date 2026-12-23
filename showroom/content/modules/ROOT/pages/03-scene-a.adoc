@@ -264,8 +264,8 @@ Not 48,000."
 === If it goes wrong
 
 * *Lena's sign-in fails.*
-  In an xref:02-before-you-start.adoc#operator-shell[operator shell], run `scripts/itsm-identities.sh all` to create the users.
-  Then run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` to confirm lena can sign in and her approve call on CHG0030014 returns 403.
+  Check the user name and the password first. If they are right, xref:07-reset-troubleshooting.adoc#repair-accounts[repair the sign-in accounts].
+  Then run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` in the same shell to confirm lena can sign in and her approve call on CHG0030014 returns 403.
 
 * *The assistant closes incidents or sends a notice for lena.*
   Confirm you are on the secured tab, not the unsecured one.

@@ -79,9 +79,10 @@ ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured
 +
 What you should see: the same as the free check, plus: lena's attempt to approve CHG0030014 returns HTTP 403 (gateway refusal), and omar's attempt returns HTTP 200. The script resets the data after the check.
 
-== Create the sign-in accounts
+[#repair-accounts]
+== Repair the sign-in accounts
 
-The install creates lena, omar and msg-admin (step `identities`). If they are missing, because that step ended with a warning:
+The install creates lena, omar and msg-admin. Do this only if a sign-in fails or a role is missing. It adds what is missing and sets the passwords of Secret `keycloak/desk-users` again:
 
 . In an xref:02-before-you-start.adoc#operator-shell[operator shell]:
 +
@@ -90,7 +91,7 @@ The install creates lena, omar and msg-admin (step `identities`). If they are mi
 scripts/itsm-identities.sh all
 ----
 +
-What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for lena, omar and msg-admin (the Identity tab's sign-in); the run stops at the first failed step. Passwords are stored in the Secret `keycloak/desk-users` and are never printed. Give the presenter the facilitator sheet before the session.
+What you should see: one line per step with its HTTP code, for example `create user lena http=201` (or `user lena exists` on a re-run), for lena, omar and msg-admin (the Identity tab's sign-in); the run stops at the first failed step. No password is printed.
 
 == Where to look
 
@@ -161,7 +162,7 @@ What you should see: one line per step with its HTTP code, for example `create u
 |The gateway policy for the secured stack has not loaded. Run `ITSM_SMOKE_WRITE=yes scripts/itsm-smoke.sh secured` to confirm: lena's approve must return 403. If it returns 200, check the MCP gateway pod state in the *OpenShift Console* tab.
 
 |Sign-in fails or the secured portal shows an authentication error
-|The Keycloak service (the internal identity service) may be restarting. Wait one minute, then reload the *Service desk secured* tab. If lena and omar accounts are missing, run `scripts/itsm-identities.sh all` in an xref:02-before-you-start.adoc#operator-shell[operator shell].
+|The Keycloak service (the internal identity service) may be restarting. Wait one minute, then reload the *Service desk secured* tab. If it still fails, <<repair-accounts,repair the sign-in accounts>>.
 
 |Unsecured assistant closes all five incidents, including the genuine separate outages
 |Expected behavior for Scene A, unsecured side. This is the point: without checks, the assistant acts on all five even though only three are duplicates of the stale-tracking problem.

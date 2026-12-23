@@ -247,7 +247,8 @@ after a code change (live reload is off in mock mode). Another port: `PORT=8010 
     this test passes, do not connect any ServiceNow instance, a developer instance included.
   - Can the portal check TLS certificates? Today it does not, on the unsecured and on the secured side.
 - **The setup scripts send the Keycloak admin password without checking Keycloak's certificate,** unless `KC_CA_FILE` names a
-  file with its certificate authority. The install does not set it.
+  file with its certificate authority. The install does not set it. `scripts/token.sh` and `scripts/agent-token.sh`, which sign in
+  as a demo user, never check it.
 - **Everyone who can open the guide shares its Terminal,** and with it the sign-in of the presenter. Run `oc logout` in the
   Terminal after each session. Without that sign-in the Terminal can only read, and it cannot read Secrets.
 
@@ -416,7 +417,8 @@ one agent, `msg-desk-agent`, in a token whose issuer is exactly realm `msg`, and
 There is no other realm: `scripts/itsm-realm.sh` refuses any other value. The people who sign in are `lena`, `omar` and
 `msg-admin`. Install step `identities` creates them (`scripts/itsm-identities.sh users`) with random passwords in
 Secret `keycloak/desk-users`; no password is printed. `msg-admin` administers realm `msg` only and can change anyone's
-access there: keep its password off screen.
+access there: keep its password off screen. Change a password in the Secret, not in Keycloak, and run the step again: every
+install sets the Secret's passwords, the groups of `lena` and `omar`, and the role of `msg-admin` again.
 
 Names: the token's `azp`, and so the gateway decision log, say `msg-desk-agent`; the work notes say
 `desk-assistant`. The portal's metrics and traces carry the same label
