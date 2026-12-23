@@ -6,6 +6,7 @@
 #    --revert says "removed" only when the headers are gone.
 #  4 the Argo CD project: only the repository of the install.
 #  5 --servicenow writes one Secret and nothing else, and says no when it was not written.
+#  6 ITSM_BACKEND: the data of the secured desk, in the rendered servers; a wrong value stops before any call.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc is never reached by the scripts under test.
 # Usage: scripts/test/install-limits-test.sh     (needs helm, kustomize, kubectl or oc, and a Python with PyYAML:
 #        PYTHON=<path> names another one)
@@ -61,6 +62,9 @@ case "$*" in
     [ ! -f "$CALLS.actions" ] || cat "$CALLS.actions";;
   "patch ingresscontroller"*remove*) [ -z "${PATCH_FAILS:-}" ] || exit 1; [ -n "${PATCH_IDLE:-}" ] || rm -f "$CALLS.actions";;
   "get application parasol"*operationState.phase*) echo Succeeded;;
+  "get application parasol"*valuesObject.env.ITSM_BACKEND*) [ -z "${READ_LIVE_FAILS:-}" ] || exit 1; echo -n "${LIVE:-}";;
+  "get application parasol"*metadata.name*) echo parasol;;
+  "get application parasol"*status.resources*) echo "env-itsm-secured OutOfSync"; echo "env-secured Synced";;
 esac
 STUB
 chmod +x "$W/bin/oc"; printf '#!/bin/sh\nexit 0\n' > "$W/bin/sleep"; chmod +x "$W/bin/sleep"
@@ -138,5 +142,56 @@ run sn-first install.sh - "${keys[@]}" "${sn[@]}" NO_NS=1
 [ "$rc" = 0 ] && [ "$(grep -c '^create ns itsm-secured' "$CALLS")" = 1 ] && grep -q 'itsm-servicenow: written' <<<"$out" && quiet && ok || bad "a first install makes the namespace for the Secret ($rc): $out"
 run sn-install install.sh - "${keys[@]}" SN_URL=https://sn.example
 [ "$rc" = 0 ] && grep -q 'WARN: Secret itsm-servicenow not written' <<<"$out" && grep -q '^sync started' <<<"$out" && ok || bad "a full install goes on with a warning ($rc): $out"
+
+# ---- 6 ITSM_BACKEND ------------------------------------------------------------------------------------------------
+root_values() { "$PY" -c 'import sys, yaml
+for d in yaml.safe_load_all(open(sys.argv[1])):
+    if d and d["kind"] == "Application": print(yaml.safe_dump(d["spec"]["source"]["helm"]["valuesObject"]))' "$CALLS.yaml"; }
+# desk <values file> <out>: the secured servers as Argo CD renders them, with the patches of their Application
+desk() {
+  helm template parasol gitops/bootstrap -f "$1" > "$W/desk-root.yaml"
+  rm -rf "$W/desk"; mkdir "$W/desk"; cp -R gitops/envs/itsm-secured "$W/desk/base"
+  "$PY" -c 'import sys, yaml
+app = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "Application" and d["metadata"]["name"] == "env-itsm-secured"][0]
+p = sys.argv[2]; k = yaml.safe_load(open(p)); k["patches"] = k.get("patches", []) + app["spec"]["source"]["kustomize"]["patches"]
+yaml.safe_dump(k, open(p, "w"), sort_keys=False)' "$W/desk-root.yaml" "$W/desk/base/kustomization.yaml"
+  "${KZ[@]}" "$W/desk/base" > "$2"
+}
+# stores <render>: "<server> <store>" as each server gets it, a reference followed to its ConfigMap
+stores() { "$PY" -c 'import sys, yaml
+d = [x for x in yaml.safe_load_all(open(sys.argv[1])) if x]
+cm = {x["metadata"]["name"]: x["data"] for x in d if x["kind"] == "ConfigMap"}
+for x in sorted((x for x in d if x["kind"] == "Deployment"), key=lambda x: x["metadata"]["name"]):
+    e = [e for c in x["spec"]["template"]["spec"]["containers"] for e in c["env"] if e["name"] == "ITSM_BACKEND"][0]
+    r = e.get("valueFrom", {}).get("configMapKeyRef")
+    print(x["metadata"]["name"], cm[r["name"]][r["key"]] if r else e["value"])' "$1"; }
+want() { printf '%s\n' "package-ops memory" "service-health memory" "sn-change $1" "sn-cmdb $1" "sn-incident $1" "sn-knowledge $1"; }
+"${KZ[@]}" gitops/envs/itsm-secured > "$W/desk-git.yaml"
+backend() {   # backend <name> <store expected> [NAME=value ...]: a full install, then the servers it leads to
+  local n="$1" b="$2"; shift 2; run "$n" install.sh - "${keys[@]}" "$@"
+  root_values > "$W/$n.values"; desk "$W/$n.values" "$W/$n.desk"
+  [ "$rc" = 0 ] && [ "$(stores "$W/$n.desk")" = "$(want "$b")" ] && grep -qx "data of the secured desk: $b" <<<"$out" && ok || bad "ITSM_BACKEND, $n ($rc): $(stores "$W/$n.desk") $out"
+}
+backend be-unset servicenow
+backend be-servicenow servicenow ITSM_BACKEND=servicenow
+cmp -s "$W/be-unset.desk" "$W/desk-git.yaml" && cmp -s "$W/be-servicenow.desk" "$W/desk-git.yaml" && ok || bad "the default renders what Git holds"
+backend be-memory memory ITSM_BACKEND=memory
+backend be-again memory ITSM_BACKEND=memory LIVE=memory
+backend be-kept memory LIVE=memory
+backend be-back servicenow ITSM_BACKEND=servicenow LIVE=memory
+echo '{}' > "$W/none.values"; desk "$W/none.values" "$W/none.desk"
+[ "$(stores "$W/none.desk")" = "$(want servicenow)" ] && ok || bad "a root Application without the value renders the default"
+for b in Memory mock "memory x"; do for a in - --apps --servicenow; do
+  run be-wrong install.sh "$a" "${keys[@]}" "${sn[@]}" "ITSM_BACKEND=$b"
+  [ "$rc" = 1 ] && grep -q 'must be memory or servicenow' <<<"$out" && [ ! -s "$CALLS" ] && ok || bad "ITSM_BACKEND='$b' $a stops before any call ($rc): $out"
+done; done
+run be-unread install.sh - "${keys[@]}" READ_LIVE_FAILS=1
+[ "$rc" = 1 ] && grep -q 'could not read the installed settings' <<<"$out" && ! grep -q 'name: parasol, ' "$CALLS.yaml" && ok || bad "an unreadable cluster is not taken as the default ($rc): $out"
+env_patch() { grep -c '^patch application parasol .*valuesObject' "$CALLS" || true; }
+run be-apps install.sh --apps ITSM_BACKEND=memory
+[ "$rc" = 0 ] && [ "$(env_patch)" = 1 ] && grep -q '"env":{"ITSM_BACKEND":"memory"}' "$CALLS" && grep -q '"name":"env-itsm-secured"' "$CALLS" \
+  && [ "$(grep -n 'valuesObject' "$CALLS" | cut -d: -f1)" -lt "$(grep -n 'refresh=normal' "$CALLS" | cut -d: -f1)" ] && ok || bad "--apps applies the setting, then syncs ($rc): $out"
+run be-apps-unset install.sh --apps
+[ "$rc" = 0 ] && [ "$(env_patch)" = 0 ] && ok || bad "--apps without the setting leaves the cluster's value ($rc): $out"
 
 if [ "$fail" = 0 ]; then echo "OK: $pass checks"; else echo "$fail of $((pass + fail)) checks failed" >&2; exit 1; fi

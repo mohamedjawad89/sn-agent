@@ -23,11 +23,13 @@ Two people appear throughout: **Lena Brandt**, a service-desk agent, and **Omar 
   insurance demo, the install step that builds the tool servers, and the security changes.
 - **Use the built-in data for now.** The secured side uses ServiceNow by default, but one test of the gateway, which decides
   who may use which tool, has not been run on a cluster. Until it passes, do not connect any ServiceNow instance, a developer
-  instance included. Choosing built-in data is one committed line in your fork: see
+  instance included. Choosing built-in data is one setting, `ITSM_BACKEND=memory`: see
   [Choose the data of the secured side](#choose-the-data-of-the-secured-side).
 - **If you keep ServiceNow and leave its settings empty,** four of the six tool servers on the secured side (`sn-incident`,
   `sn-change`, `sn-knowledge`, `sn-cmdb`) do not start. With valid settings, but a sign-in that the instance refuses or
   an instance that does not answer, they do start, and their tools fail. The unsecured side always uses built-in data.
+- **The secured side with ServiceNow is not proven on a cluster in this version.** No instance is available, so the planned
+  cluster tests use the built-in data.
 - **It is a demo, not a product.** Read [what it does not protect](#before-you-install-what-this-demo-does-not-protect)
   before you install it.
 
@@ -276,6 +278,7 @@ cp install.env.example install.env      # git-ignored: it holds your model keys
 | `REPO_URL` | Your fork, an https address without a user or password. Not set: the `origin` of this checkout |
 | `REPO_REVISION` | The branch the cluster follows. Not set: `main`, so set it if your branch has another name, such as `development` |
 | `SN_URL`, `SN_CLIENT_ID`, `SN_CLIENT_SECRET`, `SN_KB_BASE` | Only for ServiceNow: all four or none |
+| `ITSM_BACKEND` | `memory` for built-in data. Not set: ServiceNow, or what an installed cluster already has |
 | `FRAME_CONSOLES` | No: see the warning above |
 
 `install.sh` stores the keys in a Secret (never in Git) and creates the Argo CD application that installs the
@@ -285,13 +288,14 @@ are explained in `install.env.example`.
 
 ### Choose the data of the secured side
 
-One line decides it: `ITSM_BACKEND` in `gitops/envs/itsm-secured/kustomization.yaml`. The cluster reads it from your branch.
+The setting `ITSM_BACKEND` in `install.env` decides it. Nothing in Git has to change: the installer puts the setting into the
+Argo CD application of the tool servers, and there it wins over the value in Git.
 
-- **Built-in data:** change the line to `ITSM_BACKEND=memory`, commit it and push it to your fork before you install. All six
-  tool servers then start without ServiceNow, and `scripts/itsm-reset.sh secured` puts the data back to the start.
-- **ServiceNow (`ITSM_BACKEND=servicenow`, the default):** wait for the open gateway test first. Then you need an instance, the
-  four `SN_` settings in `install.env`, and the demo's records on the instance (next paragraph). A full `./install.sh` writes
-  the settings to Secret `itsm-servicenow`. Without that Secret the install still finishes, with a warning that not every
+- **Built-in data:** set `ITSM_BACKEND=memory` before you install. All six tool servers then start without ServiceNow,
+  and `scripts/itsm-reset.sh secured` puts the data back to the start.
+- **ServiceNow (`ITSM_BACKEND=servicenow`, the default):** not proven on a cluster yet, and wait for the open gateway test
+  first. Then you need an instance, the four `SN_` settings in `install.env`, and the demo's records on the instance (next
+  paragraph). A full `./install.sh` writes the settings to Secret `itsm-servicenow`. Without that Secret the install still finishes, with a warning that not every
   tool server is ready.
 
 **Put the demo's records on the instance.** The seed script does not read `install.env`; it needs the settings in its
@@ -310,13 +314,15 @@ ignores it, and `--verify` and the resets need it. After a demo run `--verify` s
 `scripts/itsm-reset.sh --servicenow` puts the records back and needs the same settings. It does not reset the state and
 approval of changes: for that an administrator of the instance runs the script that `scripts/itsm-seed.sh --admin-script` prints.
 
-**Switch an installed cluster from built-in data to ServiceNow.** The gateway test comes first here too. Git does not carry the
-instance's settings, so write them before you change the line. Work from your checkout, signed in with `oc` as a cluster admin:
+**Switch an installed cluster from built-in data to ServiceNow.** The gateway test comes first here too. The servers
+need the instance's settings when they restart, so write those first. Work from your checkout, signed in with `oc` as a
+cluster admin:
 
 1. Fill in the four `SN_` settings in `install.env`. Run `seed --check`, then `seed`, or `seed --verify` if the records exist.
 2. Run `./install.sh --servicenow`. It writes only Secret `itsm-servicenow`. It must end without an error (exit code 0)
    and with the line `Secret itsm-servicenow: written`. If not, stop: the cluster may have no settings, or still the old ones.
-3. Change the line to `ITSM_BACKEND=servicenow`, commit it and push it. Argo CD restarts the four servers.
+3. Set `ITSM_BACKEND=servicenow` in `install.env` and run `./install.sh --apps`. Argo CD restarts the four servers. No install
+   step runs. An edit of the value in Git changes nothing on the cluster.
 4. When they have restarted, run `scripts/itsm-backend.sh servicenow`. It must end with `BACKEND OK: servicenow`. It reads a
    record through the gateway, so it also shows that the instance answers. The guide's Terminal cannot run it unless you sign
    in there with `oc login` as a cluster admin.
@@ -325,7 +331,7 @@ instance's settings, so write them before you change the line. Work from your ch
 servers with `oc rollout restart deploy/sn-incident deploy/sn-change deploy/sn-knowledge deploy/sn-cmdb -n itsm-secured`, then
 do step 4. Do not seed again.
 
-**Switch back to built-in data:** change the line to `ITSM_BACKEND=memory`, push it, and check with
+**Switch back to built-in data:** set `ITSM_BACKEND=memory` in `install.env`, run `./install.sh --apps`, and check with
 `scripts/itsm-backend.sh memory`. The Secret stays on the cluster. To remove it, empty the four settings in `install.env`, so
 that no later install writes it again, and run `oc delete secret itsm-servicenow -n itsm-secured`.
 

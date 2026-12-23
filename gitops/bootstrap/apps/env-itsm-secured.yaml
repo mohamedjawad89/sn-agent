@@ -12,6 +12,15 @@ spec:
     repoURL: ${REPO_URL}
     targetRevision: ${REPO_REVISION}
     path: gitops/envs/itsm-secured
+    # The install's setting ITSM_BACKEND (memory or servicenow) wins over the value in Git. The generated name of the
+    # ConfigMap follows its value, so the four servers that read it restart when it changes.
+    kustomize:
+      patches:
+        - target: {kind: ConfigMap, name: itsm-backend}
+          patch: |-
+            - op: replace
+              path: /data/ITSM_BACKEND
+              value: ${ITSM_BACKEND}
   syncPolicy:
     automated: {prune: true, selfHeal: true}
     syncOptions: [CreateNamespace=true, ServerSideApply=true]

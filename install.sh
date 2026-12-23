@@ -9,7 +9,8 @@
 #   ./install.sh --step <name>   re-run one step: operators secrets keycloak rhoai images identities maas supply-chain
 #                                demo release desk-images status
 #   ./install.sh --apps          after a commit that changes gitops/bootstrap/apps: re-render only the demo's
-#                                Applications from the root Application (no step runs; promoted image pins are kept)
+#                                Applications from the root Application (no step runs; promoted image pins are kept).
+#                                Also applies ITSM_BACKEND when it is set: the way to change the secured desk's data
 #   ./install.sh --servicenow    write only the ServiceNow values to Secret itsm-servicenow: no step runs, no other Secret
 #                                changes; exit 0 only if it was written
 # Settings: install.env (copy install.env.example; INSTALL_ENV=<file> reads another file). The three keys go to the
@@ -25,6 +26,7 @@ ENVF="${INSTALL_ENV:-install.env}"
 case "$ENVF" in /*|./*) ;; *) ENVF="./$ENVF";; esac
 if [ -f "$ENVF" ]; then set -a; . "$ENVF"; set +a; echo "settings read from $ENVF"; fi
 
+case "${ITSM_BACKEND:-}" in ""|memory|servicenow) ;; *) echo "install.sh: ITSM_BACKEND must be memory or servicenow" >&2; exit 1;; esac
 command -v oc >/dev/null || { echo "install.sh: oc is required" >&2; exit 1; }
 [ "$(oc auth can-i '*' '*' --all-namespaces 2>/dev/null)" = yes ] || { echo "install.sh: log in with oc as a cluster admin" >&2; exit 1; }
 # The desk's ServiceNow instance: Secret itsm-servicenow in itsm-secured, read by its four ServiceNow servers. All four
@@ -68,6 +70,10 @@ if [ "${1:-}" = --apps ]; then
   root() { oc get application parasol -n $GNS -o jsonpath="$1"; }
   [ -n "$(root '{.metadata.name}')" ] || { echo "no root Application parasol: run ./install.sh first" >&2; exit 1; }
   [ -z "$(root '{.operation}')" ] || { echo "a sync of the root is running: try again when it ends" >&2; exit 1; }
+  if [ -n "${ITSM_BACKEND:-}" ]; then
+    oc patch application parasol -n $GNS --type merge -p '{"spec":{"source":{"helm":{"valuesObject":{"env":{"ITSM_BACKEND":"'"$ITSM_BACKEND"'"}}}}}}' >/dev/null
+    echo "data of the secured desk: $ITSM_BACKEND"
+  fi
   # Compare with Git now (Argo CD otherwise re-compares only every few minutes): right after a push the status
   # would still say in sync. Argo CD removes the annotation when the comparison is done.
   oc annotate application parasol -n $GNS argocd.argoproj.io/refresh=normal --overwrite >/dev/null
@@ -215,12 +221,20 @@ oc -n $NS create secret generic install-secrets --from-literal=AGENT_KEY="$AGENT
   --from-literal=JUDGE_KEY="$JUDGE_KEY" --dry-run=client -o yaml | oc apply -f - >/dev/null
 
 echo "==> Root Application parasol"
+# The data of the secured desk: the setting, or what this cluster already has, or ServiceNow. Without the second a
+# repeated install that lacks the setting would move a desk on built-in data to ServiceNow.
+if [ -z "${ITSM_BACKEND:-}" ]; then
+  ITSM_BACKEND="$(oc get application parasol -n $GNS --ignore-not-found -o jsonpath='{.spec.source.helm.valuesObject.env.ITSM_BACKEND}')" \
+    || { echo "install.sh: could not read the installed settings; set ITSM_BACKEND (memory or servicenow) and run it again" >&2; exit 1; }
+  ITSM_BACKEND="${ITSM_BACKEND:-servicenow}"
+fi
+echo "data of the secured desk: $ITSM_BACKEND"
 q() { printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"; }   # a YAML double-quoted string
 VALS=""
 for v in CLUSTER_DOMAIN REPO_URL REPO_REVISION AGENT_ENDPOINT AGENT_MODEL AGENT_MODEL_NAME AGENT_HOST AGENT_PORT \
          GUARD_ENDPOINT GUARD_MODEL GUARD_MODEL_NAME GUARD_HOST JUDGE_ENDPOINT JUDGE_MODEL JUDGE_MODEL_NAME JUDGE_HOST \
          KEYCLOAK_INTERNAL_URL \
-         RHOAI_CHANNEL RHOAI_CSV SKIP_BUILDS SKIP_SEED SERVICENOW_URL FRAME_CONSOLES; do
+         RHOAI_CHANNEL RHOAI_CSV SKIP_BUILDS SKIP_SEED SERVICENOW_URL FRAME_CONSOLES ITSM_BACKEND; do
   [ -n "${!v+x}" ] && VALS="$VALS
           $v: $(q "${!v}")"   # optional ones only when set (RHOAI_CSV set and empty means: latest, Automatic)
 done
