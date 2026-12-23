@@ -32,7 +32,7 @@ export interface IAppRouteGroup {
 
 export type AppRouteConfig = IAppRoute | IAppRouteGroup;
 
-// The desk screens. Old claims screens stay in the tree (they still type-check) but are not routed.
+// The desk screens. Old claims screens without pictures stay in the tree (they still type-check) but are not routed.
 const routes: AppRouteConfig[] = [
   {
     component: ServiceDesk,
