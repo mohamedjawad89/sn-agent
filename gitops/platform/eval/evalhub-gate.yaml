@@ -1,6 +1,6 @@
 # The release gate as an EvalHub provider (parasol-agent-gate, benchmark golden-set): adapter image build,
 # the gate's identity and the release pipeline's access to EvalHub. Applied by scripts/evalhub-gate.sh, which
-# also builds the image and registers the provider. Not Argo-wired, consistent with the other eval manifests.
+# fills in REPO_URL and REPO_REVISION, builds the image and registers the provider. Not Argo-wired, consistent with the other eval manifests.
 # Revert: oc delete -f gitops/platform/eval/evalhub-gate.yaml
 apiVersion: image.openshift.io/v1
 kind: ImageStream
@@ -8,7 +8,7 @@ metadata:
   name: parasol-agent-gate
   namespace: parasol-eval
 ---
-# In-cluster build from the public repository (read only); the Containerfile copies agent_eval.py, the golden
+# In-cluster build from the repository of the install (read only); the Containerfile copies agent_eval.py, the golden
 # set, the fixtures and the portal's correction-rule sources.
 apiVersion: build.openshift.io/v1
 kind: BuildConfig
@@ -20,7 +20,7 @@ spec:
   failedBuildsHistoryLimit: 2
   source:
     type: Git
-    git: {uri: "https://github.com/serhat-dirik/parasol-agent-prod.git", ref: main}
+    git: {uri: "$REPO_URL", ref: "$REPO_REVISION"}
   strategy:
     type: Docker
     dockerStrategy: {dockerfilePath: gitops/platform/eval/mlflow-agent-eval/Containerfile}

@@ -1,5 +1,6 @@
 # Release run of the Parasol secure supply-chain pipeline (not synced by Argo CD; a run is an event).
-#   oc create -n parasol-build -f gitops/platform/pipeline/pipelinerun.yaml
+#   export REPO_URL=<https address of your repository> REPO_REVISION=<branch>
+#   envsubst '$REPO_URL $REPO_REVISION' < gitops/platform/pipeline/pipelinerun.yaml | oc create -n parasol-build -f -
 # candidate production (the production prompt) passes the agent-eval gate and promotes; the named runs the
 # guide shows are created by scripts/pipeline-runs.sh (parasol-portal-release-production and
 # parasol-portal-release-candidate-shortened, where the gate blocks the shortened candidate prompt).
@@ -11,6 +12,10 @@ metadata:
 spec:
   pipelineRef: {name: parasol-portal-secure-build}
   params:
+    - name: git-url
+      value: "$REPO_URL"
+    - name: revision
+      value: "$REPO_REVISION"
     - name: candidate
       value: production
     - name: prompt-ref

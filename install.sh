@@ -59,6 +59,10 @@ for v in AGENT_ENDPOINT AGENT_KEY GUARD_ENDPOINT GUARD_KEY JUDGE_ENDPOINT JUDGE_
 done
 [ -z "$missing" ] || { echo "install.sh: missing required settings:$missing (copy install.env.example to install.env and fill it in)" >&2; exit 1; }
 
+# The repository the cluster follows and builds: never another one than this setting or this clone's origin.
+REPO_URL="${REPO_URL:-$(git remote get-url origin 2>/dev/null || true)}"
+[ -n "$REPO_URL" ] || [ -n "$STEP" ] || { echo "install.sh: set REPO_URL in install.env: this folder is no clone with an origin (a ZIP download?)" >&2; exit 1; }
+
 job_yaml() {  # $1 step, $2 Job name: the step's Job, as gitops/bootstrap/templates/jobs.yaml renders it
   local limit=3600; [ "$1" != desk-images ] || limit=8400   # that step's own limit is 8,100 s (scripts/install-step.sh)
   cat <<YAML
@@ -148,7 +152,6 @@ export JUDGE_MODEL="${JUDGE_MODEL:-gpt-oss-120b}" ASSISTANT_MODEL="${ASSISTANT_M
 dns_name() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g' | cut -c1-63 | sed -E 's/^-+|-+$//g'; }
 AGENT_MODEL_NAME="$(dns_name "$AGENT_MODEL")" GUARD_MODEL_NAME="$(dns_name "$GUARD_MODEL")" JUDGE_MODEL_NAME="$(dns_name "$JUDGE_MODEL")"
 ASSISTANT_MODEL_NAME="$(dns_name "assistant-$ASSISTANT_MODEL")"   # must not equal the judge's when both use one model
-REPO_URL="${REPO_URL:-$(git remote get-url origin 2>/dev/null || echo https://github.com/serhat-dirik/parasol-agent-prod.git)}"
 REPO_REVISION="${REPO_REVISION:-main}"
 CLUSTER_DOMAIN="$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')"
 host() { echo "$1" | sed -E 's#https?://([^/:]+).*#\1#'; }

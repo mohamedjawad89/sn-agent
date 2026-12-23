@@ -13,7 +13,8 @@ the scan is Trivy, the registry is the internal OpenShift registry and the SCM i
 
 The Tasks and the Pipeline are desired state, synced by the Argo CD Application
 `platform-pipeline` (`gitops/bootstrap/apps/platform-pipeline.yaml`). PipelineRuns are events and
-are created by hand from `pipelinerun.yaml`, which is not part of the synced kustomization.
+are created by hand from `pipelinerun.yaml`, which is not part of the synced kustomization. A run must name the
+repository and branch it builds (`git-url`, `revision`): the Pipeline has no default for them.
 
 ```
 init → clone-repository → build-container ─┬→ scan-image (Trivy) ─────────────────────────────────────────┐

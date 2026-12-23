@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The release gate as a TrustyAI EvalHub provider: parasol-agent-gate, benchmark golden-set (adapter
 # gitops/platform/eval/mlflow-agent-eval/evalhub_adapter.py). Applies gitops/platform/eval/evalhub-gate.yaml
-# (image build, the gate's ServiceAccount, the pipeline's access), builds the adapter image from the public
-# repository when the ImageStream has none (BUILD=1 rebuilds), and registers or updates the provider in the tenant
+# (image build, the gate's ServiceAccount, the pipeline's access), builds the adapter image from
+# REPO_URL at REPO_REVISION (scripts/repo-source.sh) when the ImageStream has none or it came from another
+# repository or branch (BUILD=1 rebuilds), and registers or updates the provider in the tenant
 # parasol-eval (REST, idempotent by name). The Tekton task agent-eval-evalhub submits jobs to it.
 # Needs: EvalHub parasol-evalhub Ready (scripts/evalhub-run.sh). ~6 min with a build, seconds without.
 # Revert: delete the provider (DELETE /api/v1/evaluations/providers/<id>), oc delete -f gitops/platform/eval/evalhub-gate.yaml
@@ -10,7 +11,10 @@ set -euo pipefail
 NS=parasol-eval NAME=parasol-agent-gate
 cd "$(dirname "$0")/.."
 
-oc apply -f gitops/platform/eval/evalhub-gate.yaml >/dev/null
+. scripts/repo-source.sh; repo_source || exit 1
+was="$(oc get bc "$NAME" -n "$NS" --ignore-not-found -o jsonpath='{.spec.source.git.uri} {.spec.source.git.ref}')"
+[ -z "$was" ] || [ "$was" = "$REPO_URL $REPO_REVISION" ] || { echo "the gate image came from $was: building it from $REPO_URL $REPO_REVISION"; BUILD=1; }
+envsubst '$REPO_URL $REPO_REVISION' < gitops/platform/eval/evalhub-gate.yaml | oc apply -f - >/dev/null
 if [ "${BUILD:-}" = 1 ] || ! oc get istag "$NAME:latest" -n "$NS" >/dev/null 2>&1; then
   B=$(oc start-build "$NAME" -n "$NS" -o name)
   echo "building $B (4-10 min)"

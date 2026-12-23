@@ -17,8 +17,9 @@ metadata:
     pipelines.openshift.io/strategy: docker
 spec:
   params:
-    - {name: git-url, type: string, default: "https://github.com/serhat-dirik/parasol-agent-prod.git"}
-    - {name: revision, type: string, default: "main"}
+    # The repository and branch to build. No default: a run without them is refused, so it never builds another repository.
+    - {name: git-url, type: string}
+    - {name: revision, type: string}
     - {name: output-image, type: string, default: "image-registry.openshift-image-registry.svc:5000/parasol-build/parasol-portal:signed"}
     - {name: path-context, type: string, default: "source/apps/parasol-portal/app"}
     - {name: dockerfile, type: string, default: "Containerfile"}

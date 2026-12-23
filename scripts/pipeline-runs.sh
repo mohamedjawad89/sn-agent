@@ -8,19 +8,26 @@
 #                                               gate fails (below 0.95), promote is skipped
 # Idempotent: an existing run is kept, except a production run that did not promote what env-secured pins
 # (not Succeeded, no PROMOTED_DIGEST, or a digest other than the pin) and a candidate run without a gate verdict
-# (its evaluation failed): those are re-run.
+# (its evaluation failed), and any run that did not build REPO_URL at REPO_REVISION: those are re-run.
+# Both come from the install, or from the shell by hand (scripts/repo-source.sh); without them nothing starts.
 # Usage: [RERUN=1] scripts/pipeline-runs.sh [--wait]     (~20-30 min per run; both run in parallel)
 #   RERUN=1 re-runs both (after a change to the eval, the golden set or the pipeline)
 #   --wait  waits for both runs and exits non-zero unless the production run promoted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NS=parasol-build
+. scripts/repo-source.sh; repo_source || exit 1
 run() {  # run <candidate> <prompt alias> <prompt file in the repo>
-  local name="parasol-portal-release-$1" st stale="" d pin
+  local name="parasol-portal-release-$1" st stale="" d pin src
   st=$(oc get pipelinerun "$name" -n $NS -o jsonpath='{.status.conditions[0].reason}' 2>/dev/null || true)
   if [ -n "$st" ]; then
-    case "$st" in Running|Started) echo "$name is running"; return 0;; esac
+    src=$(oc get pipelinerun "$name" -n $NS -o jsonpath='{.spec.params[?(@.name=="git-url")].value} {.spec.params[?(@.name=="revision")].value}')
+    [ "$src" != " " ] || src="the old default repository"
+    case "$st" in Running|Started)
+      [ "$src" = "$REPO_URL $REPO_REVISION" ] || { echo "$name is running, but builds $src: cancel it (oc delete pipelinerun $name -n $NS), then run this again" >&2; return 1; }
+      echo "$name is running"; return 0;; esac
     if [ "${RERUN:-0}" = 1 ]; then stale="RERUN=1"
+    elif [ "$src" != "$REPO_URL $REPO_REVISION" ]; then stale="built from $src, not from $REPO_URL $REPO_REVISION"
     elif [ "$1" = production ]; then
       # promoted means: Succeeded, a PROMOTED_DIGEST, and that digest is what env-secured actually pins
       # (a run that adopted an old run's TaskRuns can time out at once and still carry a stale digest)
@@ -47,10 +54,11 @@ sys.exit(any(o.get("name")==n for p in json.load(sys.stdin)["items"] for o in p[
     sleep 20   # the controller may still hold the deleted run; a same-name run created at once inherits its status
     scripts/results-prune.sh $NS "$name" || true   # archived same-name runs would show in the console's graph
   fi
-  python3 -c 'import yaml,sys
+  python3 -c 'import os,yaml,sys
 d=yaml.safe_load(open("gitops/platform/pipeline/pipelinerun.yaml"))
 d["metadata"].pop("generateName"); d["metadata"]["name"]=sys.argv[1]
-d["spec"]["params"]=[{"name":"candidate","value":sys.argv[2]},{"name":"prompt-ref","value":"parasol-claims-assistant-system-prompt@"+sys.argv[3]},
+d["spec"]["params"]=[{"name":"git-url","value":os.environ["REPO_URL"]},{"name":"revision","value":os.environ["REPO_REVISION"]},
+  {"name":"candidate","value":sys.argv[2]},{"name":"prompt-ref","value":"parasol-claims-assistant-system-prompt@"+sys.argv[3]},
   {"name":"prompt-file","value":"source/"+sys.argv[4]}]
 print(yaml.safe_dump(d))' "$name" "$1" "$2" "$3" | oc create -f - >/dev/null
   echo "$name started (candidate $1)"

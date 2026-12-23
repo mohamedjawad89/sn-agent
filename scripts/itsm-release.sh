@@ -24,7 +24,7 @@ case "$GIT_URL" in https://*) ;; *) echo "git-url must be an https URL the clust
 oc get pipeline parasol-portal-secure-build -n $NS >/dev/null || { echo "Pipeline not synced yet (Argo platform-pipeline)" >&2; exit 1; }
 
 NAME="desk-portal-release-$(date -u +%Y%m%d-%H%M%S)"
-# Same shape as gitops/platform/pipeline/pipelinerun.yaml, plus the fork and branch parameters (pipeline.yaml:20-21).
+# Same shape as gitops/platform/pipeline/pipelinerun.yaml, with its own release path label.
 oc create -f - >/dev/null <<YAML
 apiVersion: tekton.dev/v1
 kind: PipelineRun
