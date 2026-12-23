@@ -41,6 +41,12 @@ test_a_tag_alone_or_a_broken_digest_is_refused if {
 	built(concat("", [repository, "@sha256:0000"])) == {"parasol.image_pinned_by_digest"}
 }
 
+test_a_second_digest_or_at_sign_is_refused if {
+	every middle in ["@", "@x", "@sha256:0000", digest, ":signed@", ":signed@x"] {
+		built(concat("", [repository, middle, digest])) == {"parasol.image_is_the_portal"}
+	}
+}
+
 test_the_same_name_elsewhere_is_refused if {
 	every r in [
 		"registry.example/another/parasol-portal",
