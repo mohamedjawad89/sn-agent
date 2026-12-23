@@ -33,6 +33,7 @@ command -v oc >/dev/null || { echo "install.sh: oc is required" >&2; exit 1; }
 # is not shown (it could echo the object). Server-side apply with a field manager of its own and without forcing: the
 # install owns only these four keys, keys added by hand (SN_SCOPE) stay, and a key another manager set to a different
 # value is a conflict: the Secret is then left unchanged and a WARN says so. Returns 0 only when the Secret was written.
+# servicenow_secret [namespace]: with that word (an install, before Argo CD made it) a missing namespace is created first.
 servicenow_secret() {
   local v set="" unset=""
   for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do
@@ -43,7 +44,7 @@ servicenow_secret() {
     echo "WARN: Secret itsm-servicenow not written: install.env sets$set but not$unset (fill in all four, then ./install.sh --servicenow)"
     return 1
   fi
-  oc get ns itsm-secured >/dev/null 2>&1 || oc create ns itsm-secured >/dev/null 2>&1 || true
+  [ "${1:-}" != namespace ] || oc get ns itsm-secured >/dev/null 2>&1 || oc create ns itsm-secured >/dev/null 2>&1 || true
   local err rc=1
   if err=$( { printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: itsm-servicenow, namespace: itsm-secured}\ntype: Opaque\ndata:\n'
               for v in SN_URL SN_CLIENT_ID SN_CLIENT_SECRET SN_KB_BASE; do   # printf is a builtin: base64 reads the value on stdin
@@ -54,7 +55,7 @@ servicenow_secret() {
     echo "WARN: Secret itsm-servicenow left unchanged: it already holds other values for keys of install.env, set by hand or another tool." \
          "Keep it, or delete it (oc delete secret itsm-servicenow -n itsm-secured), then ./install.sh --servicenow"
   else
-    echo "WARN: Secret itsm-servicenow not written (oc apply failed; check oc whoami, then ./install.sh --servicenow)"
+    echo "WARN: Secret itsm-servicenow not written (oc apply failed; check oc whoami and that namespace itsm-secured is there, then ./install.sh --servicenow)"
   fi
   err=""; return $rc
 }
@@ -138,7 +139,7 @@ spec:
 YAML
 }
 
-case "$STEP" in ""|secrets) servicenow_secret || true;; esac   # the lines above say what to do; the install goes on
+case "$STEP" in ""|secrets) servicenow_secret namespace || true;; esac   # the lines above say what to do; the install goes on
 
 if [ -n "$STEP" ]; then   # one step, as a Job of its own; the settings are those of the last install.sh run
   oc get cm install-values -n $NS >/dev/null 2>&1 || { echo "install.sh: run ./install.sh first" >&2; exit 1; }

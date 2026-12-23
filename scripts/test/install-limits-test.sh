@@ -52,6 +52,7 @@ case "$*" in
   "apply -f -") { echo "---"; cat; } >> "$CALLS.yaml";;
   "apply --server-side"*) cat > "$CALLS.secret"; [ -z "${APPLY_FAILS:-}" ] || { echo "$APPLY_FAILS" >&2; exit 1; };;
   *"apply"*"-f -"*) cat >/dev/null;;
+  "get ns itsm-secured"*) [ -z "${NO_NS:-}" ] || exit 1;;
   "get dns cluster"*) echo cluster.example;;
   "get ingresses.config"*) echo apps.cluster.example;;
   "get argocd"*|"get sts"*) echo 4Gi;;
@@ -113,8 +114,8 @@ holds "$W/root.yaml" "not any('\${' in yaml.safe_dump(x) for x in d if x['kind']
 
 # ---- 5 the ServiceNow settings alone ------------------------------------------------------------------------------
 sn=(SN_URL=https://sn.example SN_CLIENT_ID=made-up-id SN_CLIENT_SECRET=made-up-secret SN_KB_BASE=made-up-kb)
-# only the sign-in check, the namespace and the one apply: no Job, no patch, no other Secret
-only_secret() { ! grep -vE '^(auth can-i|get ns itsm-secured|apply --server-side --field-manager=parasol-install-servicenow -f -$)' "$CALLS"; }
+# only the sign-in check and the one apply: no namespace, no Job, no patch, no other Secret
+only_secret() { ! grep -vE '^(auth can-i|apply --server-side --field-manager=parasol-install-servicenow -f -$)' "$CALLS"; }
 quiet() { ! grep -q 'made-up' <<<"$out" && ! grep -q 'made-up' "$CALLS"; }
 run sn-written install.sh --servicenow "${sn[@]}"
 [ "$rc" = 0 ] && grep -q '^Secret itsm-servicenow: written' <<<"$out" && [ "$(grep -c '^apply' "$CALLS")" = 1 ] && only_secret && quiet && ok || bad "--servicenow writes one Secret ($rc): $out"
@@ -132,6 +133,9 @@ refused sn-partial 0 'not written: install.env sets SN_URL but not' SN_URL=https
 refused sn-placeholder 0 'but not SN_URL' "${sn[@]}" SN_URL='https://<instance>.service-now.com'
 refused sn-conflict 1 'left unchanged' "${sn[@]}" APPLY_FAILS='Apply failed with 1 conflict: made-up-secret'
 refused sn-failed 1 'oc apply failed' "${sn[@]}" APPLY_FAILS='forbidden: made-up-secret'
+refused sn-no-namespace 1 'oc apply failed' "${sn[@]}" NO_NS=1 APPLY_FAILS='namespaces "itsm-secured" not found'
+run sn-first install.sh - "${keys[@]}" "${sn[@]}" NO_NS=1
+[ "$rc" = 0 ] && [ "$(grep -c '^create ns itsm-secured' "$CALLS")" = 1 ] && grep -q 'itsm-servicenow: written' <<<"$out" && quiet && ok || bad "a first install makes the namespace for the Secret ($rc): $out"
 run sn-install install.sh - "${keys[@]}" SN_URL=https://sn.example
 [ "$rc" = 0 ] && grep -q 'WARN: Secret itsm-servicenow not written' <<<"$out" && grep -q '^sync started' <<<"$out" && ok || bad "a full install goes on with a warning ($rc): $out"
 

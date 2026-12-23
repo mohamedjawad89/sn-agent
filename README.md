@@ -304,17 +304,18 @@ seed              # creates the records, once; the top of scripts/itsm-seed.sh l
 seed --verify     # for records that exist already: compares them with the demo's, writes nothing
 ```
 
-A second `seed` is refused while its record list, `apps/mcp-servers/itsm/.manifest.json`, is there. Keep that file: Git
+A second `seed` is refused while its record list, `apps/mcp-servers/itsm/.manifest.json`, is there, unless
+`scripts/itsm-cleanup.sh` has retired those records. Keep that file: Git
 ignores it, and `--verify` and the resets need it. After a demo run `--verify` shows differences;
-`scripts/itsm-reset.sh --servicenow` puts the records back, needs the same settings, and names what the instance did not let
-it change.
+`scripts/itsm-reset.sh --servicenow` puts the records back and needs the same settings. It does not reset the state and
+approval of changes: for that an administrator of the instance runs the script that `scripts/itsm-seed.sh --admin-script` prints.
 
 **Switch an installed cluster from built-in data to ServiceNow.** The gateway test comes first here too. Git does not carry the
 instance's settings, so write them before you change the line. Work from your checkout, signed in with `oc` as a cluster admin:
 
 1. Fill in the four `SN_` settings in `install.env`. Run `seed --check`, then `seed`, or `seed --verify` if the records exist.
-2. Run `./install.sh --servicenow`. It writes only Secret `itsm-servicenow` and must print `Secret itsm-servicenow: written`.
-   If it prints anything else, stop: the cluster has no settings, or still the old ones.
+2. Run `./install.sh --servicenow`. It writes only Secret `itsm-servicenow`. It must end without an error (exit code 0)
+   and with the line `Secret itsm-servicenow: written`. If not, stop: the cluster may have no settings, or still the old ones.
 3. Change the line to `ITSM_BACKEND=servicenow`, commit it and push it. Argo CD restarts the four servers.
 4. When they have restarted, run `scripts/itsm-backend.sh servicenow`. It must end with `BACKEND OK: servicenow`. It reads a
    record through the gateway, so it also shows that the instance answers. The guide's Terminal cannot run it unless you sign
