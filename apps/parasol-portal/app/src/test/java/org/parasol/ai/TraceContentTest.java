@@ -130,7 +130,7 @@ class TraceContentTest {
             tracer.spanBuilder("tools/call get_incident").startSpan().end();
             sent.add(call);
             sent.add(ToolExecutionResultMessage.from("t1", "get_incident",
-                    "Incident INC0010004: caller Michael Turner, state In Progress, contact m.turner@example.com"));
+                    "Incident INC0010004: caller Noor Saleh, state In Progress, contact n.saleh@example.com"));
             // model call 2: the answer
             Span chat2 = tracer.spanBuilder("completion parasol-chat").startSpan();
             AiMessage reply = AiMessage.from("INC0010004 is In Progress.");
