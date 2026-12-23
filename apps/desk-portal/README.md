@@ -8,5 +8,5 @@ front end that [Quarkus Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/i
 - **Settings:** `app/src/main/resources/application.properties`.
 - **Tests:** `./mvnw test` in `app/`, and `npm ci && npm test` in `app/src/main/webui/`. Needs Java 21 and Node.js 18 or newer.
 
-It started as a copy of the Parasol Insurance sample application, under the license in `LICENSE`. The claims
+It started as a copy of the upstream demo's sample application, under the license in `LICENSE`. The claims
 screens, their data and their pictures are no longer in it.

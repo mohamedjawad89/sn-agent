@@ -1,5 +1,5 @@
-# EvalHub adapter image of the release gate (provider parasol-agent-gate): agent_eval.py, the golden set and the
-# fixtures, wrapped by evalhub_adapter.py. Built in-cluster by BuildConfig desk-eval/parasol-agent-gate
+# EvalHub adapter image of the release gate (provider desk-agent-gate): agent_eval.py, the golden set and the
+# fixtures, wrapped by evalhub_adapter.py. Built in-cluster by BuildConfig desk-eval/desk-agent-gate
 # (gitops/platform/eval/evalhub-gate.yaml) from the repository root, so the portal's Java sources sit at the
 # paths agent_eval.py checks its copy of the correction rule against.
 FROM registry.access.redhat.com/ubi9/python-311:latest

@@ -1,4 +1,4 @@
-# Release run of the Parasol secure supply-chain pipeline (not synced by Argo CD; a run is an event).
+# Release run of the desk's secure supply-chain pipeline (not synced by Argo CD; a run is an event).
 #   export REPO_URL=<https address of your repository> REPO_REVISION=<branch>
 #   envsubst '$REPO_URL $REPO_REVISION' < gitops/platform/pipeline/pipelinerun.yaml | oc create -n desk-build -f -
 # Prefer scripts/pipeline-runs.sh or scripts/itsm-release.sh: they check first that the evaluation gate's image was built

@@ -10,7 +10,7 @@ spec:
   images:
     - glob: "image-registry.openshift-image-registry.svc:5000/desk-build/desk-portal**"
   authorities:
-    - name: parasol-cosign-key
+    - name: desk-cosign-key
       key:
         data: |
           -----BEGIN PUBLIC KEY-----

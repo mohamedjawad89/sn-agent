@@ -4,6 +4,6 @@ kind: ZeroTrustWorkloadIdentityManager
 metadata:
   name: cluster
 spec:
-  trustDomain: parasol-demo
-  clusterName: parasol-demo
+  trustDomain: desk-demo
+  clusterName: desk-demo
   bundleConfigMap: spire-bundle

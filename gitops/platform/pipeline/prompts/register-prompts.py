@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register the Parasol claims-assistant system prompt in the MLflow Prompt Registry, in the
+"""Register the assistant's system prompt in the MLflow Prompt Registry, in the
 desk-secured workspace: the production prompt (alias `production`) and the candidate shortened prompt
 (alias `candidate`). APPEND-ONLY and idempotent: nothing is ever deleted. When the alias already points to
 a version with the file's text (same sha256) nothing changes; else a version holding that text is reused,

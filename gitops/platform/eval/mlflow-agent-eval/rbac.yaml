@@ -5,7 +5,7 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: parasol-agent-eval
+  name: desk-agent-eval
   namespace: desk-secured
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -19,7 +19,7 @@ roleRef:
   name: mlflow-operator-mlflow-edit
 subjects:
   - kind: ServiceAccount
-    name: parasol-agent-eval
+    name: desk-agent-eval
     namespace: desk-secured
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -33,7 +33,7 @@ roleRef:
   name: mlflow-operator-mlflow-view
 subjects:
   - kind: ServiceAccount
-    name: parasol-agent-eval
+    name: desk-agent-eval
     namespace: desk-secured
 ---
 # The Tekton pipeline SA (desk-build) runs the agent-eval gate task; it needs the same MLflow

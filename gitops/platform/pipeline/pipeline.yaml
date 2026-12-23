@@ -1,4 +1,4 @@
-# Parasol secure supply-chain pipeline (layer 6), namespace desk-build.
+# The desk's secure supply-chain pipeline (layer 6), namespace desk-build.
 # Reads like the Red Hat tssc reference: init -> clone-repository -> build-container (the portal, from source;
 # git-clone and buildah are the Tasks OpenShift Pipelines ships, by the cluster resolver) -> scan + SBOM, a lifecycle
 # gate (agent-eval), the Conforma contract, then promote: the released prompt (registered from Git by the gate) is
@@ -88,7 +88,7 @@ spec:
         - {name: source, workspace: workspace}
     - name: agent-eval
       runAfter: [build-container]
-      taskRef: {name: agent-eval-evalhub}   # the golden-set gate as a TrustyAI EvalHub job (provider parasol-agent-gate)
+      taskRef: {name: agent-eval-evalhub}   # the golden-set gate as a TrustyAI EvalHub job (provider desk-agent-gate)
       params:
         - {name: candidate, value: "$(params.candidate)"}
         - {name: prompt-ref, value: "$(params.prompt-ref)"}

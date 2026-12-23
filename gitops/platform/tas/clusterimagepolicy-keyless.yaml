@@ -4,7 +4,7 @@
 apiVersion: policy.sigstore.dev/v1alpha1
 kind: TrustRoot
 metadata:
-  name: parasol-tas
+  name: desk-tas
 spec:
   remote:
     mirror: ${TUF_URL}
@@ -26,10 +26,10 @@ spec:
     - name: chains-keyless
       keyless:
         url: ${FULCIO_URL}
-        trustRootRef: parasol-tas
+        trustRootRef: desk-tas
         identities:
           - issuer: "${OIDC_ISSUER}"
-            subject: "spiffe://parasol-demo/ns/openshift-pipelines/sa/tekton-chains-controller"
+            subject: "spiffe://desk-demo/ns/openshift-pipelines/sa/tekton-chains-controller"
       ctlog:
         url: ${REKOR_URL}
-        trustRootRef: parasol-tas
+        trustRootRef: desk-tas

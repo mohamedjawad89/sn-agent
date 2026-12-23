@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""Run the release gate as a TrustyAI EvalHub job (provider parasol-agent-gate, benchmark golden-set), wait for
+"""Run the release gate as a TrustyAI EvalHub job (provider desk-agent-gate, benchmark golden-set), wait for
 it, and write the same results directory agent_eval.py --results-dir writes (gate, score, run-id, run-url,
 gate-reason, model-only-passed, prompt-sha256, released-prompt/), so the Tekton task agent-eval-evalhub hands
 the pipeline the same results as agent-eval. Standard library only (runs in ubi9/python-311 and on a laptop).
 
 Per job it creates a credentials Secret in desk-eval (the job's model.auth.secret_ref): api-key = the eval's
 agent MaaS key, hf-token = JSON with the agent and judge endpoints/models/keys (desk-build/maas-eval-agent-key
-and maas-eval-key) and a token of ServiceAccount desk-eval/parasol-agent-gate valid for the job's deadline.
+and maas-eval-key) and a token of ServiceAccount desk-eval/desk-agent-gate valid for the job's deadline.
 The Secret is deleted when the job ends. See evalhub_adapter.py for why the credentials travel this way.
 
-In-cluster defaults: EvalHub https://parasol-evalhub.desk-eval.svc:8443, Kubernetes API from the pod, the
+In-cluster defaults: EvalHub https://desk-evalhub.desk-eval.svc:8443, Kubernetes API from the pod, the
 pod's ServiceAccount token. From a laptop: EVALHUB_URL=https://localhost:18443 (oc port-forward), KUBE_API from
 `oc whoami --show-server`, TOKEN=$(oc whoami -t), INSECURE=1.
 Exit 0 when the job completed (gate passed or failed: read <results-dir>/gate), 1 when it failed or timed out.
 """
 import argparse, base64, hashlib, json, os, pathlib, ssl, sys, time, urllib.error, urllib.request
 
-NS, PROVIDER, BENCHMARK, SA = "desk-eval", "parasol-agent-gate", "golden-set", "parasol-agent-gate"
+NS, PROVIDER, BENCHMARK, SA = "desk-eval", "desk-agent-gate", "golden-set", "desk-agent-gate"
 SA_DIR = pathlib.Path("/var/run/secrets/kubernetes.io/serviceaccount")
 
 
 class Api:
     def __init__(self):
         self.kube = os.environ.get("KUBE_API", "https://kubernetes.default.svc").rstrip("/")
-        self.hub = os.environ.get("EVALHUB_URL", f"https://parasol-evalhub.{NS}.svc:8443").rstrip("/")
+        self.hub = os.environ.get("EVALHUB_URL", f"https://desk-evalhub.{NS}.svc:8443").rstrip("/")
         tok = os.environ.get("TOKEN") or (SA_DIR / "token").read_text().strip()
         self.h = {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}
         if os.environ.get("INSECURE") == "1":
@@ -68,7 +68,7 @@ def main():
     ap.add_argument("--cases", default="", help="comma-separated case ids (subset run); default all")
     ap.add_argument("--mlflow-uri", default="https://mlflow.redhat-ods-applications.svc:8443/mlflow")
     ap.add_argument("--mlflow-workspace", default="desk-secured")
-    ap.add_argument("--experiment", default="parasol-agent-eval")
+    ap.add_argument("--experiment", default="desk-agent-eval")
     ap.add_argument("--baseline-experiment", default="")
     ap.add_argument("--eval-kind", default="")
     ap.add_argument("--timeout-min", type=int, default=50)
@@ -105,15 +105,15 @@ def main():
     sname = "agent-gate-" + hashlib.sha256(run.encode()).hexdigest()[:10]
     api.k("POST", f"/api/v1/namespaces/{NS}/secrets",
           {"apiVersion": "v1", "kind": "Secret", "type": "Opaque",
-           "metadata": {"name": sname, "labels": {"app": "parasol-agent-gate"}},
+           "metadata": {"name": sname, "labels": {"app": "desk-agent-gate"}},
            "stringData": {"api-key": agent["key"], "hf-token": json.dumps(creds)}})
     del creds, tok
     try:
         job = api.e("POST", "/jobs", {
-            "name": f"parasol-agent-gate {a.candidate} {run}",
+            "name": f"desk-agent-gate {a.candidate} {run}",
             "description": f"Release gate: golden set ({len(params.get('cases', [])) or 'all'} cases), agent version "
                            f"{a.candidate}, prompt {a.prompt_ref or a.prompt_file_rel or 'unregistered'}",
-            "tags": ["parasol", "release-gate", a.candidate],
+            "tags": ["desk", "release-gate", a.candidate],
             "model": {"url": agent["endpoint"], "name": agent["model"], "auth": {"secret_ref": sname}},
             "benchmarks": [{"id": BENCHMARK, "provider_id": prov[0]["resource"]["id"], "parameters": params,
                             "primary_score": {"metric": "gate_passed", "lower_is_better": False},

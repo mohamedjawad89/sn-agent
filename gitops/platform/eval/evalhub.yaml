@@ -5,11 +5,11 @@
 # Store: PostgreSQL (evalhub-postgres.yaml); scripts/evalhub-run.sh generates the credentials and the Secret
 # evalhub-db (key db-url) before it applies this CR. Not Argo-wired, consistent with the other eval manifests.
 # Apply it and run the agent-model evaluation with scripts/evalhub-run.sh (idempotent).
-# Revert: oc delete evalhub parasol-evalhub -n desk-eval
+# Revert: oc delete evalhub desk-evalhub -n desk-eval
 apiVersion: trustyai.opendatahub.io/v1
 kind: EvalHub
 metadata:
-  name: parasol-evalhub
+  name: desk-evalhub
   namespace: desk-eval
   labels: {app: desk-eval, purpose: evaluation}
 spec:

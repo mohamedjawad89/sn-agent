@@ -1,4 +1,4 @@
-# Tasks for the Parasol secure supply-chain pipeline (layer 6), namespace desk-build.
+# Tasks for the desk's secure supply-chain pipeline (layer 6), namespace desk-build.
 # Task names and order mirror the Red Hat tssc-sample-pipelines reference
 # (init -> git-clone -> buildah -> ... -> show-sbom/summary); git-clone and buildah are the Tasks OpenShift Pipelines
 # ships (cluster resolver, namespace openshift-pipelines), not defined here. ACS/Quay/GitLab are not on this cluster,
@@ -64,7 +64,7 @@ metadata:
 spec:
   description: >-
     Lifecycle gate: run the MLflow GenAI evaluation of the claims assistant against the
-    parasol-golden-set dataset in the desk-secured MLflow workspace. Every answer is generated LIVE with
+    desk-golden-set dataset in the desk-secured MLflow workspace. Every answer is generated LIVE with
     the prompt this release ships on the agent model (qwen3-14b, the eval's own MaaS subscription
     desk-eval, key in secret maas-eval-agent-key) against test fixtures (stub tools; no live demo data, no
     writes), attempts times per case, in two modes: system = the release as deployed (secured model path
@@ -89,7 +89,7 @@ spec:
     - {name: eval-path, type: string, default: source/gitops/platform/eval/mlflow-agent-eval}
     - {name: mlflow-uri, type: string, default: "https://mlflow.redhat-ods-applications.svc:8443/mlflow"}
     - {name: mlflow-workspace, type: string, default: desk-secured}
-    - {name: experiment, type: string, default: parasol-agent-eval}
+    - {name: experiment, type: string, default: desk-agent-eval}
     - {name: attempts, type: string, default: "3"}
   results:
     - {name: gate, description: passed or failed}

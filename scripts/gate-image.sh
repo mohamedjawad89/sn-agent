@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Sourced. gate_image_proof: is the release gate's image (ImageStreamTag parasol-agent-gate:latest) the output of a
+# Sourced. gate_image_proof: is the release gate's image (ImageStreamTag desk-agent-gate:latest) the output of a
 # completed Build of REPO_URL at REPO_REVISION? The Build's own record decides, by digest. The BuildConfig does not: it
 # names the new repository before anything is built from it, and a tag can be moved.
 # Returns 0 proven, 1 not proven (no image, or no such Build), 2 the cluster could not be read.
 # gate_ready <run>: the same as a yes or no, with the reason: no release run starts without it (pipeline-runs.sh,
 # itsm-release.sh). evalhub-gate.sh uses the proof to build or keep the image.
 gate_image_proof() {
-  local ns=desk-eval name=parasol-agent-gate digest builds
+  local ns=desk-eval name=desk-agent-gate digest builds
   digest="$(oc get istag "$name:latest" -n $ns --ignore-not-found -o jsonpath='{.image.metadata.name}')" || return 2
   [ -n "$digest" ] || return 1
   builds="$(oc get builds -n $ns -l "buildconfig=$name" -o json)" || return 2

@@ -1,4 +1,4 @@
-# PostgreSQL store of the EvalHub instance parasol-evalhub (evaluation jobs, providers, collections survive
+# PostgreSQL store of the EvalHub instance desk-evalhub (evaluation jobs, providers, collections survive
 # a restart of the EvalHub pod). Credentials are generated at run time by scripts/evalhub-run.sh: Secret
 # evalhub-postgres (user/password) and Secret evalhub-db (db-url, the connection string the EvalHub CR reads).
 # Not Argo-wired, consistent with the other eval manifests.

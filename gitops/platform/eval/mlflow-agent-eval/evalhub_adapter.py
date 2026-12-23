@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TrustyAI EvalHub adapter for the release gate: provider parasol-agent-gate, benchmark golden-set.
+"""TrustyAI EvalHub adapter for the release gate: provider desk-agent-gate, benchmark golden-set.
 
 The job runs agent_eval.py (the same gate the agent-eval Tekton task runs) and reports the result to EvalHub:
 metric gate_passed (1 or 0) is the benchmark's primary score, pass_criteria threshold 1.0, so a blocked release
@@ -19,7 +19,7 @@ Benchmark parameters (set by gitops/platform/eval/mlflow-agent-eval/evalhub_gate
 Credentials: EvalHub mounts into the adapter container only the hf-token and ca_cert keys of the job's
 model.auth.secret_ref Secret (api-key goes to the sidecar). The gate's Secret is created per job by
 evalhub_gate.py and deleted after it; its hf-token key holds a JSON object with the agent and judge MaaS
-endpoints, models and keys and a short-lived token of ServiceAccount desk-eval/parasol-agent-gate (MLflow
+endpoints, models and keys and a short-lived token of ServiceAccount desk-eval/desk-agent-gate (MLflow
 workspace desk-secured, read of the env-secured Application). ca_cert is the cluster service CA.
 """
 import json
@@ -44,7 +44,7 @@ def setup_env(p, creds):
         "MLFLOW_TRACKING_TOKEN": creds["token"], "KUBE_TOKEN": creds["token"],
         "MLFLOW_TRACKING_URI": p.get("mlflow_uri", "https://mlflow.redhat-ods-applications.svc:8443/mlflow"),
         "MLFLOW_WORKSPACE": p.get("mlflow_workspace", "desk-secured"),
-        "MLFLOW_EXPERIMENT": p.get("experiment", "parasol-agent-eval"),
+        "MLFLOW_EXPERIMENT": p.get("experiment", "desk-agent-eval"),
         "MLFLOW_TRACKING_INSECURE_TLS": "true",
         "EVAL_ATTEMPTS": str(p.get("attempts", 3)),
         "RELEASE_RUN": p.get("release_run", "an EvalHub job"),

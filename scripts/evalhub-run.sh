@@ -6,10 +6,10 @@
 # ~3 min, 5 IFEval prompts on the agent key.
 # Needs: AGENT_ENDPOINT (+ AGENT_MODEL), Secret desk-eval/maas-key-agent with data key api-key
 # (scripts/maas-model-keys.sh), OdhDashboardConfig disableLMEval=false (scripts/rhoai-enable.sh).
-# Revert: oc delete evalhub parasol-evalhub -n desk-eval; oc delete -f gitops/platform/eval/evalhub-postgres.yaml
+# Revert: oc delete evalhub desk-evalhub -n desk-eval; oc delete -f gitops/platform/eval/evalhub-postgres.yaml
 set -euo pipefail
 : "${AGENT_ENDPOINT:?source scripts/load-credentials.sh or export the install contract}"
-MODEL="${AGENT_MODEL:-qwen3-14b}" NAME="parasol-agent-model-ifeval" NS=desk-eval
+MODEL="${AGENT_MODEL:-qwen3-14b}" NAME="desk-agent-model-ifeval" NS=desk-eval
 cd "$(dirname "$0")/.."
 
 # PostgreSQL store: generate the credentials once (Secret evalhub-postgres + the db-url Secret evalhub-db).
@@ -27,11 +27,11 @@ oc apply -f gitops/platform/eval/evalhub-postgres.yaml
 oc rollout status deploy/evalhub-postgres -n "$NS" --timeout=300s
 oc apply -f gitops/platform/eval/evalhub.yaml
 sleep 10   # let the operator create or roll the deployment onto the store before reading Ready
-for i in $(seq 1 30); do oc get deploy/parasol-evalhub -n "$NS" >/dev/null 2>&1 && break; echo "$(date +%T) waiting for deploy/parasol-evalhub"; sleep 10; done
-oc rollout status deploy/parasol-evalhub -n "$NS" --timeout=300s
-oc wait evalhub/parasol-evalhub -n "$NS" --for=condition=Ready --timeout=300s
+for i in $(seq 1 30); do oc get deploy/desk-evalhub -n "$NS" >/dev/null 2>&1 && break; echo "$(date +%T) waiting for deploy/desk-evalhub"; sleep 10; done
+oc rollout status deploy/desk-evalhub -n "$NS" --timeout=300s
+oc wait evalhub/desk-evalhub -n "$NS" --for=condition=Ready --timeout=300s
 
-oc port-forward -n "$NS" svc/parasol-evalhub 18443:8443 >/dev/null 2>&1 & PF=$!
+oc port-forward -n "$NS" svc/desk-evalhub 18443:8443 >/dev/null 2>&1 & PF=$!
 trap 'kill $PF 2>/dev/null' EXIT
 sleep 3
 api() { curl -skf -H "Authorization: Bearer $(oc whoami -t)" -H "X-Tenant: $NS" -H "Content-Type: application/json" "$@"; }
@@ -46,7 +46,7 @@ fi
 ID=$(api -X POST "$URL" -d @- <<EOF | python3 -c 'import sys,json; print(json.load(sys.stdin)["resource"]["id"])'
 {"name": "$NAME",
  "description": "Agent model $MODEL on the external MaaS: IFEval instruction following, 5 prompts",
- "tags": ["parasol", "agent-model"],
+ "tags": ["desk", "agent-model"],
  "model": {"url": "${AGENT_ENDPOINT%/}", "name": "$MODEL", "auth": {"secret_ref": "maas-key-agent"}},
  "benchmarks": [{"id": "ifeval", "provider_id": "lm_evaluation_harness",
    "parameters": {"num_examples": 5, "num_few_shot": 0, "num_concurrent": 1, "tokenizer": "Qwen/Qwen3-14B",

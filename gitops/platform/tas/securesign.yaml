@@ -2,7 +2,7 @@
 # Fulcio (CA), Rekor (transparency log), CTlog, Trillian (DB), TUF (trust root).
 # OIDC issuer = SPIRE's OIDC discovery provider (gitops/platform/workload-identity), type spiffe: the Chains
 # controller presents a SPIFFE JWT-SVID (audience sigstore, the client ID Chains always requests) and Fulcio
-# issues a 10-minute certificate for spiffe://parasol-demo/ns/openshift-pipelines/sa/tekton-chains-controller.
+# issues a 10-minute certificate for spiffe://desk-demo/ns/openshift-pipelines/sa/tekton-chains-controller.
 # Applied by scripts/supply-chain.sh: envsubst '$CLUSTER_DOMAIN' < securesign.yaml | oc apply -f -
 apiVersion: v1
 kind: Namespace
@@ -24,12 +24,12 @@ spec:
           issuerURL: https://oidc-discovery.apps.${CLUSTER_DOMAIN}
           clientID: sigstore
           type: spiffe
-          spiffeTrustDomain: parasol-demo
+          spiffeTrustDomain: desk-demo
     ingress:
       enabled: true
     signer:
       certificateChain:
-        organizationName: Parasol
+        organizationName: Desk
         organizationEmail: security@desk.example
         commonName: fulcio.desk.example
   rekor:
@@ -52,7 +52,7 @@ spec:
       enabled: true
     signer:
       certificateChain:
-        rootCA: {organizationName: Parasol, commonName: tsa-root.parasol}
+        rootCA: {organizationName: Desk, commonName: tsa-root.desk}
         intermediateCA:
-          - {organizationName: Parasol, commonName: tsa-int.parasol}
-        leafCA: {organizationName: Parasol, commonName: tsa.parasol}
+          - {organizationName: Desk, commonName: tsa-int.desk}
+        leafCA: {organizationName: Desk, commonName: tsa.desk}

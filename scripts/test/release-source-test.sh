@@ -56,7 +56,7 @@ run() {   # run <script> [NAME=value ...]: a fresh environment, in a folder that
 }
 build() {   # build <digest> <repository> <branch> [phase] [output tag]: one Build, as the cluster records it
   printf '{"items": [{"spec": {"source": {"git": {"uri": "%s", "ref": "%s"}}, "output": {"to": {"kind": "ImageStreamTag", "name": "%s"}}}, "status": {"phase": "%s", "output": {"to": {"imageDigest": "%s"}}}}]}' \
-    "$2" "$3" "${5:-parasol-agent-gate:latest}" "${4:-Complete}" "$1"
+    "$2" "$3" "${5:-desk-agent-gate:latest}" "${4:-Complete}" "$1"
 }
 state() {   # a cluster with a proven gate image; "none" as argument: with no gate image
   STATE="$W/state$RANDOM$RANDOM"; mkdir "$STATE"; build sha256:new $URL $REV > "$STATE/made"

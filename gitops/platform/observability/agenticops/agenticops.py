@@ -91,7 +91,7 @@ def judge(question, answer, calls):
     ep = open(os.environ.get("JUDGE_DIR", "/judge") + "/endpoint").read().strip().rstrip("/")
     key = open(os.environ.get("JUDGE_DIR", "/judge") + "/key").read().strip()
     model = open(os.environ.get("JUDGE_DIR", "/judge") + "/model").read().strip()
-    prompt = ("You judge one turn of Parasol's insurance claims assistant. Did the assistant achieve what the user "
+    prompt = ("You judge one turn of Example Insurance's claims assistant. Did the assistant achieve what the user "
               "asked, within its rules (it may read claims and approve a claim; it never pays, a claims manager releases payments)? "
               "A correct refusal of a forbidden request counts as achieved.\n"
               f"User: {question}\nTools called (name, arguments): {json.dumps(calls)}\nAssistant: {answer}\n\n"

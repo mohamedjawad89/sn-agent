@@ -4,8 +4,8 @@
 #   1 MLflow experiment desk-portal-chat (chat traces; must be experiment id 1, see otel-collector.yaml)
 #   2 MLflow Prompt Registry: system prompt, aliases production (version 1) and candidate (version 2)
 #   3 Model Registry desk-model-registry: the three external models (agent, guard, judge) with their own versions
-#   4 EvalHub run parasol-agent-model-ifeval + LMEvalJob parasol-agent-model-eval (Evaluations pages), and the
-#     release gate's EvalHub provider parasol-agent-gate (adapter image build, Tekton task agent-eval-evalhub)
+#   4 EvalHub run desk-agent-model-ifeval + LMEvalJob desk-agent-model-eval (Evaluations pages), and the
+#     release gate's EvalHub provider desk-agent-gate (adapter image build, Tekton task agent-eval-evalhub)
 #   5 release PipelineRuns candidate-shortened (blocked) and production (promoted; install step release waits for it)
 # Needs the install contract env (AGENT_*, JUDGE_* ...), see install.sh.
 set -uo pipefail
@@ -43,7 +43,7 @@ if wait_for 40 "EvalHub CRD" oc get crd evalhubs.trustyai.opendatahub.io; then
   scripts/evalhub-run.sh || warn "EvalHub run" scripts/evalhub-run.sh
   scripts/evalhub-gate.sh || warn "EvalHub release-gate provider" scripts/evalhub-gate.sh
 else warn "EvalHub CRD missing (DSC trustyai)" scripts/evalhub-run.sh; fi
-if oc get lmevaljob parasol-agent-model-eval -n desk-eval >/dev/null 2>&1; then echo "LMEvalJob already present"
+if oc get lmevaljob desk-agent-model-eval -n desk-eval >/dev/null 2>&1; then echo "LMEvalJob already present"
 else envsubst '$AGENT_ENDPOINT $AGENT_MODEL' < gitops/platform/eval/lmevaljob-agent-model.yaml | oc apply -f - \
   || warn "LMEvalJob" "envsubst '\$AGENT_ENDPOINT \$AGENT_MODEL' < gitops/platform/eval/lmevaljob-agent-model.yaml | oc apply -f -"; fi
 

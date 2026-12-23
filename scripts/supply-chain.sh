@@ -57,11 +57,11 @@ oc rollout status deploy/tekton-chains-controller -n openshift-pipelines --timeo
 wait_for 40 15 "namespace desk-build (Argo platform-builds)" oc get ns desk-build
 oc -n desk-build create configmap tas-trust --from-literal=TUF_URL="$TUF_URL" --from-literal=REKOR_URL="$REKOR_URL" \
   --from-literal=OIDC_ISSUER="$OIDC_ISSUER" \
-  --from-literal=SIGNER_IDENTITY=spiffe://parasol-demo/ns/openshift-pipelines/sa/tekton-chains-controller \
+  --from-literal=SIGNER_IDENTITY=spiffe://desk-demo/ns/openshift-pipelines/sa/tekton-chains-controller \
   --dry-run=client -o yaml | oc apply -f - >/dev/null
 echo "configmap desk-build/tas-trust applied"
 # Earlier installs: no key signs anything any more (Chains ignores signing-secrets once Fulcio is on).
-oc delete secret cosign-signing-key parasol-onboarding-key onboarding-keygen-password -n desk-build --ignore-not-found >/dev/null
+oc delete secret cosign-signing-key desk-onboarding-key onboarding-keygen-password -n desk-build --ignore-not-found >/dev/null
 oc delete configmap cosign-pub -n desk-build --ignore-not-found >/dev/null
 oc delete clusterspiffeid desk-build-signer --ignore-not-found >/dev/null
 

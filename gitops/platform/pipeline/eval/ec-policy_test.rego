@@ -76,7 +76,7 @@ test_no_or_another_attestation_is_refused if {
 
 test_the_retired_vendor_build_is_refused if {
 	vendor := concat("", ["registry.example/desk-build/currency-converter", digest])
-	codes(image(vendor, "parasol-tool-onboarding", "build-onboarded-image")) == {"desk.image_is_the_portal", "desk.built_by_expected_pipeline"}
+	codes(image(vendor, "desk-tool-onboarding", "build-onboarded-image")) == {"desk.image_is_the_portal", "desk.built_by_expected_pipeline"}
 }
 
 test_another_image_is_refused_whoever_built_it if {

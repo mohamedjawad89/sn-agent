@@ -7,7 +7,7 @@ release records one, passed or not, so the history shows what was refused too. V
 release: desk-assistant 1.0.0, 1.1.0, 1.2.0, ... A re-run of the same release (same eval run id) reuses its
 version. Best-effort: the gate alone decides promotion; this step only records provenance.
 
-Stdlib only. Env: MLFLOW_TRACKING_URI, MLFLOW_WORKSPACE, MLFLOW_EXPERIMENT (default parasol-agent-eval),
+Stdlib only. Env: MLFLOW_TRACKING_URI, MLFLOW_WORKSPACE, MLFLOW_EXPERIMENT (default desk-agent-eval),
 TOKEN_FILE (the pipeline SA token). The model id is the eval run's param agent_model. Writes "<name>@<version>" and the MLflow model id to --out-version and
 --out-id (both always written, "unrecorded" when MLflow cannot be reached, so the pipeline result is never missing).
 """
@@ -52,7 +52,7 @@ def main():
     a = ap.parse_args()
     out = lambda ver, mid: (pathlib.Path(a.out_version).write_text(ver), pathlib.Path(a.out_id).write_text(mid))
     try:
-        exp = api("GET", "experiments/get-by-name?experiment_name=" + os.environ.get("MLFLOW_EXPERIMENT", "parasol-agent-eval"))
+        exp = api("GET", "experiments/get-by-name?experiment_name=" + os.environ.get("MLFLOW_EXPERIMENT", "desk-agent-eval"))
         eid = exp["experiment"]["experiment_id"]
         found = api("POST", "logged-models/search", {"experiment_ids": [eid], "filter": f"name = '{NAME}'", "max_results": 200})
         models = [m["info"] for m in found.get("models", [])]

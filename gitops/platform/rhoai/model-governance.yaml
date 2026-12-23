@@ -31,7 +31,7 @@ spec:
               - {key: app, operator: In, values: [portal]}
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: desk-build}
-        - namespaceSelector:   # the release gate as an EvalHub job (provider parasol-agent-gate)
+        - namespaceSelector:   # the release gate as an EvalHub job (provider desk-agent-gate)
             matchLabels: {kubernetes.io/metadata.name: desk-eval}
           podSelector:
             matchLabels: {component: evaluation-job}

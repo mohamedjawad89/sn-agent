@@ -8,10 +8,10 @@ spec:
     Lifecycle gate through TrustyAI EvalHub: the same evaluation as the agent-eval task (agent_eval.py: the golden
     set generated live with the prompt this release ships, system and model_only modes, gate threshold and
     model-only non-regression, judge assessments, MLflow run in the desk-secured workspace, prompt registered
-    behind prompt-ref) runs as an EvalHub job of provider parasol-agent-gate (benchmark golden-set) in the tenant
+    behind prompt-ref) runs as an EvalHub job of provider desk-agent-gate (benchmark golden-set) in the tenant
     desk-eval, so it is listed on the OpenShift AI dashboard (Develop & train -> Evaluations) with its test
     result. The task submits the job (evalhub_gate.py: golden set, fixtures and prompt from this release's
-    checkout; a per-job credentials Secret; a short-lived token of desk-eval/parasol-agent-gate), waits for
+    checkout; a per-job credentials Secret; a short-lived token of desk-eval/desk-agent-gate), waits for
     it, and writes the same results and release/ workspace files as agent-eval, so register-agent-version and
     promote read them unchanged. A blocked release completes with gate=failed (the job's test fails); a job that
     fails or times out fails the task. Provider, image and RBAC: scripts/evalhub-gate.sh.
@@ -22,7 +22,7 @@ spec:
     - {name: eval-path, type: string, default: source/gitops/platform/eval/mlflow-agent-eval}
     - {name: mlflow-uri, type: string, default: "https://mlflow.redhat-ods-applications.svc:8443/mlflow"}
     - {name: mlflow-workspace, type: string, default: desk-secured}
-    - {name: experiment, type: string, default: parasol-agent-eval}
+    - {name: experiment, type: string, default: desk-agent-eval}
     - {name: attempts, type: string, default: "3"}
     # Optional: comma-separated golden-set case ids (a subset run for tests); empty = every case.
     - {name: cases, type: string, default: ""}

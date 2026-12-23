@@ -8,8 +8,8 @@ spec:
   caKeyType: rsa-2048
   caValidity: 24h
   caSubject:
-    commonName: Parasol SPIRE CA
-    organization: Parasol Insurance
+    commonName: Desk SPIRE CA
+    organization: Desk
     country: AE
   datastore:
     databaseType: sqlite3

@@ -26,10 +26,10 @@ Tekton Chains (outside the pipeline): signs the build-container image and its SL
 ```
 
 `agent-eval` (Task `agent-eval-evalhub`, `agent-eval-evalhub-task.yaml`) runs the gate as a TrustyAI EvalHub job:
-provider `parasol-agent-gate`, benchmark `golden-set`, tenant `desk-eval`, listed on the OpenShift AI dashboard
+provider `desk-agent-gate`, benchmark `golden-set`, tenant `desk-eval`, listed on the OpenShift AI dashboard
 (Develop & train, Evaluations). The task submits the job with the release checkout's golden set, fixtures and prompt
 as parameters and a per-job credentials Secret (the eval's MaaS keys and a short-lived token of
-`desk-eval/parasol-agent-gate`, deleted when the job ends), waits for it, and writes the same results and
+`desk-eval/desk-agent-gate`, deleted when the job ends), waits for it, and writes the same results and
 `release/` files the job's `agent_eval.py` produced (primary score `gate_passed`, pass threshold 1.0, so a blocked
 release fails the job's test). Image, provider and RBAC: `scripts/evalhub-gate.sh` (`gitops/platform/eval/evalhub-gate.yaml`).
 The Task `agent-eval` in `tasks.yaml` runs the same evaluation inside the pipeline pod. The evaluation first registers the prompt the release ships (`prompt-file` in the cloned repo, e.g.
@@ -79,7 +79,7 @@ the portal at 0 replicas, so nothing is pulled or admitted before the first prom
 One signer: Tekton Chains (OpenShift Pipelines 1.24, OCI simplesigning, in-toto SLSA provenance), keyless through
 Trusted Artifact Signer (`gitops/platform/tas`). When a TaskRun reports `IMAGE_URL`/`IMAGE_DIGEST`, the Chains controller
 fetches a JWT-SVID from SPIRE (audience `sigstore`) as
-`spiffe://parasol-demo/ns/openshift-pipelines/sa/tekton-chains-controller` (static entry `chains-spiffe-entry.yaml`:
+`spiffe://desk-demo/ns/openshift-pipelines/sa/tekton-chains-controller` (static entry `chains-spiffe-entry.yaml`:
 SPIRE skips `openshift-*` namespaces otherwise), exchanges it at Fulcio for a 10-minute certificate, signs the image and
 the provenance with a throwaway key, stores both next to the image and records both in Rekor. TektonConfig
 `spec.chain` holds the Fulcio, Rekor and TUF addresses and the SPIFFE socket mount; `scripts/supply-chain.sh` sets

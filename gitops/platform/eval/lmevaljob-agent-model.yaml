@@ -1,6 +1,6 @@
 # Stream P-EVAL. TrustyAI LMEvalJob that RUNS and renders a completed run in the RHOAI dashboard
 # (TrustyAI / LMEval -> "Model evaluation runs", namespace desk-eval). It evaluates the model
-# behind the Parasol claims assistant (qwen3-14b, the model both portals run) on a small,
+# behind the Example Insurance claims assistant (qwen3-14b, the model both portals run) on a small,
 # self-contained standard task so the LMEval product surface is proven working end-to-end against the
 # agent's own MaaS model.
 #
@@ -9,7 +9,7 @@
 # template ref ("the reference name of the custom template is not defined: templates.qa.open.*") -
 # a known Technology-Preview card-authoring quirk. The golden-set COMPLIANCE scoring (production prompt
 # PASS, shortened candidate prompt BLOCK, judged by gpt-oss-120b) is carried authoritatively by MLflow experiment
-# parasol-agent-eval (id 2).
+# desk-agent-eval (id 2).
 #
 # Prereqs (all already present):
 #   - namespace desk-eval; Secret maas-key-agent (GENAI_API_KEY=<AGENT_KEY>, written by
@@ -20,16 +20,16 @@
 #     (revert: same patch with deny/deny). Only touch trustyai.eval.lmeval.
 # Apply (the agent endpoint/model come from the install env, see install.sh):
 #   envsubst '$AGENT_ENDPOINT $AGENT_MODEL' < gitops/platform/eval/lmevaljob-agent-model.yaml | oc apply -f -
-# Watch:  oc get lmevaljob -n desk-eval parasol-agent-model-eval -w
+# Watch:  oc get lmevaljob -n desk-eval desk-agent-model-eval -w
 # Result: .status.results holds the gsm8k exact_match score; Dashboard -> Model evaluation runs.
 apiVersion: trustyai.opendatahub.io/v1alpha1
 kind: LMEvalJob
 metadata:
-  name: parasol-agent-model-eval
+  name: desk-agent-model-eval
   namespace: desk-eval
   labels: {app: desk-eval, purpose: evaluation}
 spec:
-  # Candidate = the model behind the Parasol assistant, reached OpenAI-compatibly on the external MaaS.
+  # Candidate = the model behind the Example Insurance assistant, reached OpenAI-compatibly on the external MaaS.
   model: local-chat-completions
   modelArgs:
     - {name: base_url, value: "${AGENT_ENDPOINT}/chat/completions"}
