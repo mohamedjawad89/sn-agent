@@ -20,17 +20,25 @@ GW_URL="https://mcp.apps.$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')/
 
 CERT=authorino-server-cert
 
+mounted() {  # the Deployment on stdin: "on" when its pods mount the listener's certificate, "off" when not; fails when that is unknown
+  python3 -c 'import json, sys
+try:
+    pod = json.load(sys.stdin)["spec"]["template"]["spec"]
+    volumes = pod.get("volumes") or []   # Kubernetes leaves an empty list out
+    if not (isinstance(pod["containers"], list) and pod["containers"] and isinstance(volumes, list)): raise ValueError
+    print("on" if any((v.get("secret") or {}).get("secretName") == sys.argv[1] for v in volumes) else "off")
+except (ValueError, KeyError, TypeError, AttributeError): sys.exit(1)' "$CERT"
+}
 listener() {  # listener on|off: wait until the Deployment ITSELF has the change (it mounts the listener's certificate), then its
   # rollout. The operator changes the Deployment a little after the Authorino object: a rollout status before that is of the old one.
   local d has
   for _ in $(seq 1 36); do
-    if d=$(oc get deploy authorino -n $NS -o json); then
-      has=off; ! grep -q "\"$CERT\"" <<<"$d" || has=on
-      if [ "$has" = "$1" ]; then oc rollout status deploy/authorino -n $NS --timeout=180s; return; fi
+    if d=$(oc get deploy authorino -n $NS -o json) && has=$(mounted <<<"$d") && [ "$has" = "$1" ]; then
+      oc rollout status deploy/authorino -n $NS --timeout=180s; return
     fi
     sleep 5
   done
-  echo "  the Authorino Deployment did not get listener TLS $1"; return 1
+  echo "  the Authorino Deployment did not get listener TLS $1, or could not be read"; return 1
 }
 ours() { grep -xE 'openshift-ingress/maas-default-gateway-authn-ssl|gateway-system/mcp-gateway-authn-ssl'; }
 incomplete() { echo "== ROLLBACK INCOMPLETE: $*"; return 1; }
@@ -136,7 +144,9 @@ for i in $(seq 1 12); do
   sleep 15
 done
 
-if [ -z "$(oc get deploy maas-api -n redhat-ai-gateway-infra --ignore-not-found -o name)" ]; then echo "  (maas-api deployment not present yet)"
+api=$(oc get deploy maas-api -n redhat-ai-gateway-infra --ignore-not-found -o name) \
+  || stop "maas-api could not be read, so it was not restarted. TLS stays on, both gateways have it"
+if [ -z "$api" ]; then echo "  (maas-api deployment not present yet)"
 else
   echo "== restart maas-api (scripts/maas-ready.sh waits for it)"
   oc rollout restart deploy/maas-api -n redhat-ai-gateway-infra || stop "maas-api could not be restarted"

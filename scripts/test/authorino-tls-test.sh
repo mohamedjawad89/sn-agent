@@ -24,9 +24,12 @@ case "$*" in
   "get deploy authorino "*" -o json")
     n=$(cat "$STATE/lag" 2>/dev/null || echo 0)
     if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$STATE/lag"; elif [ -e "$STATE/tls" ]; then touch "$STATE/dep-tls"; else rm -f "$STATE/dep-tls"; fi
-    [ -e "$STATE/dep-tls" ] && echo '{"volumes":[{"secret":{"secretName": "authorino-server-cert"}}]}' || echo '{"volumes":[]}' ;;
+    v=; [ ! -e "$STATE/dep-tls" ] || v=',{"name":"tls-cert","secret":{"secretName":"authorino-server-cert"}}'
+    # the annotation names the certificate too: only a mounted volume counts
+    if [ -e "$STATE/dep-json" ]; then cat "$STATE/dep-json"
+    else echo '{"metadata":{"annotations":{"cert":"authorino-server-cert"}},"spec":{"template":{"spec":{"containers":[{"name":"authorino"}],"volumes":[{"name":"x","configMap":{"name":"authorino-server-cert"}}'"$v"']}}}}'; fi ;;
   "rollout status deploy/authorino "*) echo "rolled out: $([ -e "$STATE/dep-tls" ] && echo tls || echo plain)" >> "$STATE/oc.log" ;;
-  "get deploy maas-api "*) echo deployment.apps/maas-api ;;
+  "get deploy maas-api "*) [ -e "$STATE/no-api" ] || echo deployment.apps/maas-api ;;
   "get dns cluster "*) echo example.test ;;
   "create token claims-agent -n desk-secured --audience=https://sso.apps.example.test/realms/msg "*) echo Sx-assertion ;;
   "create token "*) echo "stub oc: wrong service account or audience: $*" >&2; exit 1 ;;
@@ -161,6 +164,25 @@ rollout status *|1 plain reverted yes $both|the rollout
 set env *|1 plain reverted yes |the CA bundle
 rollout restart *|1 tls kept yes $both|the restart of maas-api
 get envoyfilter *|1 tls kept no $both|reading the filters
+get deploy maas-api *|1 tls kept yes $both|reading maas-api
 EOF
+check "  and it says that maas-api was not restarted" said "maas-api could not be read, so it was not restarted"
+on; touch "$STATE/no-api"; check "maas-api not there yet: exit 0, no restart" eq "$(run json) $(grep -c 'rollout restart' "$STATE/oc.log" || true)" "0 tls kept yes 0"
+while IFS='|' read -r json what; do   # an answer that does not show the pods' volumes is neither on nor off
+  on; printf '%s' "$json" > "$STATE/dep-json"
+  check "revert, the Deployment is $what: exit 1, no filter deleted" eq "$(back)" "1 plain 0 $both"
+  on; printf '%s' "$json" > "$STATE/dep-json"
+  check "apply, the Deployment is $what: exit 1" eq "$(run json)" "1 plain reverted yes"
+done <<'EOF'
+|empty
+not json|not JSON
+{"metadata":{"annotations":{"cert":"authorino-server-cert"}}}|without a pod template
+{"spec":{"template":{"spec":{"volumes":[]}}}}|without containers
+{"spec":{"template":{"spec":{"containers":[{"name":"a"}],"volumes":"authorino-server-cert"}}}}|with malformed volumes
+EOF
+on; echo '{"spec":{"template":{"spec":{"containers":[{"name":"a"}]}}}}' > "$STATE/dep-json"
+check "revert, no volumes at all counts as off" eq "$(back)" "0 plain 2 "
+on; echo '{"metadata":{"annotations":{"cert":"authorino-server-cert"}},"spec":{"template":{"spec":{"containers":[{"name":"a"}],"volumes":[]}}}}' > "$STATE/dep-json"
+check "apply, the certificate only in an annotation: exit 1" eq "$(run json)" "1 plain reverted yes"
 on; echo 999 > "$STATE/lag"; rm "$STATE/dep-tls"; check "apply: the Deployment never gets TLS: exit 1" eq "$(run json)" "1 plain reverted yes"
 echo "authorino-tls-test: $pass checks passed"
