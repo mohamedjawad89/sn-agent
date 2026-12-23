@@ -12,8 +12,14 @@
 # --revert removes all header actions of the default router, also ones that somebody else set.
 set -euo pipefail
 if [ "${1:-}" = "--revert" ]; then
+  # Says "removed" only when the router's settings were read again and hold no header action.
+  actions() { oc get ingresscontroller default -n openshift-ingress-operator -o jsonpath='{.spec.httpHeaders.actions}'; }
+  now="$(actions)" || { echo "showroom framing: the router's settings cannot be read; nothing removed" >&2; exit 1; }
+  [ -n "$now" ] || { echo "showroom framing: the router has no header actions; nothing to remove"; exit 0; }
   oc patch ingresscontroller default -n openshift-ingress-operator --type=json \
-    -p '[{"op":"remove","path":"/spec/httpHeaders/actions"}]' 2>/dev/null || true
+    -p '[{"op":"remove","path":"/spec/httpHeaders/actions"}]' >/dev/null || { echo "showroom framing: the removal failed; the header actions may still be there" >&2; exit 1; }
+  now="$(actions)" || { echo "showroom framing: the removal was accepted, but the settings cannot be read again: check them" >&2; exit 1; }
+  [ -z "$now" ] || { echo "showroom framing: NOT removed, the router still has header actions" >&2; exit 1; }
   echo "showroom framing: header actions removed"; exit 0
 fi
 DOMAIN=$(oc get ingresses.config cluster -o jsonpath='{.spec.domain}')

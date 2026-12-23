@@ -2,7 +2,8 @@
 # Test (no cluster): what the install opens, and to whom.
 #  1 the guide's pod: only the router reaches it, and only the oauth-proxy's port.
 #  2 the guide's Terminal can only read, and no Secret.
-#  3 FRAME_CONSOLES: the router's headers change only when it is 1, and the setting reaches the step.
+#  3 FRAME_CONSOLES: the router's headers change only when it is 1, and the setting reaches the step;
+#    --revert says "removed" only when the headers are gone.
 #  4 the Argo CD project: only the repository of the install.
 # The stub directory comes FIRST on PATH by absolute path, so the real oc is never reached by the scripts under test.
 # Usage: scripts/test/install-limits-test.sh     (needs helm, kustomize, kubectl or oc, and a Python with PyYAML:
@@ -52,6 +53,10 @@ case "$*" in
   "get dns cluster"*) echo cluster.example;;
   "get ingresses.config"*) echo apps.cluster.example;;
   "get argocd"*|"get sts"*) echo 4Gi;;
+  "get ingresscontroller"*) n=$(cat "$CALLS.reads" 2>/dev/null || echo 0); echo $((n + 1)) > "$CALLS.reads"
+    [ "$n" != "${READ_FAILS:-}" ] || exit 1
+    [ ! -f "$CALLS.actions" ] || cat "$CALLS.actions";;
+  "patch ingresscontroller"*remove*) [ -z "${PATCH_FAILS:-}" ] || exit 1; [ -n "${PATCH_IDLE:-}" ] || rm -f "$CALLS.actions";;
   "get application parasol"*operationState.phase*) echo Succeeded;;
 esac
 STUB
@@ -72,6 +77,18 @@ done
 run on scripts/install-step.sh demo CLUSTER_DOMAIN=cluster.example FRAME_CONSOLES=1
 [ "$rc" = 0 ] && [ "$(grep -c '^patch ingresscontroller default' "$CALLS")" = 1 ] && grep -q "frame-ancestors 'self' https://showroom-desk-guide.apps.cluster.example" "$CALLS" \
   && ! grep -qE 'WARN|is not 1' <<<"$out" && ok || bad "FRAME_CONSOLES=1 sets the headers once ($rc): $out"
+revert() {   # revert <name> <actions there: 1 or 0> <rc> <words> [NAME=value]
+  local n="$1" want="$3" words="$4"; [ "$2" = 0 ] || echo '{"response":[{"name":"X"}]}' > "$W/$n.calls.actions"; shift 4
+  run "$n" scripts/showroom-framing.sh --revert "$@"
+  [ "$rc" = "$want" ] && grep -q "$words" <<<"$out" && { [ "$want" = 0 ] || ! grep -q 'header actions removed' <<<"$out"; } && ok || bad "--revert, $n ($rc): $out"
+}
+revert removed 1 0 'header actions removed'
+revert absent 0 0 'nothing to remove'
+! grep -q '^patch' "$W/absent.calls" && ok || bad "--revert patches a router without header actions"
+revert unreadable 1 1 'cannot be read' READ_FAILS=0
+revert refused 1 1 'the removal failed' PATCH_FAILS=1
+revert still-there 1 1 'NOT removed' PATCH_IDLE=1
+revert unread-after 1 1 'cannot be read again' READ_FAILS=1
 URL=https://git.example/desk.git; keys=(REPO_URL=$URL REPO_REVISION=release-1)
 for m in AGENT GUARD JUDGE; do keys+=("${m}_ENDPOINT=https://model.example/v1" "${m}_KEY=x"); done
 value() { "$PY" -c 'import sys, yaml

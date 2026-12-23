@@ -167,6 +167,10 @@ state; run install.sh INSTALL_ENV=none "${keys[@]}"
 secret=pw-marker-7; bad_url="https://me:$secret@git.example/desk.git"
 state; run install.sh INSTALL_ENV=none "${keys[@]}" "REPO_URL=$bad_url"
 [ "$rc" = 1 ] && [ ! -s "$STATE/written" ] && ! grep -q "$secret" <<<"$out" && ok || bad "install.sh with a password in REPO_URL ($rc): $out"
+for pat in 'https://git.example/team/*' 'https://git.example/*' '*' 'https://git.example/team/[ab]' 'https://git.example/?' '!https://git.example/x'; do
+  state; run install.sh INSTALL_ENV=none "${keys[@]}" "REPO_URL=$pat"   # the Argo CD project would read it as a pattern
+  [ "$rc" = 1 ] && [ ! -s "$STATE/written" ] && ok || bad "install.sh with the pattern $pat ($rc): $out"
+done
 git -C "$W/tree" init -q; git -C "$W/tree" remote add origin "$bad_url"
 for s in "install.sh INSTALL_ENV=none" "scripts/itsm-release.sh" "scripts/pipeline-runs.sh REPO_REVISION=$REV" "scripts/evalhub-gate.sh REPO_REVISION=$REV"; do
   state; run $s "${keys[@]}"
