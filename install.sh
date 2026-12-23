@@ -83,7 +83,19 @@ if [ "${1:-}" = --apps ]; then
   [ -z "$cond" ] || { echo "the root cannot compare with Git: $cond" >&2; exit 1; }
   rows="$(root '{range .status.resources[?(@.kind=="Application")]}{.name} {.status}{"\n"}{end}')"
   [ -n "$rows" ] || { echo "the root lists no Applications (no comparison yet?)" >&2; exit 1; }
+  unknown="$(echo "$rows" | awk '$2!="OutOfSync" && $2!="Synced" {print $1}')"
+  [ -z "$unknown" ] || { echo "Argo CD does not know the state of:" $unknown "(nothing was synced; try again)" >&2; exit 1; }
+  [ -z "${ITSM_BACKEND:-}" ] || grep -q '^env-itsm-secured ' <<<"$rows" \
+    || { echo "Application env-itsm-secured is not among the root's Applications: ITSM_BACKEND has nothing to change" >&2; exit 1; }
+  data_set() {   # with ITSM_BACKEND: the Application of the secured tool servers must hold the setting, or it was not applied
+    [ -n "${ITSM_BACKEND:-}" ] || return 0
+    case "$(oc get application env-itsm-secured -n $GNS -o jsonpath='{.spec.source.kustomize.patches}')" in
+      *"/data/ITSM_BACKEND"*"value: $ITSM_BACKEND"*) ;;
+      *) echo "ITSM_BACKEND=$ITSM_BACKEND did not reach Application env-itsm-secured: run ./install.sh --apps again" >&2; exit 1;;
+    esac
+  }
   list="$(echo "$rows" | awk '$2=="OutOfSync" {print $1}')"
+  [ -n "$list" ] || data_set
   [ -n "$list" ] || { echo "all Applications of the root are in sync with Git"; exit 0; }
   res="$(for a in $list; do printf '{"group":"argoproj.io","kind":"Application","name":"%s"},' "$a"; done)"
   oc patch application parasol -n $GNS --type merge -p "{\"operation\":{\"initiatedBy\":{\"username\":\"install.sh --apps\"},\"sync\":{\"syncOptions\":[\"RespectIgnoreDifferences=true\"],\"resources\":[${res%,}]}}}" >/dev/null
@@ -93,6 +105,7 @@ if [ "${1:-}" = --apps ]; then
   echo "root sync: $phase $(root '{.status.operationState.message}')"
   [ -z "$(root '{.operation}')" ] || { echo "the sync is still running after 5 min: watch it in Argo CD" >&2; exit 1; }
   [ "$phase" = Succeeded ] || exit 1
+  data_set
   exit 0
 fi
 missing=""
@@ -227,6 +240,8 @@ if [ -z "${ITSM_BACKEND:-}" ]; then
   ITSM_BACKEND="$(oc get application parasol -n $GNS --ignore-not-found -o jsonpath='{.spec.source.helm.valuesObject.env.ITSM_BACKEND}')" \
     || { echo "install.sh: could not read the installed settings; set ITSM_BACKEND (memory or servicenow) and run it again" >&2; exit 1; }
   ITSM_BACKEND="${ITSM_BACKEND:-servicenow}"
+  case "$ITSM_BACKEND" in memory|servicenow) ;; *)
+    echo "install.sh: the cluster holds a data setting that is neither memory nor servicenow; set ITSM_BACKEND and run it again" >&2; exit 1;; esac
 fi
 echo "data of the secured desk: $ITSM_BACKEND"
 q() { printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"; }   # a YAML double-quoted string

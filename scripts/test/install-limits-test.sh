@@ -64,7 +64,8 @@ case "$*" in
   "get application parasol"*operationState.phase*) echo Succeeded;;
   "get application parasol"*valuesObject.env.ITSM_BACKEND*) [ -z "${READ_LIVE_FAILS:-}" ] || exit 1; echo -n "${LIVE:-}";;
   "get application parasol"*metadata.name*) echo parasol;;
-  "get application parasol"*status.resources*) echo "env-itsm-secured OutOfSync"; echo "env-secured Synced";;
+  "get application parasol"*status.resources*) printf '%b' "${ROWS:-env-itsm-secured OutOfSync\\nenv-secured Synced\\n}";;
+  "get application env-itsm-secured"*patches*) [ -z "${PATCHES_FAIL:-}" ] || exit 1; printf '[{"patch":"- op: replace\\n  path: /data/ITSM_BACKEND\\n  value: %s","target":{}}]' "${APPLIED:-}";;
 esac
 STUB
 chmod +x "$W/bin/oc"; printf '#!/bin/sh\nexit 0\n' > "$W/bin/sleep"; chmod +x "$W/bin/sleep"
@@ -187,11 +188,28 @@ for b in Memory mock "memory x"; do for a in - --apps --servicenow; do
 done; done
 run be-unread install.sh - "${keys[@]}" READ_LIVE_FAILS=1
 [ "$rc" = 1 ] && grep -q 'could not read the installed settings' <<<"$out" && ! grep -q 'name: parasol, ' "$CALLS.yaml" && ok || bad "an unreadable cluster is not taken as the default ($rc): $out"
+run be-stored install.sh - "${keys[@]}" LIVE=mock
+[ "$rc" = 1 ] && grep -q 'neither memory nor servicenow' <<<"$out" && ! grep -q 'mock' <<<"$out" && ! grep -q 'name: parasol, ' "$CALLS.yaml" && ok || bad "a stored value that the servers refuse is not kept ($rc): $out"
 env_patch() { grep -c '^patch application parasol .*valuesObject' "$CALLS" || true; }
-run be-apps install.sh --apps ITSM_BACKEND=memory
+run be-apps install.sh --apps ITSM_BACKEND=memory APPLIED=memory
 [ "$rc" = 0 ] && [ "$(env_patch)" = 1 ] && grep -q '"env":{"ITSM_BACKEND":"memory"}' "$CALLS" && grep -q '"name":"env-itsm-secured"' "$CALLS" \
   && [ "$(grep -n 'valuesObject' "$CALLS" | cut -d: -f1)" -lt "$(grep -n 'refresh=normal' "$CALLS" | cut -d: -f1)" ] && ok || bad "--apps applies the setting, then syncs ($rc): $out"
 run be-apps-unset install.sh --apps
 [ "$rc" = 0 ] && [ "$(env_patch)" = 0 ] && ok || bad "--apps without the setting leaves the cluster's value ($rc): $out"
+run be-apps-same install.sh --apps ITSM_BACKEND=memory APPLIED=memory ROWS='env-itsm-secured Synced\nenv-secured Synced\n'
+[ "$rc" = 0 ] && grep -q 'in sync with Git' <<<"$out" && ok || bad "--apps with the value already there ($rc): $out"
+no_success() {   # no_success <name> <words> <NAME=value ...>: --apps ends with 1 and never says that all is well
+  local n="$1" words="$2"; shift 2; run "$n" install.sh --apps "$@"
+  [ "$rc" = 1 ] && grep -q "$words" <<<"$out" && ! grep -q 'in sync with Git' <<<"$out" && ok || bad "--apps, $n ($rc): $out"
+}
+for b in memory servicenow; do
+  no_success "unknown-$b" 'does not know the state of: env-itsm-secured' ITSM_BACKEND=$b ROWS='env-itsm-secured Unknown\nenv-secured Synced\n'
+  no_success "no-status-$b" 'does not know the state of: env-itsm-secured' ITSM_BACKEND=$b ROWS='env-itsm-secured \nenv-secured Synced\n'
+  no_success "no-row-$b" 'is not among' ITSM_BACKEND=$b APPLIED=$b ROWS='env-secured Synced\n'
+  no_success "stale-$b" 'did not reach' ITSM_BACKEND=$b APPLIED=old ROWS='env-itsm-secured Synced\n'
+  no_success "not-applied-$b" 'did not reach' ITSM_BACKEND=$b APPLIED=old
+done
+no_success unread 'did not reach' ITSM_BACKEND=memory APPLIED=memory PATCHES_FAIL=1
+no_success unknown-other 'does not know the state of: env-secured' ROWS='env-itsm-secured Synced\nenv-secured Unknown\n'
 
 if [ "$fail" = 0 ]; then echo "OK: $pass checks"; else echo "$fail of $((pass + fail)) checks failed" >&2; exit 1; fi
