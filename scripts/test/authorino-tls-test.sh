@@ -17,7 +17,16 @@ cp "$ROOT/scripts/authorino-tls.sh" "$ROOT/scripts/agent-token.sh" "$W/repo/scri
 cat > "$W/bin/oc" <<'EOF'
 #!/usr/bin/env bash
 echo "oc $*" >> "$STATE/oc.log"
+# "$STATE/fail": one pattern per line; a call that matches fails before it does anything
+while read -r p; do [[ "$*" != $p ]] || { echo "stub oc: failed: $*" >&2; exit 1; }; done < <(cat "$STATE/fail" 2>/dev/null)
 case "$*" in
+  # like the operator: the Deployment follows the Authorino object, late if $STATE/lag says so
+  "get deploy authorino "*" -o json")
+    n=$(cat "$STATE/lag" 2>/dev/null || echo 0)
+    if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$STATE/lag"; elif [ -e "$STATE/tls" ]; then touch "$STATE/dep-tls"; else rm -f "$STATE/dep-tls"; fi
+    [ -e "$STATE/dep-tls" ] && echo '{"volumes":[{"secret":{"secretName": "authorino-server-cert"}}]}' || echo '{"volumes":[]}' ;;
+  "rollout status deploy/authorino "*) echo "rolled out: $([ -e "$STATE/dep-tls" ] && echo tls || echo plain)" >> "$STATE/oc.log" ;;
+  "get deploy maas-api "*) echo deployment.apps/maas-api ;;
   "get dns cluster "*) echo example.test ;;
   "create token claims-agent -n desk-secured --audience=https://sso.apps.example.test/realms/msg "*) echo Sx-assertion ;;
   "create token "*) echo "stub oc: wrong service account or audience: $*" >&2; exit 1 ;;
@@ -117,10 +126,41 @@ fresh; echo 3 > "$STATE/filter-after"; check "a filter that comes late: tried ag
 check "every nudge changes the annotation" eq "$(grep -o 'maas-default-gateway .*tls-nudge=[^ ]*' "$STATE/oc.log" | sort -u | wc -l | tr -d ' ')" 3
 fresh; touch "$STATE/no-filter-maas-default-gateway"
 check "no filter for the MaaS gateway: exit 1, TLS stays on for the MCP gateway" eq "$(run json)" "1 tls kept yes"
-check "that message names HTTP 500 and the MaaS gateway" said "no TLS filter for the MaaS gateway: MaaS answers HTTP 500"
+check "that message names the MaaS gateway" said "no TLS filter for the MaaS gateway: its key calls will fail"
 fresh; touch "$STATE/tls" "$STATE/ef-mcp-gateway"   # the first cluster after its second run
 check "a second run on a cluster where only the MCP gateway has its filter" eq "$(run json) $(filters)" "0 tls kept yes ef-maas-default-gateway ef-mcp-gateway "
 check "a gateway that has its filter is left alone" bash -c "! [ -e '$STATE/nudges-mcp-gateway' ]"
 fresh; run after-denied > /dev/null; check "switched off again: our two TLS filters are deleted, no other" eq "$(sort "$STATE/deleted" | tr '\n' ' ')$(filters)" "maas-default-gateway-authn-ssl mcp-gateway-authn-ssl "
 check "they are deleted after TLS is off" bash -c "awk '/\"enabled\":false/{off=1} /delete envoyfilter/&&!off{bad=1} END{exit bad}' '$STATE/oc.log'"
+on() { fresh; touch "$STATE/tls" "$STATE/dep-tls" "$STATE/ef-mcp-gateway" "$STATE/ef-maas-default-gateway"; }   # TLS on, both filters there
+back() {  # back: run revert -> exit code, TLS now, delete calls, filters left
+  : > "$STATE/oc.log"; echo json > "$STATE/mode"; local rc=0; "$W/repo/scripts/authorino-tls.sh" revert > "$W/out" 2>&1 || rc=$?
+  echo "$rc $([ -e "$STATE/tls" ] && echo tls || echo plain) $(grep -c '^oc delete' "$STATE/oc.log" || true) $(filters)"
+}
+both="ef-maas-default-gateway ef-mcp-gateway "
+on; check "revert: TLS off, both filters gone, exit 0" eq "$(back)" "0 plain 2 "
+on; echo 3 > "$STATE/lag"; check "revert: a Deployment that follows late is waited for" eq "$(back) $(grep 'rolled out' "$STATE/oc.log")" "0 plain 2  rolled out: plain"
+on; echo 999 > "$STATE/lag"; check "revert: a Deployment that never follows: exit 1, no filter deleted" eq "$(back)" "1 plain 0 $both"
+while IFS='|' read -r pat want what; do
+  on; echo "$pat" > "$STATE/fail"; check "revert, $what fails: exit 1" eq "$(back)" "$want"; check "  and it says the rollback is incomplete" said "ROLLBACK INCOMPLETE"
+done <<EOF
+patch authorino *|1 tls 0 $both|switching TLS off
+get deploy authorino *|1 plain 0 $both|reading the Deployment
+rollout status *|1 plain 0 $both|the rollout
+get envoyfilter *|1 plain 0 $both|reading the filters
+delete envoyfilter *|1 plain 2 $both|deleting both
+delete envoyfilter mcp*|1 plain 2 ef-mcp-gateway |deleting one
+EOF
+while IFS='|' read -r pat want what; do
+  on; echo "$pat" > "$STATE/fail"; check "apply with both filters there, $what fails: no OK" eq "$(run json) $(filters)" "$want"
+done <<EOF
+annotate gateway maas*|1 tls kept yes $both|a gateway annotation
+annotate service *|1 tls kept yes $both|the certificate annotation
+patch authorino *"enabled":true*|1 tls kept yes $both|switching TLS on
+rollout status *|1 plain reverted yes $both|the rollout
+set env *|1 plain reverted yes |the CA bundle
+rollout restart *|1 tls kept yes $both|the restart of maas-api
+get envoyfilter *|1 tls kept no $both|reading the filters
+EOF
+on; echo 999 > "$STATE/lag"; rm "$STATE/dep-tls"; check "apply: the Deployment never gets TLS: exit 1" eq "$(run json)" "1 plain reverted yes"
 echo "authorino-tls-test: $pass checks passed"

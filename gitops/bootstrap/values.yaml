@@ -17,7 +17,7 @@ steps:
   - {name: rhoai,        hook: Sync,     wave: -5, deadline: 3600}
   - {name: images,       hook: PostSync, wave: 1,  deadline: 3600}
   - {name: identities,   hook: PostSync, wave: 2,  deadline: 1800}
-  - {name: maas,         hook: PostSync, wave: 3,  deadline: 5400}   # its waits add up to about 80 min when nothing comes up
+  - {name: maas,         hook: PostSync, wave: 3,  deadline: 5400}   # its waits add up to more than 80 min when nothing comes up
   - {name: supply-chain, hook: PostSync, wave: 4,  deadline: 2700}
   - {name: demo,         hook: PostSync, wave: 5,  deadline: 3600}
   - {name: release,      hook: PostSync, wave: 6,  deadline: 3600}

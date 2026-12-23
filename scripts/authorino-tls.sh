@@ -18,16 +18,34 @@ NS=kuadrant-system
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/authorino-tls.XXXXXX"); trap 'rm -rf "$TMP"' EXIT
 GW_URL="https://mcp.apps.$(oc get dns cluster -o jsonpath='{.spec.baseDomain}')/mcp"
 
-revert() {
-  echo "== revert: Authorino listener TLS off"
-  oc patch authorino authorino -n $NS --type merge -p '{"spec":{"listener":{"tls":{"enabled":false,"certSecretRef":null}}}}'
-  oc rollout status deploy/authorino -n $NS --timeout=180s
-  # the platform keeps its TLS filters when TLS goes off; left in place they would break the gateways the other way round
-  local f
-  for f in $(tls_filters); do
-    case "$f" in openshift-ingress/maas-default-gateway-authn-ssl|gateway-system/mcp-gateway-authn-ssl)
-      oc delete envoyfilter "${f#*/}" -n "${f%/*}" --ignore-not-found;; esac
+CERT=authorino-server-cert
+
+listener() {  # listener on|off: wait until the Deployment ITSELF has the change (it mounts the listener's certificate), then its
+  # rollout. The operator changes the Deployment a little after the Authorino object: a rollout status before that is of the old one.
+  local d has
+  for _ in $(seq 1 36); do
+    if d=$(oc get deploy authorino -n $NS -o json); then
+      has=off; ! grep -q "\"$CERT\"" <<<"$d" || has=on
+      if [ "$has" = "$1" ]; then oc rollout status deploy/authorino -n $NS --timeout=180s; return; fi
+    fi
+    sleep 5
   done
+  echo "  the Authorino Deployment did not get listener TLS $1"; return 1
+}
+ours() { grep -xE 'openshift-ingress/maas-default-gateway-authn-ssl|gateway-system/mcp-gateway-authn-ssl'; }
+incomplete() { echo "== ROLLBACK INCOMPLETE: $*"; return 1; }
+revert() {  # exit code 0 only when TLS is off, rolled out, and the platform's two TLS filters are gone
+  local list f bad=0
+  echo "== revert: Authorino listener TLS off"
+  oc patch authorino authorino -n $NS --type merge -p '{"spec":{"listener":{"tls":{"enabled":false,"certSecretRef":null}}}}' \
+    || { incomplete "TLS could not be switched off; no filter deleted"; return 1; }
+  listener off || { incomplete "TLS off is not rolled out; no filter deleted"; return 1; }
+  # the platform keeps its TLS filters when TLS goes off; left in place they would break the gateways the other way round
+  list=$(tls_filters) || { incomplete "TLS is off, but the filters could not be read: delete the two <gateway>-authn-ssl by hand"; return 1; }
+  for f in $(ours <<<"$list"); do oc delete envoyfilter "${f#*/}" -n "${f%/*}" --ignore-not-found || bad=1; done
+  list=$(tls_filters) && [ -z "$(ours <<<"$list")" ] && [ $bad = 0 ] \
+    || { incomplete "TLS is off, but a TLS filter may be left: run scripts/authorino-tls.sh revert again"; return 1; }
+  echo "== reverted: TLS off, no TLS filter left"
 }
 
 envoyfilters() {
@@ -38,10 +56,10 @@ for e in json.load(sys.stdin)["items"]:
 }
 # <namespace>/<name> of each filter that calls Authorino with TLS. The platform names its own <gateway>-authn-ssl.
 tls_filters() { envoyfilters | sed -n 's/^  \(.*\): tls$/\1/p'; }
-nudge() {  # change an annotation of each gateway that has no TLS filter yet: the platform then looks at it again
-  local g have; have=$(tls_filters)
+nudge() {  # nudge <try> <TLS filters>: change an annotation of each gateway without its filter: the platform then looks at it again
+  local g
   for g in openshift-ingress/maas-default-gateway gateway-system/mcp-gateway; do
-    grep -qx "$g-authn-ssl" <<<"$have" || oc annotate gateway "${g#*/}" -n "${g%/*}" "desk-demo/authorino-tls-nudge=$(date +%s)-$1" --overwrite
+    grep -qx "$g-authn-ssl" <<<"$2" || oc annotate gateway "${g#*/}" -n "${g%/*}" "desk-demo/authorino-tls-nudge=$(date +%s)-$1" --overwrite
   done
 }
 
@@ -80,36 +98,46 @@ gateway_ok() {  # the gateway's auth path works: the desk agent gets in, a call 
   case "$code" in 401|403) ;; *) echo "  MCP gateway: a call without a token was not refused: http=$code"; return 1;; esac
 }
 
-[ "${1:-apply}" = revert ] && { revert; exit 0; }
+[ "${1:-apply}" = revert ] && { revert; exit; }
+stop() { echo "== $*"; exit 1; }
+undo() { echo "== $*"; revert; exit 1; }
 
-echo "== before"; envoyfilters
+echo "== before"; envoyfilters || stop "the EnvoyFilters could not be read; nothing touched"
 gateway_ok && echo "  MCP gateway OK" || { echo "  MCP gateway already failing; not touching anything"; exit 1; }
 
 echo "== annotate gateways"
-oc annotate gateway maas-default-gateway -n openshift-ingress security.opendatahub.io/authorino-tls-bootstrap=true opendatahub.io/managed=false --overwrite
-oc annotate gateway mcp-gateway -n gateway-system security.opendatahub.io/authorino-tls-bootstrap=true --overwrite
+oc annotate gateway maas-default-gateway -n openshift-ingress security.opendatahub.io/authorino-tls-bootstrap=true opendatahub.io/managed=false --overwrite \
+  && oc annotate gateway mcp-gateway -n gateway-system security.opendatahub.io/authorino-tls-bootstrap=true --overwrite \
+  || stop "a gateway could not be annotated; Authorino not touched"
 echo "== Authorino: serving cert, listener TLS, CA bundle (service-account path)"
-oc annotate service authorino-authorino-authorization -n $NS service.beta.openshift.io/serving-cert-secret-name=authorino-server-cert --overwrite
-oc patch authorino authorino -n $NS --type merge -p '{"spec":{"listener":{"tls":{"enabled":true,"certSecretRef":{"name":"authorino-server-cert"}}}}}'
+oc annotate service authorino-authorino-authorization -n $NS service.beta.openshift.io/serving-cert-secret-name=$CERT --overwrite \
+  || stop "no serving certificate requested; Authorino not touched"
+oc patch authorino authorino -n $NS --type merge -p '{"spec":{"listener":{"tls":{"enabled":true,"certSecretRef":{"name":"'$CERT'"}}}}}' \
+  || stop "listener TLS could not be switched on; Authorino as before"
+listener on || undo "listener TLS is not rolled out"
 oc set env deployment/authorino -n $NS \
   SSL_CERT_FILE=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt \
-  REQUESTS_CA_BUNDLE=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt
-oc rollout status deploy/authorino -n $NS --timeout=180s
+  REQUESTS_CA_BUNDLE=/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt || undo "the CA bundle could not be set"
+oc rollout status deploy/authorino -n $NS --timeout=180s || undo "Authorino with the CA bundle is not rolled out"
 
 echo "== waiting for the MaaS gateway's TLS EnvoyFilter and a working MCP gateway (12 tries, no new one after 5 min)"
 start=$SECONDS
 for i in $(seq 1 12); do
-  nudge "$i"; echo "$(date +%T) try $i"; envoyfilters
-  mcp=no maas=no
-  gateway_ok && mcp=yes
-  tls_filters | grep -qx 'openshift-ingress/maas-default-gateway-authn-ssl' && maas=yes
+  echo "$(date +%T) try $i"; envoyfilters
+  if have=$(tls_filters); then nudge "$i" "$have"; fi
+  mcp=no; ! gateway_ok || mcp=yes
+  maas=unreadable; if have=$(tls_filters); then maas=no; ! grep -qx 'openshift-ingress/maas-default-gateway-authn-ssl' <<<"$have" || maas=yes; fi
   [ "$mcp$maas" = yesyes ] && { echo "== MCP gateway OK with Authorino TLS; the MaaS gateway has its TLS filter"; break; }
   if [ "$i" = 12 ] || [ $((SECONDS - start)) -ge 285 ]; then
-    [ "$mcp" = yes ] || { echo "== MCP gateway still failing"; revert; exit 1; }
-    echo "== MCP gateway OK, but the platform created no TLS filter for the MaaS gateway: MaaS answers HTTP 500. TLS stays on"; exit 1
+    [ "$mcp" = yes ] || undo "MCP gateway still failing"
+    [ "$maas" = no ] || stop "MCP gateway OK, but the EnvoyFilters could not be read: the MaaS gateway's TLS is unknown. TLS stays on"
+    stop "MCP gateway OK, but the platform created no TLS filter for the MaaS gateway: its key calls will fail. TLS stays on"
   fi
   sleep 15
 done
 
-echo "== restart maas-api (scripts/maas-ready.sh waits for it)"
-oc rollout restart deploy/maas-api -n redhat-ai-gateway-infra 2>/dev/null || echo "  (maas-api deployment not present yet)"
+if [ -z "$(oc get deploy maas-api -n redhat-ai-gateway-infra --ignore-not-found -o name)" ]; then echo "  (maas-api deployment not present yet)"
+else
+  echo "== restart maas-api (scripts/maas-ready.sh waits for it)"
+  oc rollout restart deploy/maas-api -n redhat-ai-gateway-infra || stop "maas-api could not be restarted"
+fi
